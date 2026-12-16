@@ -88,17 +88,6 @@ fi
 # confirmed here (unlike the -u detection flag, which is). If --auth
 # doesn't behave as expected, check `python3 "$SSTIMAP_PATH" --help`
 # for the current flag name before assuming the session itself is bad.
-AUTHOPT=()
-if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    AUTHOPT=(--cookie "${COOKIE_LINE#Cookie: }")
-    unset COOKIE_LINE
-  else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
-  fi
-fi
-
 RUN_ID="$(hunt_run_id)"
 RUN_DIR="$(runner_run_dir "$T" "$RUN_ID")"
 STAGE_DIR="$(runner_stage_dir "$RUN_DIR" sstimap)"
@@ -125,7 +114,7 @@ while IFS= read -r URL; do
   n=$((n+1))
   hunt_stop_check
   echo "---- [$n/$COUNT] $URL ----" | tee -a "$OUT/run_log.txt"
-  python3 "$SSTIMAP_PATH" -u "$URL" "${AUTHOPT[@]}" \
+  python3 "$SSTIMAP_PATH" -u "$URL" \
     >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
 done < "$URLFILE"
 
