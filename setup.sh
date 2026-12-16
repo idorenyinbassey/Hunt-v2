@@ -181,63 +181,58 @@ log "Fallback / gap-fill tools (menu options 13-21's remaining gaps)"
 log "whatweb (modules/fingerprint.sh)"
 if command -v whatweb >/dev/null 2>&1; then
   log "whatweb already installed, skipping"
-else
-  if [ -d ~/WhatWeb/.git ]; then
-    (cd ~/WhatWeb && git pull) || true
+elif checkout_tool "WhatWeb" https://github.com/urbanadventurer/WhatWeb "$HOME/WhatWeb" whatweb; then
+  if chmod +x "$HOME/WhatWeb/whatweb"; then
+    grep -q 'PATH.*WhatWeb' ~/.bashrc 2>/dev/null \
+      || echo 'export PATH="$PATH:$HOME/WhatWeb"' >> ~/.bashrc
+    export PATH="$PATH:$HOME/WhatWeb"
   else
-    git clone https://github.com/urbanadventurer/WhatWeb ~/WhatWeb || true
+    warn "WhatWeb entry point is not executable."
+    FAILED+=("WhatWeb executable")
   fi
-  grep -q 'PATH.*WhatWeb' ~/.bashrc 2>/dev/null \
-    || echo 'export PATH="$PATH:$HOME/WhatWeb"' >> ~/.bashrc
-  export PATH="$PATH:$HOME/WhatWeb"
-  chmod +x ~/WhatWeb/whatweb 2>/dev/null || true
 fi
 
 log "nikto (modules/fingerprint.sh)"
-if command -v nikto >/dev/null 2>&1; then
+if command -v nikto >/dev/null 2>&1 && [ -f "$HOME/nikto/program/nikto.pl" ]; then
   log "nikto already installed, skipping"
-else
-  if [ -d ~/nikto/.git ]; then
-    (cd ~/nikto && git pull) || true
-  else
-    git clone https://github.com/sullo/nikto ~/nikto || true
-  fi
-  chmod +x ~/nikto/program/nikto.pl 2>/dev/null || true
-  # The actual script is nikto.pl, not nikto -- modules/fingerprint.sh
-  # checks `command -v nikto` specifically, so a bare PATH addition
-  # wouldn't satisfy it. A real wrapper, not a shell alias (aliases
-  # don't exist for non-interactive script invocation), is what's needed.
-  cat > "$PREFIX/bin/nikto" <<'NIKTOWRAP'
+elif checkout_tool "Nikto" https://github.com/sullo/nikto "$HOME/nikto" program/nikto.pl; then
+  chmod +x "$HOME/nikto/program/nikto.pl" || FAILED+=("Nikto executable")
+  # Create the wrapper only when the real Perl entry point exists.
+  if [ -f "$HOME/nikto/program/nikto.pl" ]; then
+    cat > "$PREFIX/bin/nikto" <<'NIKTOWRAP'
 #!/data/data/com.termux/files/usr/bin/bash
 exec perl "$HOME/nikto/program/nikto.pl" "$@"
 NIKTOWRAP
-  chmod +x "$PREFIX/bin/nikto"
+    chmod +x "$PREFIX/bin/nikto"
+  else
+    rm -f "$PREFIX/bin/nikto"
+    FAILED+=("Nikto wrapper")
+  fi
+else
+  # Never leave a stale wrapper that makes command -v report a broken tool.
+  rm -f "$PREFIX/bin/nikto"
 fi
 
 log "testssl.sh (modules/tls.sh -- preferred over sslscan when present)"
 if command -v testssl.sh >/dev/null 2>&1; then
   log "testssl.sh already installed, skipping"
-else
-  if [ -d ~/testssl.sh/.git ]; then
-    (cd ~/testssl.sh && git pull) || true
-  else
-    git clone --depth 1 https://github.com/drwetter/testssl.sh ~/testssl.sh || true
-  fi
-  chmod +x ~/testssl.sh/testssl.sh 2>/dev/null || true
+elif checkout_tool "testssl.sh" https://github.com/drwetter/testssl.sh "$HOME/testssl.sh" testssl.sh; then
+  chmod +x "$HOME/testssl.sh/testssl.sh" || FAILED+=("testssl.sh executable")
   grep -q 'PATH.*testssl.sh"' ~/.bashrc 2>/dev/null \
     || echo 'export PATH="$PATH:$HOME/testssl.sh"' >> ~/.bashrc
   export PATH="$PATH:$HOME/testssl.sh"
 fi
 
 log "wafw00f (modules/wafw00f.sh) -- official PyPI package, confirmed"
-pip install --no-input --break-system-packages wafw00f \
-  || { warn "wafw00f pip install failed"; FAILED+=("wafw00f"); }
+if command -v wafw00f >/dev/null 2>&1; then
+  log "wafw00f already installed, skipping"
+else
+  pip install --no-input --break-system-packages wafw00f \
+    || { warn "wafw00f pip install failed"; FAILED+=("wafw00f"); }
+fi
 
 log "Corsy (modules/corsy.sh)"
-if [ -f ~/Corsy/corsy.py ]; then
-  log "Corsy already present, skipping"
-else
-  git clone https://github.com/s0md3v/Corsy ~/Corsy || true
+if checkout_tool "Corsy" https://github.com/s0md3v/Corsy "$HOME/Corsy" corsy.py; then
   pip install --no-input --break-system-packages requests \
     || { warn "Corsy's one dependency (requests) failed to install"; FAILED+=("Corsy deps"); }
 fi
