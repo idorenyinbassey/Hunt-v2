@@ -32,7 +32,7 @@
 # every URL in a batch. Run SSTImap directly yourself for that, against
 # a single confirmed URL.
 #
-# Usage: bash modules/sstimap.sh <target-name> [url-file] [--auth]
+# Usage: bash modules/sstimap.sh <target-name> [url-file]
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -63,7 +63,7 @@ for a in "$@"; do
 done
 [ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated SSTImap runs are temporarily disabled because --cookie exposes session cookies in process arguments."
 T="${ARGS[0]:-}"
-[ -z "$T" ] && { echo "Usage: sstimap.sh <target-name> [url-file] [--auth]"; exit 1; }
+[ -z "$T" ] && { echo "Usage: sstimap.sh <target-name> [url-file]"; exit 1; }
 hunt_validate_label "$T"
 
 D="$ROOT/targets/$T"
