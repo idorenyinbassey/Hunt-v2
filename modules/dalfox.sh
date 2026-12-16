@@ -2,7 +2,7 @@
 # modules/dalfox.sh — XSS scanning fallback for when XSStrike fails to
 # install/run, or came up clean and you want a second opinion from a
 # differently-built scanner before ruling a parameter out.
-# Usage: bash modules/dalfox.sh <target-name> [url-file] [--auth]
+# Usage: bash modules/dalfox.sh <target-name> [url-file]
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -22,7 +22,7 @@ for a in "$@"; do
 done
 [ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated Dalfox runs are temporarily disabled because -C exposes session cookies in process arguments."
 T="${ARGS[0]:-}"
-[ -z "$T" ] && { echo "Usage: dalfox.sh <target-name> [url-file] [--auth]"; exit 1; }
+[ -z "$T" ] && { echo "Usage: dalfox.sh <target-name> [url-file]"; exit 1; }
 hunt_validate_label "$T"
 
 D="$ROOT/targets/$T"
