@@ -96,16 +96,25 @@ if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
   hunt_fatal "Refusing to run: $URLFILE contains host(s) not in scope: ${BAD_HOSTS[*]}"
 fi
 
-# NOTE: SSTImap's exact cookie-passing flag has not been independently
-# confirmed here (unlike the -u detection flag, which is). If --auth
-# doesn't behave as expected, check `python3 "$SSTIMAP_PATH" --help`
-# for the current flag name before assuming the session itself is bad.
-AUTHOPT=()
+# SSTImap has no documented cookie-file flag. Keep the cookie in a
+# mode-600 private file, then inject it into Python's in-memory sys.argv
+# through runpy. The OS process command line contains only file paths.
+AUTH_TMP=""
+COOKIE_HEADER_FILE=""
+AUTH_ENABLED=0
 if [ "$AUTHFLAG" = "1" ]; then
   if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
+    hunt_log "Auth enabled: decrypting saved session for '$T'"
+    umask 077
+    AUTH_TMP="$(mktemp -d)"
+    chmod 700 "$AUTH_TMP"
+    trap 'rm -rf "$AUTH_TMP"' EXIT
+    COOKIE_HEADER_FILE="$AUTH_TMP/cookie.header"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    AUTHOPT=(--cookie "${COOKIE_LINE#Cookie: }")
+    printf '%s\\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
+    chmod 600 "$COOKIE_HEADER_FILE"
     unset COOKIE_LINE
+    AUTH_ENABLED=1
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
   fi
@@ -137,8 +146,22 @@ while IFS= read -r URL; do
   n=$((n+1))
   hunt_stop_check
   echo "---- [$n/$COUNT] $URL ----" | tee -a "$OUT/run_log.txt"
-  python3 "$SSTIMAP_PATH" -u "$URL" "${AUTHOPT[@]}" \
-    >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
+  if [ "$AUTH_ENABLED" -eq 1 ]; then
+    python3 - "$SSTIMAP_PATH" "$URL" "$COOKIE_HEADER_FILE" <<'PYEOF' >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
+import os, runpy, sys
+script, url, cookie_file = sys.argv[1:]
+with open(cookie_file, encoding="utf-8") as source:
+    cookie = source.read().strip()
+if cookie.lower().startswith("cookie:"):
+    cookie = cookie.split(":", 1)[1].strip()
+sys.path.insert(0, os.path.dirname(os.path.abspath(script)))
+sys.argv = [script, "-u", url, "--cookie", cookie]
+runpy.run_path(script, run_name="__main__")
+PYEOF
+  else
+    python3 "$SSTIMAP_PATH" -u "$URL" \
+      >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
+  fi
 done < "$URLFILE"
 
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
