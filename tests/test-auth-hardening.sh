@@ -72,7 +72,7 @@ for spec in "${specs[@]}"; do
     csrf_token@*) [ "$(cat "$value_file")" = "$FAKE_EXPECT_CSRF" ] || exit 94 ;;
     *) echo "unexpected form field" >&2; exit 95 ;;
   esac
-  printf 'private_file=%s\n' "$value_file" >> "$FAKE_CURL_AUDIT"
+  printf 'credential_fd=%s\n' "$value_file" >> "$FAKE_CURL_AUDIT"
 done
 
 if [ -n "$header_file" ]; then
@@ -159,4 +159,4 @@ while IFS= read -r path; do
   [ ! -e "$path" ] || { echo "FAIL: temporary secret file was not cleaned up"; exit 1; }
 done < <(sed -n 's/^private_file=//p' "$FAKE_CURL_AUDIT")
 
-echo "PASS: auth login and verification keep credentials/cookies out of curl argv, use private files, and clean up"
+echo "PASS: auth login and verification keep credentials/cookies out of curl argv, stream credential FDs, and clean up"
