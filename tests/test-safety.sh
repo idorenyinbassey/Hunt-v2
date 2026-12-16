@@ -37,6 +37,18 @@ else
   echo "PASS: rate above ceiling rejected"; pass=$((pass+1))
 fi
 
+# A long-running direct child must be stopped when STOP appears.
+( hunt_run_guarded sleep 20 ) &
+guard_pid=$!
+sleep 1
+touch "$STOPFILE"
+if wait "$guard_pid"; then
+  echo "FAIL: guarded child should return non-zero after STOP"; fail=$((fail+1))
+else
+  echo "PASS: guarded child interrupted by STOP"; pass=$((pass+1))
+fi
+rm -f "$STOPFILE"
+
 echo
 echo "safety tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
