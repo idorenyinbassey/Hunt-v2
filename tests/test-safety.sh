@@ -3,11 +3,13 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 HUNT_ROOT="$ROOT"
 source "$ROOT/core/common.sh"
+TEST_TMP="$(mktemp -d)"
+STOPFILE="$TEST_TMP/STOP"
+export HUNT_STOP_FILE="$STOPFILE"
+trap 'rm -rf "$TEST_TMP"' EXIT
 source "$ROOT/core/safety.sh"
 
 pass=0; fail=0
-STOPFILE="$ROOT/STOP"
-rm -f "$STOPFILE"
 
 # With STOP absent, the check should succeed (exit 0, no fatal).
 if (hunt_stop_check) 2>/dev/null; then
