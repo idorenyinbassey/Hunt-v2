@@ -1,0 +1,33 @@
+name: HUNT V2 regression tests
+
+on:
+  push:
+    branches:
+      - main
+      - 'stabilize/**'
+      - 'security/**'
+  pull_request:
+    branches:
+      - main
+      - 'stabilize/**'
+
+permissions:
+  contents: read
+
+jobs:
+  bash-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age expect
+
+      - name: Run syntax checks and regression suite
+        run: bash tests/run.sh
