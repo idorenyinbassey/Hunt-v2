@@ -20,6 +20,7 @@ ARGS=(); AUTHFLAG=0
 for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
 done
+[ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated Dalfox runs are temporarily disabled because -C exposes session cookies in process arguments."
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: dalfox.sh <target-name> [url-file] [--auth]"; exit 1; }
 hunt_validate_label "$T"
