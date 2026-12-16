@@ -48,19 +48,7 @@ runner_mark_start "$STAGE_DIR"
 OUT="$STAGE_DIR/output"
 mkdir -p "$OUT"
 
-COOKIEFLAG=()
-if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    COOKIEFLAG=(-C "${COOKIE_LINE#Cookie: }")
-    unset COOKIE_LINE
-  else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
-  fi
-fi
-
-echo "URL file: $URLFILE ($COUNT URLs, all re-verified against scope allowlist)"
-hunt_active_gate "dalfox against $COUNT URL(s) in $T" || { unset COOKIEFLAG; exit 1; }
+hunt_active_gate "dalfox against $COUNT URL(s) in $T" || exit 1
 
 EXIT_CODE=0
 dalfox file "$URLFILE" --silence -o "$OUT/dalfox_results.txt" || EXIT_CODE=$?
