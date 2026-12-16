@@ -4,7 +4,7 @@
 # so this isn't a "fallback when sqlmap fails" in the literal sense --
 # it's the automated tool for a gap sqlmap doesn't cover at all. Feeds
 # off recon's gf_rce.txt the same way sqlmap.sh uses gf_sqli.txt.
-# Usage: bash modules/commix.sh <target-name> [url-file] [--auth]
+# Usage: bash modules/commix.sh <target-name> [url-file]
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -39,7 +39,7 @@ for a in "$@"; do
 done
 [ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated Commix runs are temporarily disabled because the tool receives cookies through command-line arguments, which can expose session secrets in process listings."
 T="${ARGS[0]:-}"
-[ -z "$T" ] && { echo "Usage: commix.sh <target-name> [url-file] [--auth]"; exit 1; }
+[ -z "$T" ] && { echo "Usage: commix.sh <target-name> [url-file]"; exit 1; }
 hunt_validate_label "$T"
 
 D="$ROOT/targets/$T"
