@@ -61,7 +61,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     COOKIE_HEADER_FILE="$COOKIE_TMP/cookie.header"
     RAW_REQUEST_FILE="$COOKIE_TMP/auth-request.txt"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    printf '%s\\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
+    printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
     chmod 600 "$COOKIE_HEADER_FILE"
     python3 - "$T" "$COOKIE_HEADER_FILE" "$RAW_REQUEST_FILE" <<'PYEOF'
 import sys
@@ -70,10 +70,10 @@ with open(header_path, encoding="utf-8") as source:
     cookie = source.read().strip()
 if not cookie.lower().startswith("cookie:"):
     cookie = "Cookie: " + cookie
-if any(ch in cookie for ch in "\\r\\n"):
+if any(ch in cookie for ch in "\r\n"):
     raise SystemExit("Stored session contains an invalid cookie header.")
 with open(request_path, "w", encoding="utf-8", newline="") as target:
-    target.write(f"GET / HTTP/1.1\\r\\nHost: {host}\\r\\n{cookie}\\r\\n\\r\\n")
+    target.write(f"GET / HTTP/1.1\r\nHost: {host}\r\n{cookie}\r\n\r\n")
 PYEOF
     chmod 600 "$RAW_REQUEST_FILE"
     if ! dalfox file --help 2>&1 | grep -q -- 'cookie-from-raw'; then
