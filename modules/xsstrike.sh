@@ -10,7 +10,7 @@
 # and just locates + invokes it the same way the rest of this toolkit
 # shells out to nmap/sqlmap/hydra rather than reimplementing them.
 #
-# Usage: bash modules/xsstrike.sh <target-name> [url-file] [--crawl]
+# Usage: bash modules/xsstrike.sh <target-name> [url-file] [--crawl] [--auth]
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -35,12 +35,16 @@ fi
 [ -z "$XSSTRIKE_PATH" ] && hunt_fatal "XSStrike not found. Clone it yourself and either place it at \$HOME/XSStrike/xsstrike.py or set: export XSSTRIKE_PATH=/path/to/xsstrike.py"
 hunt_require_cmd python3
 
-ARGS=(); CRAWLFLAG=0
+ARGS=(); CRAWLFLAG=0; AUTHFLAG=0
 for a in "$@"; do
-  if [ "$a" = "--crawl" ]; then CRAWLFLAG=1; else ARGS+=("$a"); fi
+  case "$a" in
+    --crawl) CRAWLFLAG=1 ;;
+    --auth) AUTHFLAG=1 ;;
+    *) ARGS+=("$a") ;;
+  esac
 done
 T="${ARGS[0]:-}"
-[ -z "$T" ] && { echo "Usage: xsstrike.sh <target-name> [url-file] [--crawl]"; exit 1; }
+[ -z "$T" ] && { echo "Usage: xsstrike.sh <target-name> [url-file] [--crawl] [--auth]"; exit 1; }
 hunt_validate_label "$T"
 
 D="$ROOT/targets/$T"
@@ -61,6 +65,27 @@ if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
   hunt_fatal "Refusing to run: $URLFILE contains host(s) not in scope: ${BAD_HOSTS[*]}"
 fi
 
+AUTH_STATUS="none"
+AUTH_TMP=""
+COOKIE_HEADER_FILE=""
+if [ "$AUTHFLAG" = "1" ]; then
+  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
+    hunt_log "Auth enabled: decrypting saved session for '$T'"
+    umask 077
+    AUTH_TMP="$(mktemp -d)"
+    chmod 700 "$AUTH_TMP"
+    trap 'rm -rf "$AUTH_TMP"' EXIT
+    COOKIE_HEADER_FILE="$AUTH_TMP/cookie.header"
+    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
+    printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
+    chmod 600 "$COOKIE_HEADER_FILE"
+    unset COOKIE_LINE
+    AUTH_STATUS="enabled"
+  else
+    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
+  fi
+fi
+
 RUN_ID="$(hunt_run_id)"
 RUN_DIR="$(runner_run_dir "$T" "$RUN_ID")"
 STAGE_DIR="$(runner_stage_dir "$RUN_DIR" xsstrike)"
@@ -74,6 +99,7 @@ echo " Target:    $T"
 echo " URL file:  $URLFILE ($COUNT URLs, all re-verified against scope allowlist)"
 echo " XSStrike:  $XSSTRIKE_PATH"
 echo " Crawl:     $([ "$CRAWLFLAG" = 1 ] && echo enabled || echo disabled)"
+echo " Auth:      $AUTH_STATUS"
 echo " Output:    $OUT"
 echo "=============================================="
 echo "XSStrike actively sends crafted payloads, not just probes."
@@ -85,10 +111,27 @@ while IFS= read -r URL; do
   n=$((n+1))
   hunt_stop_check
   echo "---- [$n/$COUNT] $URL ----" | tee -a "$OUT/run_log.txt"
+  URL_HOST="$(hunt_url_host "$URL")" || { hunt_err "Invalid URL; skipping."; EXIT_CODE=1; continue; }
+  hunt_scope_check "$URL_HOST" >/dev/null 2>&1 || { hunt_err "Scope changed; refusing $URL."; EXIT_CODE=1; continue; }
   CRAWLOPT=()
   [ "$CRAWLFLAG" = 1 ] && CRAWLOPT=(--crawl)
-  python3 "$XSSTRIKE_PATH" -u "$URL" "${CRAWLOPT[@]}" --skip-dom \
-    >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
+  if [ -n "$COOKIE_HEADER_FILE" ]; then
+    # XSStrike's documented --headers option accepts a header string. Run it
+    # inside Python so the cookie stays out of the OS process command line.
+    python3 - "$XSSTRIKE_PATH" "$URL" "$COOKIE_HEADER_FILE" "${CRAWLOPT[@]}" <<'PYEOF' \
+      >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
+import os, runpy, sys
+script, url, header_file, *extra = sys.argv[1:]
+with open(header_file, encoding="utf-8") as source:
+    headers = source.read().strip()
+sys.path.insert(0, os.path.dirname(os.path.abspath(script)))
+sys.argv = [script, "-u", url, "--headers", headers, *extra, "--skip-dom"]
+runpy.run_path(script, run_name="__main__")
+PYEOF
+  else
+    python3 "$XSSTRIKE_PATH" -u "$URL" "${CRAWLOPT[@]}" --skip-dom \
+      >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
+  fi
 done < "$URLFILE"
 
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
