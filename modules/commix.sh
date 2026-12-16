@@ -96,10 +96,9 @@ while IFS= read -r URL; do
   read -r -p "Test this URL? (y/n/stop): " go
   [ "$go" = "stop" ] && { echo "Stopped by user."; break; }
   [ "$go" != "y" ] && continue
-  python3 "$COMMIX_PATH" --url="$URL" --batch "${COOKIEFLAG[@]}" \
+  python3 "$COMMIX_PATH" --url="$URL" --batch \
     --output-dir="$OUT" | tee -a "$OUT/run_log.txt" || EXIT_CODE=$?
 done < "$URLFILE"
-unset COOKIEFLAG
 
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
 hunt_info "Done. Review $OUT/run_log.txt. A hit here is high-severity -- confirm carefully and report promptly."
