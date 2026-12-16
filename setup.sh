@@ -258,45 +258,56 @@ fi
 
 log "Provisioning Debian"
 proot-distro login debian -- bash -c '
+set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y && apt-get upgrade -y
+apt-get update -y
+apt-get upgrade -y
 apt-get install -y ca-certificates curl wget git jq unzip nmap \
   python3 python3-pip python3-venv build-essential default-jre-headless \
   firefox-esr procps net-tools dnsutils gnupg
 mkdir -p /opt/caido /root/hunt
-# Caido CLI (arm64). Get the latest release info from caido.download, not GitHub releases.
-VER=$(curl -sL https://caido.download/releases/latest | jq -r ".version")
-URL=$(curl -sL https://caido.download/releases/latest \
-  | jq -r ".links[] | select(.kind==\"cli\" and .os==\"linux\" and .arch==\"aarch64\") | .link")
-if [ -n "$URL" ] && [ "$URL" != "null" ]; then
-  curl -L "$URL" -o /tmp/caido.tar.gz && tar -xzf /tmp/caido.tar.gz -C /opt/caido
-  chmod +x /opt/caido/caido-cli 2>/dev/null
-  ln -sf /opt/caido/caido-cli /usr/local/bin/caido-cli
-  # Diagnostic only -- NOT a fix for "Caido not launching". If it still
-  # will not run, the actual runtime error (missing shared lib, proot
-  # syscall rejection, etc.) is what is needed to debug it properly;
-  # this just surfaces what got installed so that error is easier to read.
-  echo "--- Caido CLI binary check ---"
-  file /opt/caido/caido-cli 2>&1 || echo "file(1) not available to check binary type"
-  ls -la /opt/caido/
-else
-  echo "Caido URL not found automatically."
-  echo "Check manually: curl -sL https://caido.download/releases/latest | head -c 600"
-  echo "Or download the linux-aarch64 CLI from caido.io/download into /opt/caido"
+DEBIAN_FAILED=0
+
+# Caido CLI (arm64). Failures are reported to the outer setup summary.
+RELEASE="$(curl -fsSL https://caido.download/releases/latest)" || {
+  echo "Caido release metadata download failed."
+  DEBIAN_FAILED=1
+  RELEASE=""
+}
+if [ -n "$RELEASE" ]; then
+  URL="$(printf "%s" "$RELEASE" | jq -r ".links[] | select(.kind==\"cli\" and .os==\"linux\" and .arch==\"aarch64\") | .link")"
+  if [ -n "$URL" ] && [ "$URL" != "null" ] \
+    && curl -fL "$URL" -o /tmp/caido.tar.gz \
+    && tar -xzf /tmp/caido.tar.gz -C /opt/caido \
+    && [ -f /opt/caido/caido-cli ]; then
+    chmod +x /opt/caido/caido-cli
+    ln -sf /opt/caido/caido-cli /usr/local/bin/caido-cli
+    echo "--- Caido CLI binary check ---"
+    file /opt/caido/caido-cli 2>&1 || echo "file(1) not available to check binary type"
+    ls -la /opt/caido/
+  else
+    echo "Caido CLI download or extraction failed."
+    DEBIAN_FAILED=1
+  fi
 fi
 
-# Metasploit Framework -- official rapid7 nightly-installer one-liner.
-# This is a large install (framework + Ruby gems), expect it to take a
-# while on mobile data; run this on Wi-Fi.
+# Metasploit Framework -- official Rapid7 installer.
 if command -v msfconsole >/dev/null 2>&1; then
   echo "metasploit already installed, skipping"
 else
-  curl -sL https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb -o /tmp/msfinstall \
+  if curl -fsSL https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb -o /tmp/msfinstall \
     && chmod +x /tmp/msfinstall \
     && /tmp/msfinstall \
-    || echo "metasploit install failed -- see output above"
+    && command -v msfconsole >/dev/null 2>&1; then
+    echo "Metasploit installed successfully."
+  else
+    echo "Metasploit install failed or msfconsole is missing."
+    DEBIAN_FAILED=1
+  fi
 fi
-' || FAILED+=("debian provisioning")
+
+exit "$DEBIAN_FAILED"
+'' || FAILED+=("debian provisioning")
 
 echo "Checking core dependencies..."
 missing=()
