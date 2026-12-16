@@ -118,29 +118,22 @@ if command -v hydra >/dev/null 2>&1; then
   log "hydra already installed, skipping build"
 else
   pkg install -y zlib libcrypt libiconv || FAILED+=("hydra deps")
-  if [ -d ~/thc-hydra/.git ]; then
-    (cd ~/thc-hydra && git pull) || true
-  else
-    git clone https://github.com/vanhauser-thc/thc-hydra ~/thc-hydra || true
+  if checkout_tool "hydra" https://github.com/vanhauser-thc/thc-hydra "$HOME/thc-hydra" configure; then
+    # --prefix is the actual fix: plain ./configure defaults to /usr/local,
+    # which Termux can't write to. $PREFIX is Termux's writable install path.
+    ( cd "$HOME/thc-hydra" && ./configure --prefix="$PREFIX" && make -j2 && make install ) \
+      || { warn "hydra build failed -- check $HOME/thc-hydra build output above"; FAILED+=("hydra build"); }
   fi
-  # --prefix is the actual fix: plain ./configure defaults to /usr/local,
-  # which Termux can't write to. $PREFIX is Termux's own env var for its
-  # real writable install location -- nothing to source or hardcode here.
-  ( cd ~/thc-hydra && ./configure --prefix="$PREFIX" && make -j2 && make install ) \
-    || { warn "hydra build failed -- check ~/thc-hydra build output above"; FAILED+=("hydra build"); }
 fi
 
 log "John the Ripper (source build -- not packaged for Termux)"
 if command -v john >/dev/null 2>&1 || [ -x ~/john/run/john ]; then
   log "john already installed, skipping build"
 else
-  if [ -d ~/john/.git ]; then
-    (cd ~/john && git pull) || true
-  else
-    git clone https://github.com/openwall/john.git ~/john || true
+  if checkout_tool "John the Ripper" https://github.com/openwall/john.git "$HOME/john" src/configure; then
+    ( cd "$HOME/john/src" && ./configure && make -s clean && make -sj"$(nproc)" ) \
+      || { warn "john build failed -- check $HOME/john/src build output above"; FAILED+=("john build"); }
   fi
-  ( cd ~/john/src && ./configure && make -s clean && make -sj"$(nproc)" ) \
-    || { warn "john build failed -- check ~/john/src build output above"; FAILED+=("john build"); }
 fi
 
 # hashcat is intentionally NOT built here: it's GPU-oriented, and without
@@ -149,12 +142,9 @@ fi
 # the Debian proot below, or on a separate machine, if you need it.
 
 log "XSStrike (modules/xsstrike.sh's external dependency)"
-if [ -f ~/XSStrike/xsstrike.py ]; then
-  log "XSStrike already present, skipping"
-else
-  git clone https://github.com/s0md3v/XSStrike ~/XSStrike || true
-  if [ -f ~/XSStrike/requirements.txt ]; then
-    pip install --no-input --break-system-packages -r ~/XSStrike/requirements.txt \
+if checkout_tool "XSStrike" https://github.com/s0md3v/XSStrike "$HOME/XSStrike" xsstrike.py; then
+  if [ -f "$HOME/XSStrike/requirements.txt" ]; then
+    pip install --no-input --break-system-packages -r "$HOME/XSStrike/requirements.txt" \
       || { warn "XSStrike pip deps failed"; FAILED+=("XSStrike deps"); }
   fi
 fi
@@ -163,11 +153,7 @@ log "commix (modules/commix.sh's external dependency)"
 # NOT via pip: the real commixproject/commix has no official pip package --
 # the "commix" name on PyPI is an unrelated, unofficial, near-empty wrapper
 # from a different author. Git clone is the only legitimate install path.
-if [ -f ~/commix/commix.py ]; then
-  log "commix already present, skipping"
-else
-  git clone https://github.com/commixproject/commix ~/commix || true
-fi
+checkout_tool "Commix" https://github.com/commixproject/commix "$HOME/commix" commix.py || true
 
 log "SSTImap (modules/sstimap.sh's external dependency)"
 # NOT the original tplmap (epinna/tplmap): that project is explicitly
@@ -175,12 +161,9 @@ log "SSTImap (modules/sstimap.sh's external dependency)"
 # requirements.txt (wsgiref==0.1.2, etc.) cannot build on current Python
 # at all. SSTImap is the actively maintained, Python-3-compatible
 # successor, same author lineage, same basic -u <url> usage.
-if [ -f ~/SSTImap/sstimap.py ]; then
-  log "SSTImap already present, skipping"
-else
-  git clone https://github.com/vladko312/SSTImap ~/SSTImap || true
-  if [ -f ~/SSTImap/requirements.txt ]; then
-    pip install --no-input --break-system-packages -r ~/SSTImap/requirements.txt \
+if checkout_tool "SSTImap" https://github.com/vladko312/SSTImap "$HOME/SSTImap" sstimap.py; then
+  if [ -f "$HOME/SSTImap/requirements.txt" ]; then
+    pip install --no-input --break-system-packages -r "$HOME/SSTImap/requirements.txt" \
       || { warn "SSTImap pip deps failed"; FAILED+=("SSTImap deps"); }
   fi
 fi
