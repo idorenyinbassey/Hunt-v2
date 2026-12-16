@@ -602,6 +602,18 @@ missing or failing tool doesn't stop the rest — and everything logs to
 
 ## Test suite
 
+Run the complete offline regression suite with one command:
+
+```bash
+bash tests/run.sh
+```
+
+The runner checks shell syntax first, then runs the individual tests below.
+It skips the encrypted-session test only when either `age` or `expect`
+is unavailable; install both to exercise that test as well.
+
+Individual tests can still be run separately:
+
 ```bash
 bash tests/test-scope.sh     # scope allowlist, incl. the wildcard-base-domain fix
 bash tests/test-safety.sh    # STOP switch + rate ceilings
