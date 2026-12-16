@@ -82,7 +82,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     trap 'rm -rf "$AUTH_TMP"' EXIT
     COOKIE_HEADER_FILE="$AUTH_TMP/cookie.header"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    printf '%s\\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
+    printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
     chmod 600 "$COOKIE_HEADER_FILE"
     unset COOKIE_LINE
     AUTH_STATUS="enabled"
@@ -104,14 +104,14 @@ with open(cookie_path, encoding="utf-8") as source:
     cookie = source.read().strip()
 if not cookie.lower().startswith("cookie:"):
     cookie = "Cookie: " + cookie
-if any(ch in cookie for ch in "\\r\\n"):
+if any(ch in cookie for ch in "\r\n"):
     raise SystemExit("Invalid stored cookie header.")
 path = u.path or "/"
 if fuzz == "yes":
     path = path.rstrip("/") + "/FUZZ"
 target = path + (("?" + u.query) if u.query else "")
 with open(output, "w", encoding="utf-8", newline="") as request:
-    request.write(f"GET {target} HTTP/1.1\\r\\nHost: {u.netloc}\\r\\n{cookie}\\r\\nUser-Agent: Mozilla/5.0\\r\\nConnection: close\\r\\n\\r\\n")
+    request.write(f"GET {target} HTTP/1.1\r\nHost: {u.netloc}\r\n{cookie}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n")
 print(u.scheme)
 PYEOF
 }
