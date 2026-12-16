@@ -60,10 +60,14 @@ if [ "$AUTHFLAG" = "1" ]; then
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
     SECURE_COOKIE=FALSE
     [[ "$URL" == https://* ]] && SECURE_COOKIE=TRUE
-    printf '%s\n' "${COOKIE_LINE#Cookie: }" | python3 - "$H" "$SECURE_COOKIE" "$COOKIE_JAR" <<'PYEOF'
+    COOKIE_HEADER_FILE="$COOKIE_TMP/cookie.header"
+    printf '%s\n' "${COOKIE_LINE#Cookie: }" > "$COOKIE_HEADER_FILE"
+    chmod 600 "$COOKIE_HEADER_FILE"
+    python3 - "$H" "$SECURE_COOKIE" "$COOKIE_JAR" "$COOKIE_HEADER_FILE" <<'PYEOF'
 import re, sys
-domain, secure, output = sys.argv[1:]
-raw = sys.stdin.read().strip()
+domain, secure, output, header_file = sys.argv[1:]
+with open(header_file, encoding="utf-8") as source:
+    raw = source.read().strip()
 if not raw:
     raise SystemExit("Stored session is empty.")
 rows = ["# Netscape HTTP Cookie File"]
@@ -82,6 +86,7 @@ if len(rows) == 1:
 with open(output, "w", encoding="utf-8") as f:
     f.write("\\n".join(rows) + "\\n")
 PYEOF
+    rm -f "$COOKIE_HEADER_FILE"
     unset COOKIE_LINE
     chmod 600 "$COOKIE_JAR"
     AUTH_STATUS="enabled"
