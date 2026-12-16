@@ -21,7 +21,8 @@ for bad in \
   "https://user:pass@example.com/" \
   "ftp://example.com/file" \
   "https:///missing-host" \
-  "https://example.com:bad/"; do
+  "https://example.com:bad/" \
+  "https://[2001:db8::1]/"; do
   if hunt_url_host "$bad" >/dev/null 2>&1; then
     echo "FAIL: accepted invalid or user-info URL: $bad"
     exit 1
