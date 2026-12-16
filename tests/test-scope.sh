@@ -38,6 +38,8 @@ check "wildcard subdomain is authorized"             "api.staging.example.com"  
 check "deeper wildcard subdomain is authorized"      "a.b.staging.example.com"    ok
 check "wildcard base domain itself is NOT authorized" "staging.example.com"       reject
 check "sibling domain that merely contains the base is NOT authorized" "notstaging.example.com" reject
+check "userinfo URL cannot bypass hostname validation" "https://app.example.com@evil.invalid/" reject
+check "malformed URL port is rejected" "https://app.example.com:bad/" reject
 check "case-insensitive match"                       "APP.EXAMPLE.COM"            ok
 check "scheme and path are stripped before matching" "https://app.example.com/x"  ok
 
