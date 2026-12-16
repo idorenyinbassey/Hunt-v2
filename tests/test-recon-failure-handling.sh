@@ -67,7 +67,10 @@ exit 0
 EOF
 chmod +x "$FAKEBIN"/*
 
-LABEL="recontest-$$"
+LABEL="recontest-$"
+OUT_CRASH="$(mktemp)"
+OUT_EMPTY="$(mktemp)"
+OUT_NORMAL="$(mktemp)"
 # scope.txt is gitignored (real scope shouldn't live in git); a fresh clone
 # only has the .example until setup.sh bootstraps it. Same fallback here
 # so this test doesn't require setup.sh to have run first.
@@ -77,36 +80,37 @@ echo "fakecorp.test" >> "$ROOT/config/scope.txt"
 cleanup() {
   mv "$ROOT/config/scope.txt.bak.$$" "$ROOT/config/scope.txt"
   rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL" "$FAKEBIN"
+  rm -f "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL"
 }
 trap cleanup EXIT
 
 # --- Critical failure: httpx crashes mid-pipeline ---
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 CODE=0
-FAKE_HTTPX_FAIL=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_b.out 2>&1 || CODE=$?
+FAKE_HTTPX_FAIL=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_CRASH" 2>&1 || CODE=$?
 check $([ "$CODE" -ne 0 ] && echo 0 || echo 1) "httpx crash: recon.sh exits non-zero (was silently 0 before the fix)"
 STATUS=$(cat "$ROOT/runs/$LABEL"/*/recon/.status 2>/dev/null || echo "")
 check $([ "$STATUS" = "FAILED (exit 1)" ] && echo 0 || echo 1) "httpx crash: stage status recorded as FAILED (got: $STATUS)"
 check $([ ! -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && echo 0 || echo 1) "httpx crash: katana/nuclei did not run on top of a failed probe"
-rm -f /tmp/recontest_b.out
+
 
 # --- Legitimate zero-results: httpx runs cleanly, finds nothing ---
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 CODE=0
-FAKE_HTTPX_EMPTY=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_d.out 2>&1 || CODE=$?
+FAKE_HTTPX_EMPTY=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_EMPTY" 2>&1 || CODE=$?
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "httpx clean zero-results: recon.sh still exits 0 (not a failure)"
 STATUS=$(cat "$ROOT/runs/$LABEL"/*/recon/.status 2>/dev/null || echo "")
 check $([ "$STATUS" = "SUCCESS" ] && echo 0 || echo 1) "httpx clean zero-results: stage status recorded as SUCCESS (got: $STATUS)"
-rm -f /tmp/recontest_d.out
+
 
 # --- Normal success path still works end to end ---
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 CODE=0
-PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_a.out 2>&1 || CODE=$?
+PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_NORMAL" 2>&1 || CODE=$?
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "normal run: exits 0"
 LIVECOUNT=$([ -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && wc -l < "$ROOT/targets/$LABEL/recon/live_this_run.txt" || echo 0)
 check $([ "$LIVECOUNT" -eq 3 ] && echo 0 || echo 1) "normal run: live_this_run.txt has the 3 expected hosts (got $LIVECOUNT)"
-rm -f /tmp/recontest_a.out
+
 
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 
