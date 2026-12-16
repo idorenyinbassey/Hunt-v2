@@ -63,8 +63,7 @@ echo "URL file: $URLFILE ($COUNT URLs, all re-verified against scope allowlist)"
 hunt_active_gate "dalfox against $COUNT URL(s) in $T" || { unset COOKIEFLAG; exit 1; }
 
 EXIT_CODE=0
-dalfox file "$URLFILE" "${COOKIEFLAG[@]}" --silence -o "$OUT/dalfox_results.txt" || EXIT_CODE=$?
-unset COOKIEFLAG
+dalfox file "$URLFILE" --silence -o "$OUT/dalfox_results.txt" || EXIT_CODE=$?
 
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
 hunt_info "Done. Results: $OUT/dalfox_results.txt"
