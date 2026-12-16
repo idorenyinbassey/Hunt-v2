@@ -1,6 +1,25 @@
 #!/usr/bin/env bash
 # core/url.sh — strict URL/host parsing used by scope enforcement.
 # Requires Python 3 (already a core toolkit dependency).
+hunt_url_require_http() {
+  python3 - "$1" <<'PYHTTP'
+import sys
+from urllib.parse import urlsplit
+try:
+    parsed = urlsplit(sys.argv[1].strip())
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        raise ValueError("an absolute HTTP(S) URL is required")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("URLs containing user-info are rejected")
+    _ = parsed.port
+    if not parsed.hostname:
+        raise ValueError("URL has no hostname")
+except ValueError as exc:
+    print(str(exc), file=sys.stderr)
+    raise SystemExit(1)
+PYHTTP
+}
+
 hunt_url_host() {
   python3 - "$1" <<'PYURL'
 import ipaddress
