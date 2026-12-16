@@ -67,46 +67,65 @@ exit 0
 EOF
 chmod +x "$FAKEBIN"/*
 
-LABEL="recontest-$$"
-# scope.txt is gitignored (real scope shouldn't live in git); a fresh clone
-# only has the .example until setup.sh bootstraps it. Same fallback here
-# so this test doesn't require setup.sh to have run first.
-[ -f "$ROOT/config/scope.txt" ] || cp "$ROOT/config/scope.txt.example" "$ROOT/config/scope.txt"
-cp "$ROOT/config/scope.txt" "$ROOT/config/scope.txt.bak.$$"
+LABEL="recontest-$(date +%s)-$-${RANDOM}-$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')"
+OUT_CRASH="$(mktemp)"
+OUT_EMPTY="$(mktemp)"
+OUT_NORMAL="$(mktemp)"
+# scope.txt is operator data and may be absent on a fresh checkout.
+# Serialize access so concurrent test processes cannot overwrite each
+# other's scope snapshots. mkdir is an atomic lock on Termux and Linux.
+LOCK_DIR="$ROOT/config/.scope-regression-test.lock"
+until mkdir "$LOCK_DIR" 2>/dev/null; do sleep 0.1; done
+SCOPE_EXISTED=0
+SCOPE_BACKUP=""
+if [ -f "$ROOT/config/scope.txt" ]; then
+  SCOPE_EXISTED=1
+  SCOPE_BACKUP="$(mktemp)"
+  cp "$ROOT/config/scope.txt" "$SCOPE_BACKUP"
+else
+  cp "$ROOT/config/scope.txt.example" "$ROOT/config/scope.txt"
+fi
 echo "fakecorp.test" >> "$ROOT/config/scope.txt"
 cleanup() {
-  mv "$ROOT/config/scope.txt.bak.$$" "$ROOT/config/scope.txt"
+  if [ "$SCOPE_EXISTED" -eq 1 ]; then
+    cp "$SCOPE_BACKUP" "$ROOT/config/scope.txt"
+  else
+    rm -f "$ROOT/config/scope.txt"
+  fi
+  [ -z "$SCOPE_BACKUP" ] || rm -f "$SCOPE_BACKUP"
+  rmdir "$LOCK_DIR" 2>/dev/null || true
   rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL" "$FAKEBIN"
+  rm -f "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL"
 }
 trap cleanup EXIT
 
 # --- Critical failure: httpx crashes mid-pipeline ---
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 CODE=0
-FAKE_HTTPX_FAIL=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_b.out 2>&1 || CODE=$?
+FAKE_HTTPX_FAIL=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_CRASH" 2>&1 || CODE=$?
 check $([ "$CODE" -ne 0 ] && echo 0 || echo 1) "httpx crash: recon.sh exits non-zero (was silently 0 before the fix)"
 STATUS=$(cat "$ROOT/runs/$LABEL"/*/recon/.status 2>/dev/null || echo "")
 check $([ "$STATUS" = "FAILED (exit 1)" ] && echo 0 || echo 1) "httpx crash: stage status recorded as FAILED (got: $STATUS)"
 check $([ ! -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && echo 0 || echo 1) "httpx crash: katana/nuclei did not run on top of a failed probe"
-rm -f /tmp/recontest_b.out
+
 
 # --- Legitimate zero-results: httpx runs cleanly, finds nothing ---
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 CODE=0
-FAKE_HTTPX_EMPTY=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_d.out 2>&1 || CODE=$?
+FAKE_HTTPX_EMPTY=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_EMPTY" 2>&1 || CODE=$?
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "httpx clean zero-results: recon.sh still exits 0 (not a failure)"
 STATUS=$(cat "$ROOT/runs/$LABEL"/*/recon/.status 2>/dev/null || echo "")
 check $([ "$STATUS" = "SUCCESS" ] && echo 0 || echo 1) "httpx clean zero-results: stage status recorded as SUCCESS (got: $STATUS)"
-rm -f /tmp/recontest_d.out
+
 
 # --- Normal success path still works end to end ---
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 CODE=0
-PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_a.out 2>&1 || CODE=$?
+PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_NORMAL" 2>&1 || CODE=$?
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "normal run: exits 0"
 LIVECOUNT=$([ -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && wc -l < "$ROOT/targets/$LABEL/recon/live_this_run.txt" || echo 0)
 check $([ "$LIVECOUNT" -eq 3 ] && echo 0 || echo 1) "normal run: live_this_run.txt has the 3 expected hosts (got $LIVECOUNT)"
-rm -f /tmp/recontest_a.out
+
 
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 
