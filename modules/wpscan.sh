@@ -23,15 +23,7 @@ for a in "$@"; do
 done
 URL="${ARGS[0]:-}"
 [ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name] [--auth]"; exit 1; }
-H="$(python3 - "$URL" <<'PYEOF'
-import sys
-from urllib.parse import urlsplit
-u = urlsplit(sys.argv[1])
-if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
-    raise SystemExit("Invalid target URL: use an absolute http(s) URL without user-info.")
-print(u.hostname.encode("idna").decode("ascii").lower())
-PYEOF
-)" || hunt_fatal "Invalid target URL: use an absolute http(s) URL without user-info."
+H="$(hunt_url_host "$URL")" || hunt_fatal "Invalid target URL: use an absolute http(s) URL without user-info."
 T="${ARGS[1]:-$H}"
 hunt_validate_label "$T"
 
