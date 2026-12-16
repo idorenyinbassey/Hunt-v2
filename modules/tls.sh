@@ -21,7 +21,7 @@ HOSTPORT="${1:-}"
 H="${HOSTPORT%%:*}"
 T="${2:-$H}"
 hunt_validate_label "$T"
-hunt_scope_require "$H"
+hunt_scope_require "$URL"
 
 RUN_ID="$(hunt_run_id)"
 RUN_DIR="$(runner_run_dir "$T" "$RUN_ID")"
