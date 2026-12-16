@@ -59,6 +59,7 @@ mkdir -p "$LOOT"
 
 COOKIE_FILE=""
 COOKIE_TMP=""
+AUTH_STATUS="none"
 if [ "$AUTHFLAG" = "1" ]; then
   if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
     hunt_log "Auth enabled: decrypting saved session for '$T'"
@@ -71,6 +72,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     printf '%s\n' "${COOKIE_LINE#Cookie: }" > "$COOKIE_FILE"
     chmod 600 "$COOKIE_FILE"
     unset COOKIE_LINE
+    AUTH_STATUS="enabled"
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
   fi
@@ -80,7 +82,7 @@ echo "=============================================="
 echo " Target:    $T"
 echo " URL file:  $URLFILE ($COUNT URLs, all re-verified against scope allowlist)"
 echo " Output:    $LOOT"
-echo " Auth:      ${COOKIE_FILE:+enabled}${COOKIE_FILE:-none}"
+echo " Auth:      $AUTH_STATUS"
 echo "=============================================="
 echo "sqlmap actively sends injection payloads, not just probes."
 echo "Confirm before continuing:"
