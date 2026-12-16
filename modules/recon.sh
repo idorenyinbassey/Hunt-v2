@@ -50,14 +50,58 @@ cd "$D" || exit 1
 termux-wake-lock 2>/dev/null || true
 
 AUTHHDR=()
+HTTPX_AUTH=()
+AUTH_TMP=""
+AUTH_HEADER_FILE=""
+AUTH_SECRET_FILE=""
 if [ "$AUTHFLAG" = "1" ]; then
-  # Session now comes from the encrypted session store, not a plaintext
-  # cookie file. Decrypting here means the operator is prompted once,
-  # interactively, for this run -- nothing is cached to disk unencrypted.
   if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
     hunt_log "Auth enabled: decrypting saved session for '$T'"
+    umask 077
+    AUTH_TMP="$(mktemp -d)"
+    chmod 700 "$AUTH_TMP"
+    trap 'rm -rf "$AUTH_TMP"; termux-wake-unlock 2>/dev/null || true' EXIT
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    AUTHHDR=(-H "$COOKIE_LINE")
+    AUTH_HEADER_FILE="$AUTH_TMP/cookie.header"
+    AUTH_SECRET_FILE="$AUTH_TMP/httpx-secrets.json"
+    printf '%s\\n' "$COOKIE_LINE" > "$AUTH_HEADER_FILE"
+    chmod 600 "$AUTH_HEADER_FILE"
+    python3 - "$DOM" "$AUTH_HEADER_FILE" "$AUTH_SECRET_FILE" <<'PYEOF'
+import json, re, sys
+domain, header_path, output_path = sys.argv[1:]
+with open(header_path, encoding="utf-8") as source:
+    raw = source.read().strip()
+if raw.lower().startswith("cookie:"):
+    raw = raw.split(":", 1)[1].strip()
+cookies = []
+for item in raw.split(";"):
+    item = item.strip()
+    if not item:
+        continue
+    name, sep, value = item.partition("=")
+    if not sep or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", name):
+        raise SystemExit("Stored session contains an invalid cookie entry.")
+    if any(ch in value for ch in "\\r\\n\\t"):
+        raise SystemExit("Stored session contains an invalid cookie value.")
+    cookies.append({"key": name, "value": value})
+if not cookies:
+    raise SystemExit("Stored session contains no cookies.")
+pattern = r"(^|\\.)" + re.escape(domain.rstrip(".")) + r"$"
+secret = {
+    "id": "hunt-saved-session",
+    "info": {"name": "HUNT encrypted session"},
+    "static": [{
+        "type": "Cookie",
+        "domains-regex": [pattern],
+        "cookies": cookies
+    }]
+}
+with open(output_path, "w", encoding="utf-8") as target:
+    json.dump(secret, target)
+PYEOF
+    chmod 600 "$AUTH_SECRET_FILE"
+    AUTHHDR=(-H "$AUTH_HEADER_FILE")
+    HTTPX_AUTH=(-sf "$AUTH_SECRET_FILE")
     unset COOKIE_LINE
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash core/session.sh set $T"
