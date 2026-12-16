@@ -18,10 +18,10 @@ hunt_stop_check
 
 HOSTPORT="${1:-}"
 [ -z "$HOSTPORT" ] && { echo "Usage: tls.sh <host[:port]> [target-name]"; exit 1; }
-H="${HOSTPORT%%:*}"
+H="$(hunt_url_host "$HOSTPORT")" || hunt_fatal "Invalid host or port"
 T="${2:-$H}"
 hunt_validate_label "$T"
-hunt_scope_require "$URL"
+hunt_scope_require "$H"
 
 RUN_ID="$(hunt_run_id)"
 RUN_DIR="$(runner_run_dir "$T" "$RUN_ID")"
