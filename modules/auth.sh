@@ -23,7 +23,70 @@ hunt_validate_label "$T"
 
 D="$ROOT/targets/$T/loot/auth"
 mkdir -p "$D"
-CONF="$D/config.env"   # non-secret: URLs, field names -- fine as plaintext
+CONF="$D/config.env"   # non-secret: URLs and field names only; values are encoded, never sourced.
+
+auth_defaults() {
+  : "${LOGIN_PAGE:=}"
+  : "${LOGIN_POST:=}"
+  : "${USER_FIELD:=username}"
+  : "${PASS_FIELD:=password}"
+  : "${CSRF_FIELD:=}"
+  : "${TEST_URL:=}"
+  : "${SUCCESS_STRING:=}"
+}
+
+load_auth_config() {
+  [ -f "$CONF" ] || return 0
+  local marker key encoded value
+  IFS= read -r marker < "$CONF" || marker=""
+  if [ "$marker" != "# HUNT_AUTH_CONFIG_V2" ]; then
+    hunt_warn "Legacy auth config was not loaded because old files were shell code. Re-enter the non-secret login settings once."
+    return 0
+  fi
+  while IFS='=' read -r key encoded; do
+    case "$key" in
+      LOGIN_PAGE|LOGIN_POST|USER_FIELD|PASS_FIELD|CSRF_FIELD|TEST_URL|SUCCESS_STRING) ;;
+      *) continue ;;
+    esac
+    value="$(printf '%s' "$encoded" | base64 -d 2>/dev/null)" || {
+      hunt_warn "Saved auth config is invalid; re-enter the login settings."
+      return 1
+    }
+    printf -v "$key" '%s' "$value"
+  done < <(tail -n +2 "$CONF")
+}
+
+save_auth_config() {
+  local key value tmp
+  umask 077
+  tmp="$(mktemp "${CONF}.XXXXXX")"
+  {
+    printf '# HUNT_AUTH_CONFIG_V2\n'
+    for key in LOGIN_PAGE LOGIN_POST USER_FIELD PASS_FIELD CSRF_FIELD TEST_URL SUCCESS_STRING; do
+      value="${!key}"
+      printf '%s=%s\n' "$key" "$(printf '%s' "$value" | base64 | tr -d '\n')"
+    done
+  } > "$tmp"
+  chmod 600 "$tmp"
+  mv -f "$tmp" "$CONF"
+}
+
+auth_url_host() {
+  python3 - "$1" <<'PYEOF'
+import sys
+from urllib.parse import urlsplit
+try:
+    u = urlsplit(sys.argv[1])
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise ValueError("scheme/host")
+    if u.username is not None or u.password is not None:
+        raise ValueError("userinfo")
+    _ = u.port
+    print(u.hostname.encode("idna").decode("ascii").lower())
+except Exception:
+    raise SystemExit(1)
+PYEOF
+}
 
 case "$ACTION" in
   clear)
@@ -39,17 +102,26 @@ case "$ACTION" in
     fi
     exit 0 ;;
   test)
-    [ -f "$CONF" ] || { echo "No saved config; run login first."; exit 1; }
-    source "$CONF"
-    [ -z "${TEST_URL:-}" ] && { echo "No TEST_URL saved; run login first."; exit 1; }
-    TEST_HOST="${TEST_URL#http://}"; TEST_HOST="${TEST_HOST#https://}"; TEST_HOST="${TEST_HOST%%/*}"; TEST_HOST="${TEST_HOST%%:*}"
+    auth_defaults
+    load_auth_config
+    [ -n "${TEST_URL:-}" ] || { echo "No TEST_URL saved; run login first."; exit 1; }
+    TEST_HOST="$(auth_url_host "$TEST_URL")" || hunt_fatal "Invalid verification URL: use an absolute http(s) URL without user-info."
     hunt_scope_require "$TEST_HOST"
+    umask 077
+    TEST_TMP="$(mktemp -d)"
+    chmod 700 "$TEST_TMP"
+    trap 'rm -rf "$TEST_TMP"' EXIT
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    CODE=$(curl -s -o /tmp/auth_test.html -w "%{http_code}" -H "$COOKIE_LINE" "$TEST_URL")
+    printf '%s\n' "$COOKIE_LINE" > "$TEST_TMP/cookie.header"
+    chmod 600 "$TEST_TMP/cookie.header"
     unset COOKIE_LINE
+    hunt_stop_check
+    TEST_HOST="$(auth_url_host "$TEST_URL")" || hunt_fatal "Invalid verification URL."
+    hunt_scope_require "$TEST_HOST"
+    CODE=$(curl -sS -o "$TEST_TMP/auth_test.html" -w "%{http_code}" -H "@$TEST_TMP/cookie.header" "$TEST_URL")
     echo "Status: $CODE"
     if [ -n "${SUCCESS_STRING:-}" ]; then
-      grep -q "$SUCCESS_STRING" /tmp/auth_test.html \
+      grep -q "$SUCCESS_STRING" "$TEST_TMP/auth_test.html" \
         && echo "Session looks valid (success string found)" \
         || echo "Session may be expired -- rerun: bash modules/auth.sh $T login"
     fi
@@ -72,15 +144,30 @@ STAGE_DIR="$(runner_stage_dir "$RUN_DIR" auth)"
 hunt_log_init "$STAGE_DIR/module.log"
 runner_mark_start "$STAGE_DIR"
 
-[ -f "$CONF" ] && source "$CONF"   # reuse previous answers as defaults
+# Serialize the entire login/config/session transaction per target so two
+# concurrent logins cannot pair one config with another session.
+AUTH_LOCK_DIR="$ROOT/private/auth-locks"
+mkdir -p "$AUTH_LOCK_DIR"
+chmod 700 "$ROOT/private" "$AUTH_LOCK_DIR"
+AUTH_LOCK="$AUTH_LOCK_DIR/$T.lock"
+if ! mkdir "$AUTH_LOCK" 2>/dev/null; then
+  hunt_fatal "Another login for '$T' is already running. Wait for it to finish before retrying."
+fi
+TMPDIR_JAR=""
+JAR=""
+trap 'code=$?; if [ -n "$JAR" ] && [ -f "$JAR" ]; then shred -u "$JAR" 2>/dev/null || rm -f "$JAR"; fi; [ -z "$TMPDIR_JAR" ] || rm -rf "$TMPDIR_JAR"; rmdir "$AUTH_LOCK" 2>/dev/null || true; runner_mark_done "$STAGE_DIR" "$code"' EXIT
+
+# Reuse only validated, non-executable config values.
+auth_defaults
+load_auth_config
 
 read -r -p "Login page URL (GET) [${LOGIN_PAGE:-none}]: " IN
 LOGIN_PAGE="${IN:-$LOGIN_PAGE}"
 read -r -p "Login POST URL [${LOGIN_POST:-$LOGIN_PAGE}]: " IN
 LOGIN_POST="${IN:-${LOGIN_POST:-$LOGIN_PAGE}}"
 
-LOGIN_HOST="${LOGIN_PAGE#http://}"; LOGIN_HOST="${LOGIN_HOST#https://}"; LOGIN_HOST="${LOGIN_HOST%%/*}"; LOGIN_HOST="${LOGIN_HOST%%:*}"
-POST_HOST="${LOGIN_POST#http://}"; POST_HOST="${POST_HOST#https://}"; POST_HOST="${POST_HOST%%/*}"; POST_HOST="${POST_HOST%%:*}"
+LOGIN_HOST="$(auth_url_host "$LOGIN_PAGE")" || hunt_fatal "Invalid login page URL: use an absolute http(s) URL without user-info."
+POST_HOST="$(auth_url_host "$LOGIN_POST")" || hunt_fatal "Invalid login POST URL: use an absolute http(s) URL without user-info."
 # Independent scope check, before a single byte is sent anywhere.
 hunt_scope_require "$LOGIN_HOST"
 hunt_scope_require "$POST_HOST"
@@ -100,11 +187,15 @@ SUCCESS_STRING="${IN:-$SUCCESS_STRING}"
 
 hunt_stop_check
 # Ephemeral cookie jar lives only for the duration of this login flow.
+umask 077
 TMPDIR_JAR="$(mktemp -d)"
+chmod 700 "$TMPDIR_JAR"
 JAR="$TMPDIR_JAR/cookies.txt"
-trap 'code=$?; shred -u "$JAR" 2>/dev/null || rm -f "$JAR"; rm -rf "$TMPDIR_JAR"; runner_mark_done "$STAGE_DIR" "$code"' EXIT
 
 hunt_info "Fetching login page"
+hunt_stop_check
+LOGIN_HOST="$(auth_url_host "$LOGIN_PAGE")" || hunt_fatal "Invalid login page URL."
+hunt_scope_require "$LOGIN_HOST"
 curl -s -c "$JAR" -b "$JAR" -A "Mozilla/5.0" "$LOGIN_PAGE" -o "$TMPDIR_JAR/login_page.html"
 
 CSRF_VALUE=""
@@ -123,32 +214,41 @@ PYEOF
   if [ -z "$CSRF_VALUE" ]; then
     hunt_warn "Token not found automatically. Check $TMPDIR_JAR/login_page.html by hand (this directory is deleted when the script exits)."
   else
-    echo "Found CSRF token: ${CSRF_VALUE:0:12}..."
+    echo "Found CSRF token."
   fi
 fi
 
 hunt_info "Submitting login"
-POSTDATA="${USER_FIELD}=${USERNAME}&${PASS_FIELD}=${PASSWORD}"
-[ -n "$CSRF_FIELD" ] && [ -n "$CSRF_VALUE" ] && POSTDATA="${POSTDATA}&${CSRF_FIELD}=${CSRF_VALUE}"
+# Reject curl's @file delimiter in field names, then stream secret values
+# through inherited file descriptors instead of writing them to disk.
+for field in "$USER_FIELD" "$PASS_FIELD" "$CSRF_FIELD"; do
+  case "$field" in
+    *"@"*) hunt_fatal "Form field names must not contain @." ;;
+  esac
+done
+exec {USER_FD}< <(printf '%s' "$USERNAME")
+exec {PASS_FD}< <(printf '%s' "$PASSWORD")
+POST_ARGS=(--data-urlencode "$USER_FIELD@/dev/fd/$USER_FD"
+           --data-urlencode "$PASS_FIELD@/dev/fd/$PASS_FD")
+if [ -n "$CSRF_FIELD" ] && [ -n "$CSRF_VALUE" ]; then
+  exec {CSRF_FD}< <(printf '%s' "$CSRF_VALUE")
+  POST_ARGS+=(--data-urlencode "$CSRF_FIELD@/dev/fd/$CSRF_FD")
+fi
 
-HTTP_CODE=$(curl -s -o "$TMPDIR_JAR/login_response.html" -w "%{http_code}" \
+hunt_stop_check
+POST_HOST="$(auth_url_host "$LOGIN_POST")" || hunt_fatal "Invalid login POST URL."
+hunt_scope_require "$POST_HOST"
+HTTP_CODE=$(curl -sS -o "$TMPDIR_JAR/login_response.html" -w "%{http_code}" \
   -c "$JAR" -b "$JAR" -A "Mozilla/5.0" -e "$LOGIN_PAGE" \
-  --data "$POSTDATA" "$LOGIN_POST")
-unset PASSWORD POSTDATA
+  "${POST_ARGS[@]}" "$LOGIN_POST")
+exec {USER_FD}<&-
+exec {PASS_FD}<&-
+[ -z "${CSRF_FD:-}" ] || exec {CSRF_FD}<&-
+unset USERNAME PASSWORD CSRF_VALUE POST_ARGS
 echo "Login response status: $HTTP_CODE"
 
-# Save NON-SECRET config for reuse by test/show. Password was never
-# written to disk; it's unset above and never touches $CONF.
-cat > "$CONF" <<CFG
-LOGIN_PAGE="$LOGIN_PAGE"
-LOGIN_POST="$LOGIN_POST"
-USER_FIELD="$USER_FIELD"
-PASS_FIELD="$PASS_FIELD"
-CSRF_FIELD="$CSRF_FIELD"
-TEST_URL="$TEST_URL"
-SUCCESS_STRING="$SUCCESS_STRING"
-CFG
-chmod 600 "$CONF"
+# Save only non-secret settings in a non-executable, base64-value format.
+save_auth_config
 
 if [ -n "$TEST_URL" ] && [ -n "$SUCCESS_STRING" ]; then
   hunt_info "Verifying session"
