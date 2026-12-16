@@ -2,7 +2,7 @@
 # modules/sqlmap.sh — V2 wrapper. SQLi testing is disabled by default
 # (config/settings.conf: SQLI_ENABLED). A general pentest authorization
 # does not automatically authorize active SQL injection testing.
-# Usage: bash modules/sqlmap.sh <target-name> [url-file] [--auth]
+# Usage: bash modules/sqlmap.sh <target-name> [url-file]
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -27,7 +27,8 @@ for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
 done
 T="${ARGS[0]:-}"
-[ -z "$T" ] && { echo "Usage: sqlmap.sh <target-name> [url-file] [--auth]"; exit 1; }
+[ -z "$T" ] && { echo "Usage: sqlmap.sh <target-name> [url-file]"; exit 1; }
+[ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated SQLmap runs are temporarily disabled because --cookie exposes session secrets in process arguments."
 hunt_validate_label "$T"
 hunt_require_cmd sqlmap
 
@@ -42,8 +43,7 @@ COUNT=$(wc -l < "$URLFILE")
 BAD_HOSTS=()
 while IFS= read -r URL; do
   [ -z "$URL" ] && continue
-  H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
-  hunt_scope_check "$H" >/dev/null 2>&1 || BAD_HOSTS+=("$H")
+  hunt_scope_check "$URL" >/dev/null 2>&1 || BAD_HOSTS+=("$URL")
 done < "$URLFILE"
 if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
   hunt_fatal "Refusing to run: $URLFILE contains host(s) not in scope: ${BAD_HOSTS[*]}"
@@ -57,28 +57,17 @@ runner_mark_start "$STAGE_DIR"
 LOOT="$STAGE_DIR/output"
 mkdir -p "$LOOT"
 
-COOKIE_LINE=""
-if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    COOKIE_STR="${COOKIE_LINE#Cookie: }"
-  else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
-  fi
-fi
-
 echo "=============================================="
 echo " Target:    $T"
 echo " URL file:  $URLFILE ($COUNT URLs, all re-verified against scope allowlist)"
 echo " Output:    $LOOT"
-echo " Auth:      ${COOKIE_LINE:+enabled}${COOKIE_LINE:-none}"
+echo " Auth:      disabled (no credentials passed to scanner processes)"
 echo "=============================================="
 echo "sqlmap actively sends injection payloads, not just probes."
 echo "Confirm before continuing:"
 echo "  1. Active SQLi testing is permitted (not just passive recon)"
 echo "  2. You've reviewed the program's rate-limit / request-volume rules"
-hunt_active_gate "sqlmap against $COUNT URL(s) in $T" || { unset COOKIE_LINE COOKIE_STR; exit 1; }
+hunt_active_gate "sqlmap against $COUNT URL(s) in $T" || exit 1
 
 read -r -p "Risk level 1-3 (default 1, keep low unless explicitly cleared): " RISK
 RISK="${RISK:-1}"
@@ -87,9 +76,6 @@ LEVEL="${LEVEL:-1}"
 read -r -p "Delay between requests in seconds (default 1, raise if rate-limited): " DELAY
 DELAY="${DELAY:-1}"
 read -r -p "Test one URL at a time for review, or batch all? [one/batch]: " MODE
-
-COOKIEFLAG=()
-[ -n "${COOKIE_STR:-}" ] && COOKIEFLAG=(--cookie="$COOKIE_STR")
 
 EXIT_CODE=0
 if [ "$MODE" = "one" ]; then
@@ -101,8 +87,8 @@ if [ "$MODE" = "one" ]; then
     read -r -p "Test this URL? (y/n/stop): " go
     [ "$go" = "stop" ] && { echo "Stopped by user."; break; }
     [ "$go" != "y" ] && continue
-    sqlmap -u "$URL" --batch --level="$LEVEL" --risk="$RISK" --delay="$DELAY" \
-      "${COOKIEFLAG[@]}" --output-dir="$LOOT" | tee -a "$LOOT/run_log.txt" || EXIT_CODE=$?
+    hunt_run_guarded sqlmap -u "$URL" --batch --level="$LEVEL" --risk="$RISK" --delay="$DELAY" --output-dir="$LOOT" >> "$LOOT/run_log.txt" 2>&1 || EXIT_CODE=$?
+    [ "$EXIT_CODE" -eq 130 ] && break
   done < "$URLFILE"
 else
   hunt_info "Running sqlmap against all $COUNT URLs (level=$LEVEL risk=$RISK delay=${DELAY}s)"
@@ -111,11 +97,10 @@ else
     n=$((n+1))
     hunt_stop_check
     echo "---- [$n/$COUNT] $URL ----" | tee -a "$LOOT/run_log.txt"
-    sqlmap -u "$URL" --batch --level="$LEVEL" --risk="$RISK" --delay="$DELAY" \
-      "${COOKIEFLAG[@]}" --output-dir="$LOOT" >> "$LOOT/run_log.txt" 2>&1 || EXIT_CODE=$?
+    hunt_run_guarded sqlmap -u "$URL" --batch --level="$LEVEL" --risk="$RISK" --delay="$DELAY" --output-dir="$LOOT" >> "$LOOT/run_log.txt" 2>&1 || EXIT_CODE=$?
+    [ "$EXIT_CODE" -eq 130 ] && break
   done < "$URLFILE"
 fi
-unset COOKIE_LINE COOKIE_STR
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
 
 hunt_info "Done. Review results in $LOOT/run_log.txt and its per-host folders."
