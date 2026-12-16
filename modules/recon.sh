@@ -63,7 +63,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     trap 'rm -rf "$AUTH_TMP"; termux-wake-unlock 2>/dev/null || true' EXIT
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
     AUTH_HEADER_FILE="$AUTH_TMP/cookie.header"
-    AUTH_SECRET_FILE="$AUTH_TMP/httpx-secrets.json"
+    AUTH_SECRET_FILE="$AUTH_TMP/httpx-secrets.yaml"
     printf '%s\n' "$COOKIE_LINE" > "$AUTH_HEADER_FILE"
     chmod 600 "$AUTH_HEADER_FILE"
     python3 - "$DOM" "$AUTH_HEADER_FILE" "$AUTH_SECRET_FILE" <<'PYEOF'
@@ -102,6 +102,9 @@ PYEOF
     chmod 600 "$AUTH_SECRET_FILE"
     AUTHHDR=(-H "$AUTH_HEADER_FILE")
     HTTPX_AUTH=(-sf "$AUTH_SECRET_FILE")
+    if ! httpx -h 2>&1 | grep -q -- '-sf'; then
+      hunt_fatal "This httpx build lacks -sf secret-file support. Update httpx before running authenticated recon; HUNT will not put the cookie in command arguments."
+    fi
     unset COOKIE_LINE
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash core/session.sh set $T"
