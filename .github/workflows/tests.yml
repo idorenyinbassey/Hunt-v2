@@ -2,9 +2,14 @@ name: HUNT V2 regression tests
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'stabilize/**'
+      - 'security/**'
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - 'stabilize/**'
 
 permissions:
   contents: read
