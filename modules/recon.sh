@@ -24,6 +24,7 @@ ARGS=(); AUTHFLAG=0
 for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
 done
+[ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated recon is temporarily disabled because scanner header arguments can expose session cookies in process listings."
 DOM="${ARGS[0]:-}"; T="${ARGS[1]:-$DOM}"
 [ -z "$DOM" ] && { echo "Usage: recon.sh <domain> [target-name] [--auth]"; exit 1; }
 
