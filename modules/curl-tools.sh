@@ -34,12 +34,19 @@ runner_mark_start "$STAGE_DIR"
 OUT="$STAGE_DIR/requests"
 mkdir -p "$OUT"
 
-COOKIE_STR=""
+COOKIE_HEADER_FILE=""
+COOKIE_TMP=""
 if [ "$AUTHFLAG" = "1" ]; then
   if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
     hunt_log "Auth enabled: decrypting saved session for '$T'"
+    umask 077
+    COOKIE_TMP="$(mktemp -d)"
+    chmod 700 "$COOKIE_TMP"
+    trap 'rm -rf "$COOKIE_TMP"' EXIT
+    COOKIE_HEADER_FILE="$COOKIE_TMP/cookie.header"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    COOKIE_STR="${COOKIE_LINE#Cookie: }"
+    printf '%s\\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
+    chmod 600 "$COOKIE_HEADER_FILE"
     unset COOKIE_LINE
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
@@ -51,7 +58,15 @@ while true; do
   echo
   read -r -p "URL (blank to quit): " URL
   [ -z "$URL" ] && break
-  H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
+  H="$(python3 - "$URL" <<'PYEOF'
+import sys
+from urllib.parse import urlsplit
+u = urlsplit(sys.argv[1])
+if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
+    raise SystemExit(1)
+print(u.hostname.encode("idna").decode("ascii").lower())
+PYEOF
+)" || { hunt_err "Invalid URL (use an absolute http(s) URL without user-info)."; continue; }
   if ! hunt_scope_check "$H" >/dev/null 2>&1; then
     hunt_err "'$H' is not in the scope allowlist -- request refused."
     continue
@@ -82,7 +97,7 @@ while true; do
   } | tee "$REQFILE"
 
   CURLARGS=(-sS -i --max-time 20 -X "$METHOD_UPPER" -A "Mozilla/5.0")
-  [ -n "$COOKIE_STR" ] && CURLARGS+=(-H "Cookie: $COOKIE_STR")
+  [ -n "$COOKIE_HEADER_FILE" ] && CURLARGS+=(-H "@$COOKIE_HEADER_FILE")
   [ -n "$HDR" ] && CURLARGS+=(-H "$HDR")
   [ -n "$DATA" ] && CURLARGS+=(--data "$DATA")
 
@@ -90,7 +105,7 @@ while true; do
   hunt_log "request $n: $METHOD_UPPER $URL -> $REQFILE"
 done
 
-unset COOKIE_STR
+unset COOKIE_LINE
 runner_mark_done "$STAGE_DIR" 0
 hunt_info "$n request(s) logged under $OUT/"
 echo "This is a manual tool -- nothing here is auto-flagged as a finding."
