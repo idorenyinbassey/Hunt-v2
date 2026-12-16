@@ -190,7 +190,7 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   hunt_stop_check   # re-checked immediately before each active operation
   rm -f httpx_full.txt   # explicit fresh start, not relying on -o to truncate
   run_step "Probing live hosts (httpx)" 1 -- \
-    httpx -l resolved.txt -silent -rl "$RL" -threads 25 "${AUTHHDR[@]}" \
+    httpx -l resolved.txt -silent -rl "$RL" -threads 25 "${HTTPX_AUTH[@]}" \
       -status-code -title -tech-detect -o httpx_full.txt
 fi
 
