@@ -124,7 +124,7 @@ echo " Auth session: $AUTH_STATUS"
 echo "=============================================="
 echo "nmap and ffuf send real traffic and probe beyond passive recon."
 hunt_active_gate "port scan + directory/param fuzzing against $COUNT host(s) in $T" \
-  || { unset COOKIE_LINE; exit 1; }
+  || exit 1;
 [ ! -f "$WORDLIST" ] && hunt_fatal "Wordlist not found: $WORDLIST"
 
 mkdir -p "$D/loot/nmap" "$D/loot/ffuf" "$D/loot/arjun"
@@ -167,8 +167,11 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run ffuf directory fuzzing on all $COUNT hosts
       n=$((n+1))
       HOST_SAFE=$(echo "$URL" | sed -E 's#https?://##; s#[/:]#_#g')
       echo "---- [$n/$COUNT] $URL ----"
-      if [ -n "$COOKIE_LINE" ]; then
-        ffuf -u "${URL%/}/FUZZ" -w "$WORDLIST" -H "$COOKIE_LINE" \
+      if [ -n "$COOKIE_HEADER_FILE" ]; then
+        REQ_FILE="$AUTH_TMP/ffuf-$n.request"
+        REQ_PROTO="$(build_raw_request "$URL" "$REQ_FILE" yes)"
+        chmod 600 "$REQ_FILE"
+        ffuf -request "$REQ_FILE" -request-proto "$REQ_PROTO" -w "$WORDLIST" \
           -mc 200,204,301,302,307,401,403 -rate "$FRATE" -t 20 -silent \
           -o "$D/loot/ffuf/${HOST_SAFE}.json" -of json
       else
@@ -191,8 +194,11 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run arjun parameter discovery on all $COUNT ho
     n=$((n+1))
     HOST_SAFE=$(echo "$URL" | sed -E 's#https?://##; s#[/:]#_#g')
     echo "---- [$n/$COUNT] $URL ----"
-    if [ -n "$COOKIE_LINE" ]; then
-      arjun -u "$URL" -oT "$D/loot/arjun/${HOST_SAFE}.txt" -t 5 --headers "$COOKIE_LINE" 2>/dev/null
+    if [ -n "$COOKIE_HEADER_FILE" ]; then
+      REQ_FILE="$AUTH_TMP/arjun-$n.request"
+      build_raw_request "$URL" "$REQ_FILE" no >/dev/null
+      chmod 600 "$REQ_FILE"
+      arjun -i "$REQ_FILE" -oT "$D/loot/arjun/${HOST_SAFE}.txt" -t 5 2>/dev/null
     else
       arjun -u "$URL" -oT "$D/loot/arjun/${HOST_SAFE}.txt" -t 5 2>/dev/null
     fi
@@ -202,7 +208,6 @@ else
   [ "$EXIT_CODE" -eq 0 ] && hunt_info "Skipping arjun"
 fi
 
-unset COOKIE_LINE
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
 if [ "$EXIT_CODE" -eq 0 ]; then
   hunt_info "All selected stages complete."
