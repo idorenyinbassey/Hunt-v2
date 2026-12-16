@@ -2,7 +2,7 @@
 # modules/wpscan.sh — V2 wrapper around WPScan (WordPress vuln scanner).
 # Does not vendor WPScan -- install it yourself (gem install wpscan) and
 # this just locates + invokes it, same as nmap/sqlmap/hydra elsewhere here.
-# Usage: bash modules/wpscan.sh <target-url> [target-name] [--auth]
+# Usage: bash modules/wpscan.sh <target-url> [target-name]
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -23,7 +23,7 @@ for a in "$@"; do
 done
 [ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated WPScan is temporarily disabled because --cookie-string exposes session cookies in process arguments."
 URL="${ARGS[0]:-}"
-[ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name] [--auth]"; exit 1; }
+[ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name]"; exit 1; }
 H="$(hunt_url_host "$URL")" || hunt_fatal "Invalid target URL"
 T="${ARGS[1]:-$H}"
 hunt_validate_label "$T"
