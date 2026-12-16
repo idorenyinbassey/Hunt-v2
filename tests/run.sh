@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Run HUNT V2's offline regression suite. No target traffic is generated.
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$ROOT"
+
+pass=0
+fail=0
+skip=0
+
+run_test() {
+  local script="$1"
+  echo
+  echo "===== $script ====="
+  if bash "$ROOT/tests/$script"; then
+    pass=$((pass + 1))
+  else
+    echo "FAILED: $script" >&2
+    fail=$((fail + 1))
+  fi
+}
+
+# Catch syntax errors before executing tests.
+while IFS= read -r -d '' script; do
+  if ! bash -n "$script"; then
+    echo "Syntax check failed: $script" >&2
+    fail=$((fail + 1))
+  fi
+done < <(find "$ROOT" -type f -name '*.sh' -not -path '*/.git/*' -print0)
+
+run_test test-labels.sh
+run_test test-scope.sh
+run_test test-safety.sh
+run_test test-runner.sh
+run_test test-report.sh
+run_test test-recon-failure-handling.sh
+run_test test-nuclei-picker.sh
+
+if command -v age >/dev/null 2>&1 && command -v expect >/dev/null 2>&1; then
+  run_test test-session.sh
+else
+  echo
+  echo "SKIPPED: test-session.sh requires both age and expect."
+  echo "Install them to exercise encrypted session creation/deletion."
+  skip=$((skip + 1))
+fi
+
+echo
+echo "HUNT V2 regression summary: $pass passed, $fail failed, $skip skipped"
+[ "$fail" -eq 0 ]
