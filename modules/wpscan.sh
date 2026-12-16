@@ -21,6 +21,7 @@ ARGS=(); AUTHFLAG=0
 for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
 done
+[ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated WPScan is temporarily disabled because --cookie-string exposes session cookies in process arguments."
 URL="${ARGS[0]:-}"
 [ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name] [--auth]"; exit 1; }
 H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
