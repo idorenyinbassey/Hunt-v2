@@ -31,11 +31,11 @@ expect -c '
   set timeout 15
   spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" set "$env(HUNT_TEST_LABEL)"
   expect "Secret: "
-  send "$env(HUNT_TEST_SECRET)\\r"
+  send "$env(HUNT_TEST_SECRET)\r"
   expect -re "(?i).*passphrase.*:"
-  send "$env(HUNT_TEST_PASSPHRASE)\\r"
+  send "$env(HUNT_TEST_PASSPHRASE)\r"
   expect -re "(?i).*confirm passphrase.*:"
-  send "$env(HUNT_TEST_PASSPHRASE)\\r"
+  send "$env(HUNT_TEST_PASSPHRASE)\r"
   expect eof
 ' >"$SET_OUT" 2>&1
 if [ ! -f "$DATAFILE" ] || [ ! -f "$METAFILE" ]; then
