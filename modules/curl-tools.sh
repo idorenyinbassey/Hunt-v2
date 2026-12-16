@@ -22,6 +22,7 @@ ARGS=(); AUTHFLAG=0
 for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
 done
+[ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated ad-hoc requests are temporarily disabled until this module uses a protected header-file interface instead of command-line cookie arguments."
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: curl-tools.sh <target-name> [--auth]"; exit 1; }
 hunt_validate_label "$T"
