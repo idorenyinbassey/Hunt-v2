@@ -67,18 +67,33 @@ exit 0
 EOF
 chmod +x "$FAKEBIN"/*
 
-LABEL="recontest-$(date +%s)-${RANDOM}"
+LABEL="recontest-$(date +%s)-$-${RANDOM}-$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')"
 OUT_CRASH="$(mktemp)"
 OUT_EMPTY="$(mktemp)"
 OUT_NORMAL="$(mktemp)"
-# scope.txt is gitignored (real scope shouldn't live in git); a fresh clone
-# only has the .example until setup.sh bootstraps it. Same fallback here
-# so this test doesn't require setup.sh to have run first.
-[ -f "$ROOT/config/scope.txt" ] || cp "$ROOT/config/scope.txt.example" "$ROOT/config/scope.txt"
-cp "$ROOT/config/scope.txt" "$ROOT/config/scope.txt.bak.$$"
+# scope.txt is operator data and may be absent on a fresh checkout.
+# Serialize access so concurrent test processes cannot overwrite each
+# other's scope snapshots. mkdir is an atomic lock on Termux and Linux.
+LOCK_DIR="$ROOT/config/.scope-regression-test.lock"
+until mkdir "$LOCK_DIR" 2>/dev/null; do sleep 0.1; done
+SCOPE_EXISTED=0
+SCOPE_BACKUP=""
+if [ -f "$ROOT/config/scope.txt" ]; then
+  SCOPE_EXISTED=1
+  SCOPE_BACKUP="$(mktemp)"
+  cp "$ROOT/config/scope.txt" "$SCOPE_BACKUP"
+else
+  cp "$ROOT/config/scope.txt.example" "$ROOT/config/scope.txt"
+fi
 echo "fakecorp.test" >> "$ROOT/config/scope.txt"
 cleanup() {
-  mv "$ROOT/config/scope.txt.bak.$$" "$ROOT/config/scope.txt"
+  if [ "$SCOPE_EXISTED" -eq 1 ]; then
+    cp "$SCOPE_BACKUP" "$ROOT/config/scope.txt"
+  else
+    rm -f "$ROOT/config/scope.txt"
+  fi
+  [ -z "$SCOPE_BACKUP" ] || rm -f "$SCOPE_BACKUP"
+  rmdir "$LOCK_DIR" 2>/dev/null || true
   rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL" "$FAKEBIN"
   rm -f "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL"
 }
