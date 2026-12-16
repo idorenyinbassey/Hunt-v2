@@ -22,10 +22,37 @@ chmod 700 "$ROOT"/private "$ROOT"/private/sessions "$ROOT"/private/sessions/meta
 [ -f "$ROOT/config/scope.txt" ] || cp "$ROOT/config/scope.txt.example" "$ROOT/config/scope.txt"
 
 termux-wake-lock 2>/dev/null || true
+trap 'termux-wake-unlock 2>/dev/null || true' EXIT
+
+# Clone a missing external tool, or update an existing checkout. A failed
+# pull does not invalidate an already-present tool; a failed first clone
+# or missing expected entry point is recorded as an installation failure.
+checkout_tool() {
+  local label="$1" url="$2" dir="$3" entry="$4"
+  if [ -d "$dir/.git" ]; then
+    if ! git -C "$dir" pull --ff-only; then
+      warn "$label update failed; keeping the existing checkout."
+    fi
+  elif [ -e "$dir" ]; then
+    warn "$dir exists but is not a Git checkout; checking its entry point."
+  else
+    if ! git clone "$url" "$dir"; then
+      warn "$label clone failed."
+      FAILED+=("$label clone")
+      return 1
+    fi
+  fi
+  if [ -n "$entry" ] && [ ! -f "$dir/$entry" ]; then
+    warn "$label entry point missing: $dir/$entry"
+    FAILED+=("$label entry point")
+    return 1
+  fi
+  return 0
+}
 
 log "Updating Termux"
-pkg update -y || true
-pkg upgrade -y -o Dpkg::Options::="--force-confnew" || true
+pkg update -y || { warn "Termux package index update failed."; FAILED+=("pkg update"); }
+pkg upgrade -y -o Dpkg::Options::="--force-confnew" || { warn "Termux package upgrade failed."; FAILED+=("pkg upgrade"); }
 
 log "Base packages"
 # hydra/john/hashcat are NOT in this list -- Termux dropped them from its
