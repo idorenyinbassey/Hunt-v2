@@ -78,13 +78,13 @@ for item in raw.split(";"):
     name, sep, value = item.partition("=")
     if not sep or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", name):
         raise SystemExit("Stored session contains an invalid cookie entry.")
-    if any(ch in value for ch in "\\r\\n\\t"):
+    if any(ch in value for ch in "\r\n\t"):
         raise SystemExit("Stored session contains an invalid cookie value.")
-    rows.append("\\t".join((domain, "FALSE", "/", secure, "0", name, value)))
+    rows.append("\t".join((domain, "FALSE", "/", secure, "0", name, value)))
 if len(rows) == 1:
     raise SystemExit("Stored session contains no cookies.")
 with open(output, "w", encoding="utf-8") as f:
-    f.write("\\n".join(rows) + "\\n")
+    f.write("\n".join(rows) + "\n")
 PYEOF
     rm -f "$COOKIE_HEADER_FILE"
     unset COOKIE_LINE
