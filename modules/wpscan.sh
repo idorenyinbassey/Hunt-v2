@@ -23,7 +23,15 @@ for a in "$@"; do
 done
 URL="${ARGS[0]:-}"
 [ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name] [--auth]"; exit 1; }
-H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
+H="$(python3 - "$URL" <<'PYEOF'
+import sys
+from urllib.parse import urlsplit
+u = urlsplit(sys.argv[1])
+if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
+    raise SystemExit("Invalid target URL: use an absolute http(s) URL without user-info.")
+print(u.hostname.encode("idna").decode("ascii").lower())
+PYEOF
+)" || hunt_fatal "Invalid target URL: use an absolute http(s) URL without user-info."
 T="${ARGS[1]:-$H}"
 hunt_validate_label "$T"
 
@@ -38,13 +46,45 @@ runner_mark_start "$STAGE_DIR"
 OUT="$STAGE_DIR/output"
 mkdir -p "$OUT"
 
-COOKIE_STR=""
+COOKIE_JAR=""
+COOKIE_TMP=""
+AUTH_STATUS="none"
 if [ "$AUTHFLAG" = "1" ]; then
   if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
     hunt_log "Auth enabled: decrypting saved session for '$T'"
+    umask 077
+    COOKIE_TMP="$(mktemp -d)"
+    chmod 700 "$COOKIE_TMP"
+    trap 'rm -rf "$COOKIE_TMP"' EXIT
+    COOKIE_JAR="$COOKIE_TMP/cookies.txt"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    COOKIE_STR="${COOKIE_LINE#Cookie: }"
+    SECURE_COOKIE=FALSE
+    [[ "$URL" == https://* ]] && SECURE_COOKIE=TRUE
+    printf '%s\n' "${COOKIE_LINE#Cookie: }" | python3 - "$H" "$SECURE_COOKIE" "$COOKIE_JAR" <<'PYEOF'
+import re, sys
+domain, secure, output = sys.argv[1:]
+raw = sys.stdin.read().strip()
+if not raw:
+    raise SystemExit("Stored session is empty.")
+rows = ["# Netscape HTTP Cookie File"]
+for item in raw.split(";"):
+    item = item.strip()
+    if not item:
+        continue
+    name, sep, value = item.partition("=")
+    if not sep or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", name):
+        raise SystemExit("Stored session contains an invalid cookie entry.")
+    if any(ch in value for ch in "\\r\\n\\t"):
+        raise SystemExit("Stored session contains an invalid cookie value.")
+    rows.append("\\t".join((domain, "FALSE", "/", secure, "0", name, value)))
+if len(rows) == 1:
+    raise SystemExit("Stored session contains no cookies.")
+with open(output, "w", encoding="utf-8") as f:
+    f.write("\\n".join(rows) + "\\n")
+PYEOF
     unset COOKIE_LINE
+    chmod 600 "$COOKIE_JAR"
+    AUTH_STATUS="enabled"
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
   fi
@@ -53,11 +93,11 @@ fi
 echo "=============================================="
 echo " Target:   $URL"
 echo " Label:    $T"
-echo " Auth:     ${COOKIE_STR:+enabled}${COOKIE_STR:-none}"
+echo " Auth:     $AUTH_STATUS"
 echo " Output:   $OUT"
 echo "=============================================="
 echo "WPScan actively probes the site (plugin/theme/user enumeration, vuln lookups)."
-hunt_active_gate "WPScan against $URL" || { unset COOKIE_STR; exit 1; }
+hunt_active_gate "WPScan against $URL" || exit 1;
 
 read -r -p "Enumerate what? [vp=vuln plugins, vt=vuln themes, u=users, ap=all plugins, at=all themes] (default vp,vt,u): " ENUM
 ENUM="${ENUM:-vp,vt,u}"
@@ -73,7 +113,7 @@ if [ -z "$TOKEN" ]; then
 fi
 
 TOKENFLAG=(); [ -n "$TOKEN" ] && TOKENFLAG=(--api-token "$TOKEN")
-COOKIEFLAG=(); [ -n "$COOKIE_STR" ] && COOKIEFLAG=(--cookie-string "$COOKIE_STR")
+COOKIEFLAG=(); [ -n "$COOKIE_JAR" ] && COOKIEFLAG=(--cookie-jar "$COOKIE_JAR")
 
 EXIT_CODE=0
 hunt_stop_check
@@ -86,7 +126,7 @@ wpscan --url "$URL" \
   --output "$OUT/wpscan.json" \
   "${TOKENFLAG[@]}" "${COOKIEFLAG[@]}" || EXIT_CODE=$?
 
-unset COOKIE_STR TOKEN
+unset TOKEN
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
 hunt_info "Done. Results: $OUT/wpscan.json"
 echo "A reported vulnerability still needs manual confirmation (version banners can be wrong/outdated) before reporting."
