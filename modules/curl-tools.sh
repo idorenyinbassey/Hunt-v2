@@ -52,8 +52,7 @@ while true; do
   echo
   read -r -p "URL (blank to quit): " URL
   [ -z "$URL" ] && break
-  H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
-  if ! hunt_scope_check "$H" >/dev/null 2>&1; then
+  if ! hunt_scope_check "$URL" >/dev/null 2>&1; then
     hunt_err "'$H' is not in the scope allowlist -- request refused."
     continue
   fi
