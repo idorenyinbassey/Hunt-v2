@@ -69,69 +69,185 @@ logs/                 -- update.sh run logs
 tests/                -- automated test suite (see below)
 ```
 
-## Quick start (do this before testing anything real)
+## Quick start (Termux / Android)
 
-1. **Back up your original scripts**, if you haven't already:
-   ```bash
-   mkdir -p ~/backups
-   cp -a ~/pentest-toolkit ~/backups/pentest-toolkit-original
-   ```
-2. **Unzip and set up:**
-   ```bash
-   cd ~ && unzip hunt-v2.zip && cd hunt-v2
-   bash setup.sh
-   ```
-   `setup.sh` sets up the V2 workspace layout and permissions, **and**
-   installs the actual tooling: base Termux packages, the Go-based recon
-   tools (subfinder/httpx/nuclei/katana/dnsx/assetfinder/gau/gf/anew/
-   ffuf/dalfox/waybackurls/unfurl), arjun/sqlmap/hashid via pip, gf
-   patterns, nuclei templates, hydra and john built from source (not
-   packaged for Termux), XSStrike/commix/SSTImap/whatweb/nikto/testssl.sh
-   git-cloned for their respective modules (none of these has a real
-   pip/pkg install — see the note on commix below if you're wondering
-   why; SSTImap is used instead of the original tplmap, which is
-   explicitly unmaintained and Python-2-only — its pinned dependencies
-   don't even build on current Python at all, not just a pip quirk),
-   `naabu`/`amass` via `go install` alongside the recon tools, `sslscan`
-   and `wafw00f` via genuine Termux/PyPI packages (confirmed, unlike
-   commix's PyPI situation), `Corsy` git-cloned, a Debian
-   proot with Caido's CLI and Metasploit Framework (via rapid7's own
-   nightly-installer script — this one's a large download, do it on
-   Wi-Fi), and a `~/wordlists` directory (set `WORDLISTS=1 bash setup.sh`
-   to also pull the full SecLists clone, which is large). It's safe to
-   re-run: every step is guarded to skip or no-op on anything already
-   installed rather than reinstalling or duplicating work. hashcat is
-   intentionally not built — no root means no real GPU backend on
-   Android, so run it inside the Debian proot or on another machine
-   instead.
+This is the clean first-time installation path. Run the commands in
+**Termux**, not inside Debian. You need a working internet connection and
+enough free storage; setup installs a substantial set of tools, and the
+Debian/Metasploit downloads can be large.
 
-   A real bug worth knowing about if you ever touch `modules/commix.sh`:
-   the actual commixproject/commix tool has no official pip package or
-   binary install at all — it's git-clone-and-run-as-a-script, same as
-   XSStrike. A package literally named `commix` *does* exist on PyPI,
-   but it's an unrelated, unofficial, near-empty wrapper from a
-   different author — `pip install commix` does not get you the real
-   tool. `setup.sh` only ever git-clones it for exactly this reason.
-3. **Set your real scope:**
-   ```bash
-   nano config/scope.txt
-   ```
-   Replace the placeholder lines with the program's actual written scope.
-   Every active module refuses to touch a host that isn't listed here —
-   including a wildcard entry (`*.example.com`) that does **not** also
-   authorize the bare base domain unless that's listed separately too.
-4. **Verify the session manager once, by hand** (the one thing this
-   couldn't be pre-verified for you — it needs a real interactive terminal):
-   ```bash
-   bash core/session.sh set test
-   bash core/session.sh get test     # wrong passphrase -> should fail
-   bash core/session.sh get test     # right passphrase -> should print it
-   bash core/session.sh delete test
-   ```
-5. **Run the test suite:**
-   ```bash
-   for t in tests/test-*.sh; do echo "== $t =="; bash "$t"; done
-   ```
+### 1. Clone the repository
+
+If Git is not installed yet:
+
+```bash
+pkg update && pkg upgrade -y
+pkg install git -y
+```
+
+Clone HUNT V2 and enter its directory:
+
+```bash
+cd ~
+git clone https://github.com/idorenyinbassey/mobile-pentest-toolkit.git hunt-v2
+cd ~/hunt-v2
+```
+
+If you already have the repository cloned, do not clone it again. Update
+your existing checkout instead:
+
+```bash
+cd ~/hunt-v2
+git pull origin main
+```
+
+### 2. Run the installer
+
+```bash
+bash setup.sh
+```
+
+Keep Termux open and allow the installer to finish. It prepares the
+workspace, installs the native Termux tools and dependencies, and sets up
+a Debian proot for Caido CLI and Metasploit. This is a large installation;
+Wi-Fi and sufficient storage are recommended. To also download the
+full SecLists wordlist collection, run:
+
+```bash
+WORDLISTS=1 bash setup.sh
+```
+
+The installer is designed to be safe to re-run. If it reports a failed
+component, read that component's message and resolve it before relying on
+that tool. Do not assume every optional tool installed successfully just
+because setup reached its end.
+
+### 3. Launch HUNT V2
+
+From the project directory, in the Termux shell:
+
+```bash
+cd ~/hunt-v2
+bash hunt.sh
+```
+
+This opens the interactive HUNT V2 menu. Launch it again with
+`bash hunt.sh` whenever you return to Termux. The main recon and scanning
+modules run in Termux; Caido and Metasploit are separate tools inside
+Debian (see the Debian section below).
+
+### 4. Configure the authorized scope before testing
+
+In a second Termux command prompt, or after exiting the menu, edit:
+
+```bash
+nano config/scope.txt
+```
+
+Replace the example entries with only the exact domains/IPs that the
+written authorization permits you to test. Save the file before running
+any active module. The real `config/scope.txt` is local and gitignored;
+`setup.sh` creates it from `config/scope.txt.example` if it does not
+exist. A wildcard such as `*.example.com` does not automatically include
+the bare `example.com` domain, so list both when both are authorized.
+Never treat possession of login credentials as permission to test a host
+or endpoint.
+
+### 5. Create/select a target workspace
+
+Start the app and choose **1. Target workspace**. Enter a short target
+label, for example `example.com`, and follow the prompts. Use that same
+label for authentication, session storage, recon, scanning, and reports.
+
+You can also use the target label directly in module commands. Keep labels
+consistent; a session stored under one label will not be found under a
+different label.
+
+### 6. Log in and save an authenticated session (when authorized)
+
+For an assessment that includes logged-in functionality, authenticate
+with the program-provided test account before running authenticated
+reconnaissance or scans:
+
+- In the menu, choose **22. Login / authenticate target**.
+- Enter the target label and follow the prompts for the login page URL,
+  login POST URL, username/password field names, test-account credentials,
+  optional CSRF field, and a URL/string that can verify a successful login.
+- The script performs the login request, captures the resulting cookies,
+  and passes them to the session manager.
+- Set an encryption passphrase when prompted by `age`. This passphrase
+  protects the saved session and is not the website password.
+
+The equivalent command is:
+
+```bash
+bash modules/auth.sh example.com login
+```
+
+Use your actual authorized target label in place of `example.com`.
+`example.com` is only a documentation example, not a target to scan.
+
+Check that the session exists and inspect its non-secret metadata:
+
+```bash
+bash core/session.sh list
+bash core/session.sh show example.com
+```
+
+Verify that the saved session still works:
+
+```bash
+bash modules/auth.sh example.com test
+```
+
+The session manager asks for the encryption passphrase when decrypting.
+Never paste passwords, cookies, authorization headers, or decrypted
+session contents into chat, screenshots, shell history, or reports.
+Sessions can expire or be revoked; verify again before an authenticated
+run. To remove a saved session when it is no longer needed, use menu
+option **2. Session manager** or:
+
+```bash
+bash core/session.sh delete example.com
+```
+
+### 7. Run reconnaissance and scanning
+
+Public, unauthenticated discovery can be run without a saved session.
+For authenticated testing, use the auth option only after a successful
+login and verification:
+
+```bash
+# Public recon (no saved session required)
+bash modules/recon.sh example.com
+
+# Authenticated recon
+bash modules/recon.sh example.com --auth
+
+# Authenticated scanning (only where the module supports session cookies)
+bash modules/scan.sh example.com --auth
+```
+
+You can run the same workflows from the menu: choose **3. Reconnaissance**
+or **4. Authorized scanning**, then follow the prompts. Not every tool
+uses browser cookies; for example, Nmap port discovery does not use a
+website login session. Use only modules and request types permitted by
+the program's written rules. SQL injection and brute-force testing are
+disabled by default and require separate explicit configuration and
+authorization.
+
+### 8. Update the toolkit later
+
+From the Termux shell:
+
+```bash
+cd ~/hunt-v2
+git pull origin main
+bash setup.sh
+```
+
+Run setup again after updates when the update changes dependencies or
+adds tools. Then launch the app with `bash hunt.sh`.
 
 ## Keeping Termux alive during long jobs
 
