@@ -37,6 +37,7 @@ ARGS=(); AUTHFLAG=0
 for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
 done
+[ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated Commix runs are temporarily disabled because the tool receives cookies through command-line arguments, which can expose session secrets in process listings."
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: commix.sh <target-name> [url-file] [--auth]"; exit 1; }
 hunt_validate_label "$T"
