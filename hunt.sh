@@ -256,14 +256,14 @@ print_banner() {
 LOGO
   printf "${C_RESET}${C_CYAN}${C_BOLD}            TOOLKIT V2${C_RESET}\n"
   printf "${C_DIM}   mobile bug bounty / pentest -- Termux + Debian proot${C_RESET}\n"
-  printf "${C_YELLOW}   OPTIONAL EXTERNAL TOOLS${C_RESET}\n"
-  printf "${C_DIM}   Caido: web proxy for inspecting, modifying and replaying HTTP(S) traffic.${C_RESET}\n"
-  printf "${C_DIM}     Install: use a compatible Debian package (.deb) where supported.${C_RESET}\n"
-  printf "${C_DIM}     CLI: caido-cli (only where the CLI build is available).${C_RESET}\n"
-  printf "${C_DIM}   Metasploit: framework for authorized vulnerability validation.${C_RESET}\n"
-  printf "${C_DIM}     Launch: msfconsole (after installing a compatible build).${C_RESET}\n"
-  printf "${C_DIM}   Termux note: .deb is not a universal Termux installer; check OS/CPU support.${C_RESET}\n"
-  printf "${C_DIM}   These tools are separate from HUNT; they do not automatically share sessions.${C_RESET}\n"
+  printf "${C_YELLOW}   SEPARATE TOOLS (installed by setup.sh inside Debian)${C_RESET}\n"
+  printf "${C_DIM}   Caido CLI and Metasploit are installed during the setup process.${C_RESET}\n"
+  printf "${C_DIM}   They run inside the Debian proot-distro environment, not in HUNT V2/Termux.${C_RESET}\n"
+  printf "${C_CYAN}   1. From Termux, enter Debian:  deb${C_RESET}\n"
+  printf "${C_CYAN}   2. Inside Debian, start Caido: caido-cli${C_RESET}\n"
+  printf "${C_CYAN}   3. Or start Metasploit:       msfconsole${C_RESET}\n"
+  printf "${C_DIM}   Example: caido-cli --listen 127.0.0.1:8080${C_RESET}\n"
+  printf "${C_DIM}   These are standalone tools; they are not HUNT V2 menu modules.${C_RESET}\n"
   printf "${C_DIM}   by Idorenyin Bassey -- github.com/idorenyinbassey/mobile-pentest-toolkit${C_RESET}\n"
 }
 
