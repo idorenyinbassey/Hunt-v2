@@ -42,17 +42,23 @@ case "$ACTION" in
     [ -f "$CONF" ] || { echo "No saved config; run login first."; exit 1; }
     source "$CONF"
     [ -z "${TEST_URL:-}" ] && { echo "No TEST_URL saved; run login first."; exit 1; }
-    TEST_HOST="${TEST_URL#http://}"; TEST_HOST="${TEST_HOST#https://}"; TEST_HOST="${TEST_HOST%%/*}"; TEST_HOST="${TEST_HOST%%:*}"
-    hunt_scope_require "$TEST_HOST"
+    hunt_url_require_http "$TEST_URL" || hunt_fatal "Saved TEST_URL must be an absolute HTTP(S) URL"
+    hunt_scope_require "$TEST_URL"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    CODE=$(curl -s -o /tmp/auth_test.html -w "%{http_code}" -H "$COOKIE_LINE" "$TEST_URL")
+    TEST_TMP="$(mktemp -d)"
+    chmod 700 "$TEST_TMP"
+    HEADER_FILE="$TEST_TMP/headers.txt"
+    printf '%s\\n' "$COOKIE_LINE" > "$HEADER_FILE"
+    chmod 600 "$HEADER_FILE"
     unset COOKIE_LINE
+    CODE=$(curl -s -o "$TEST_TMP/body.html" -w "%{http_code}" -H "@$HEADER_FILE" "$TEST_URL")
     echo "Status: $CODE"
     if [ -n "${SUCCESS_STRING:-}" ]; then
-      grep -q "$SUCCESS_STRING" /tmp/auth_test.html \
-        && echo "Session looks valid (success string found)" \
+      grep -q "$SUCCESS_STRING" "$TEST_TMP/body.html" \\
+        && echo "Session looks valid (success string found)" \\
         || echo "Session may be expired -- rerun: bash modules/auth.sh $T login"
     fi
+    rm -rf "$TEST_TMP"
     exit 0 ;;
   login) ;;
   *) echo "Unknown action: $ACTION"; exit 1 ;;
