@@ -39,22 +39,10 @@ runner_mark_start "$STAGE_DIR"
 OUT="$STAGE_DIR/output"
 mkdir -p "$OUT"
 
-COOKIE_STR=""
-if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    COOKIE_STR="${COOKIE_LINE#Cookie: }"
-    unset COOKIE_LINE
-  else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
-  fi
-fi
-
 echo "=============================================="
 echo " Target:   $URL"
 echo " Label:    $T"
-echo " Auth:     ${COOKIE_STR:+enabled}${COOKIE_STR:-none}"
+echo " Auth:     disabled"
 echo " Output:   $OUT"
 echo "=============================================="
 echo "WPScan actively probes the site (plugin/theme/user enumeration, vuln lookups)."
@@ -74,7 +62,6 @@ if [ -z "$TOKEN" ]; then
 fi
 
 TOKENFLAG=(); [ -n "$TOKEN" ] && TOKENFLAG=(--api-token "$TOKEN")
-COOKIEFLAG=(); [ -n "$COOKIE_STR" ] && COOKIEFLAG=(--cookie-string "$COOKIE_STR")
 
 EXIT_CODE=0
 hunt_stop_check
@@ -85,9 +72,9 @@ wpscan --url "$URL" \
   --random-user-agent \
   --format json \
   --output "$OUT/wpscan.json" \
-  "${TOKENFLAG[@]}" "${COOKIEFLAG[@]}" || EXIT_CODE=$?
+  "${TOKENFLAG[@]}" || EXIT_CODE=$?
 
-unset COOKIE_STR TOKEN
+unset TOKEN
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
 hunt_info "Done. Results: $OUT/wpscan.json"
 echo "A reported vulnerability still needs manual confirmation (version banners can be wrong/outdated) before reporting."
