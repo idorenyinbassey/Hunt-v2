@@ -77,7 +77,7 @@ while true; do
   HEADER_FILE="$CURL_TMP/headers_${n}.txt"
   DATA_FILE="$CURL_TMP/body_${n}.txt"
   : > "$HEADER_FILE"
-  [ -n "$HDR" ] && printf '%s\\n' "$HDR" > "$HEADER_FILE"
+  [ -n "$HDR" ] && printf '%s\n' "$HDR" > "$HEADER_FILE"
   [ -n "$DATA" ] && printf '%s' "$DATA" > "$DATA_FILE"
   chmod 600 "$HEADER_FILE"
   [ -f "$DATA_FILE" ] && chmod 600 "$DATA_FILE"
