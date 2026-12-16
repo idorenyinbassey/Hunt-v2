@@ -29,8 +29,8 @@ fi
 hunt_validate_label "$T"
 hunt_require_cmd hydra
 
-HOSTONLY="${HOST#http://}"; HOSTONLY="${HOSTONLY#https://}"; HOSTONLY="${HOSTONLY%%/*}"; HOSTONLY="${HOSTONLY%%:*}"
-hunt_scope_require "$HOSTONLY"
+HOSTONLY="$(hunt_url_host "$HOST")" || hunt_fatal "Invalid target URL"
+hunt_scope_require "$HOST"
 
 RUN_ID="$(hunt_run_id)"
 RUN_DIR="$(runner_run_dir "$T" "$RUN_ID")"
