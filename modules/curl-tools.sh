@@ -4,7 +4,7 @@
 # request and its full response are logged to the run directory as
 # evidence. State-changing methods get an extra confirmation since they
 # can modify real data.
-# Usage: bash modules/curl-tools.sh <target-name> [--auth]
+# Usage: bash modules/curl-tools.sh <target-name>
 set -Eeuo pipefail
 umask 077
 
@@ -25,7 +25,7 @@ for a in "$@"; do
 done
 [ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated ad-hoc requests are temporarily disabled until this module uses a protected header-file interface instead of command-line cookie arguments."
 T="${ARGS[0]:-}"
-[ -z "$T" ] && { echo "Usage: curl-tools.sh <target-name> [--auth]"; exit 1; }
+[ -z "$T" ] && { echo "Usage: curl-tools.sh <target-name>"; exit 1; }
 hunt_validate_label "$T"
 
 RUN_ID="$(hunt_run_id)"
