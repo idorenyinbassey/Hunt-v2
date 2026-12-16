@@ -63,3 +63,26 @@ hunt_scope_check() {
 hunt_scope_require() {
   hunt_scope_check "$1" || hunt_fatal "Refusing to proceed: '$1' is not in the authorized scope allowlist."
 }
+
+# hunt_url_host <absolute-http(s)-url>
+# Print a normalized hostname only after strict parsing. Reject user-info,
+# malformed ports, missing hosts and non-HTTP schemes so strings such as
+# https://in-scope.example:443@outside.invalid cannot pass scope checks.
+hunt_url_host() {
+  python3 - "$1" <<'PYEOF'
+import sys
+from urllib.parse import urlsplit
+
+try:
+    parsed = urlsplit(sys.argv[1])
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("invalid scheme or host")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("URL user-info is not allowed")
+    _ = parsed.port
+    host = parsed.hostname.encode("idna").decode("ascii").lower()
+    print(host)
+except Exception:
+    raise SystemExit(1)
+PYEOF
+}
