@@ -111,7 +111,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     trap 'rm -rf "$AUTH_TMP"' EXIT
     COOKIE_HEADER_FILE="$AUTH_TMP/cookie.header"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    printf '%s\\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
+    printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
     chmod 600 "$COOKIE_HEADER_FILE"
     unset COOKIE_LINE
     AUTH_ENABLED=1
