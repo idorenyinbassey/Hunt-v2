@@ -19,7 +19,7 @@ hunt_require_cmd wafw00f
 
 URL="${1:-}"
 [ -z "$URL" ] && { echo "Usage: wafw00f.sh <url> [target-name]"; exit 1; }
-H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
+H="$(hunt_url_host "$URL")" || hunt_fatal "Invalid target URL: use an absolute http(s) URL without user-info."
 T="${2:-$H}"
 hunt_validate_label "$T"
 hunt_scope_require "$H"
