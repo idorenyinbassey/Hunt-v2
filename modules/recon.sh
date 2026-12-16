@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # modules/recon.sh — V2 wrapper around the original recon.sh logic.
-# Usage: bash modules/recon.sh <in-scope-domain> [target-name] [--auth]
+# Usage: bash modules/recon.sh <in-scope-domain> [target-name]
 #
 # Standardized startup sequence: load core, validate label, STOP check,
 # scope check, unique run dir, private log, dependency check, THEN the
@@ -26,7 +26,7 @@ for a in "$@"; do
 done
 [ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated recon is temporarily disabled because scanner header arguments can expose session cookies in process listings."
 DOM="${ARGS[0]:-}"; T="${ARGS[1]:-$DOM}"
-[ -z "$DOM" ] && { echo "Usage: recon.sh <domain> [target-name] [--auth]"; exit 1; }
+[ -z "$DOM" ] && { echo "Usage: recon.sh <domain> [target-name]"; exit 1; }
 
 hunt_validate_label "$T"
 # The module validates scope on its own -- it does not trust that
