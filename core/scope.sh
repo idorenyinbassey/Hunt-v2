@@ -4,13 +4,11 @@
 # of whether hunt.sh already checked it.
 
 : "${HUNT_SCOPE_FILE:=$HUNT_ROOT/config/scope.txt}"
+source "$HUNT_ROOT/core/url.sh"
 
-# hunt_scope_check <host>
-# Returns 0 (authorized) or 1 (not authorized). Prints nothing on success;
-# prints a reason on failure so a human can see why a host was rejected.
 hunt_scope_check() {
   local host="$1"
-  local line pattern base
+  local line pattern base parsed
 
   if [ -z "$host" ]; then
     hunt_err "scope check called with an empty host"
@@ -20,38 +18,25 @@ hunt_scope_check() {
     hunt_err "scope allowlist not found: $HUNT_SCOPE_FILE (refusing by default)"
     return 1
   fi
-
-  # lowercase + strip any stray scheme/path/port the caller passed by mistake
-  host="${host,,}"
-  host="${host#http://}"
-  host="${host#https://}"
-  host="${host%%/*}"
-  host="${host%%:*}"
+  if ! parsed="$(hunt_url_host "$host" 2>/dev/null)"; then
+    hunt_err "invalid host/URL supplied to scope check"
+    return 1
+  fi
+  host="${parsed,,}"
 
   while IFS= read -r line || [ -n "$line" ]; do
-    line="${line%%#*}"              # strip comments
+    line="${line%%#*}"
     line="$(printf '%s' "$line" | tr -d '[:space:]')"
     [ -z "$line" ] && continue
     pattern="${line,,}"
 
     if [[ "$pattern" == \** ]]; then
-      # Wildcard entry: "*.example.com" authorizes SUBDOMAINS of
-      # example.com, i.e. anything ending in ".example.com". It does
-      # NOT authorize the bare base domain "example.com" itself -- that
-      # must be listed separately if the program actually allows it.
-      # (This is the exact bug the V2 plan calls out: a wildcard must not
-      # silently also match its own base domain.)
       base="${pattern#\*.}"
       if [ -n "$base" ] && [ "$host" != "$base" ] && [[ "$host" == *".$base" ]]; then
         return 0
       fi
-    else
-      # Exact match only -- no implicit subdomain authorization for a
-      # bare entry. If the program allows subdomains, the allowlist must
-      # say so explicitly with a "*." entry.
-      if [ "$host" = "$pattern" ]; then
-        return 0
-      fi
+    elif [ "$host" = "$pattern" ]; then
+      return 0
     fi
   done < "$HUNT_SCOPE_FILE"
 
@@ -59,7 +44,6 @@ hunt_scope_check() {
   return 1
 }
 
-# hunt_scope_require <host>  -- same check, but fatal. Modules call this.
 hunt_scope_require() {
   hunt_scope_check "$1" || hunt_fatal "Refusing to proceed: '$1' is not in the authorized scope allowlist."
 }
