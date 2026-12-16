@@ -48,7 +48,7 @@ case "$ACTION" in
     TEST_TMP="$(mktemp -d)"
     chmod 700 "$TEST_TMP"
     HEADER_FILE="$TEST_TMP/headers.txt"
-    printf '%s\\n' "$COOKIE_LINE" > "$HEADER_FILE"
+    printf '%s\n' "$COOKIE_LINE" > "$HEADER_FILE"
     chmod 600 "$HEADER_FILE"
     unset COOKIE_LINE
     CODE=$(curl -s -o "$TEST_TMP/body.html" -w "%{http_code}" -H "@$HEADER_FILE" "$TEST_URL")
