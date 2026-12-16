@@ -79,11 +79,11 @@ LOGIN_PAGE="${IN:-$LOGIN_PAGE}"
 read -r -p "Login POST URL [${LOGIN_POST:-$LOGIN_PAGE}]: " IN
 LOGIN_POST="${IN:-${LOGIN_POST:-$LOGIN_PAGE}}"
 
-LOGIN_HOST="${LOGIN_PAGE#http://}"; LOGIN_HOST="${LOGIN_HOST#https://}"; LOGIN_HOST="${LOGIN_HOST%%/*}"; LOGIN_HOST="${LOGIN_HOST%%:*}"
-POST_HOST="${LOGIN_POST#http://}"; POST_HOST="${POST_HOST#https://}"; POST_HOST="${POST_HOST%%/*}"; POST_HOST="${POST_HOST%%:*}"
-# Independent scope check, before a single byte is sent anywhere.
-hunt_scope_require "$LOGIN_HOST"
-hunt_scope_require "$POST_HOST"
+# Require absolute HTTP(S) URLs and independently check both endpoints.
+hunt_url_require_http "$LOGIN_PAGE" || hunt_fatal "Login page must be an absolute HTTP(S) URL"
+hunt_url_require_http "$LOGIN_POST" || hunt_fatal "Login POST endpoint must be an absolute HTTP(S) URL"
+hunt_scope_require "$LOGIN_PAGE"
+hunt_scope_require "$LOGIN_POST"
 
 read -r -p "Username field name [${USER_FIELD:-username}]: " IN
 USER_FIELD="${IN:-${USER_FIELD:-username}}"
@@ -95,6 +95,10 @@ read -r -p "CSRF token field name (blank if none) [${CSRF_FIELD:-}]: " IN
 CSRF_FIELD="${IN:-$CSRF_FIELD}"
 read -r -p "A URL to verify login against (e.g. /dashboard) [${TEST_URL:-}]: " IN
 TEST_URL="${IN:-$TEST_URL}"
+if [ -n "$TEST_URL" ]; then
+  hunt_url_require_http "$TEST_URL" || hunt_fatal "Verification URL must be an absolute HTTP(S) URL"
+  hunt_scope_require "$TEST_URL"
+fi
 read -r -p "A string only present when logged in (e.g. 'Logout') [${SUCCESS_STRING:-}]: " IN
 SUCCESS_STRING="${IN:-$SUCCESS_STRING}"
 
