@@ -47,6 +47,7 @@ case "$ACTION" in
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
     TEST_TMP="$(mktemp -d)"
     chmod 700 "$TEST_TMP"
+    trap 'rm -rf "$TEST_TMP"' EXIT
     HEADER_FILE="$TEST_TMP/headers.txt"
     printf '%s\n' "$COOKIE_LINE" > "$HEADER_FILE"
     chmod 600 "$HEADER_FILE"
