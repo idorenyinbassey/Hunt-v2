@@ -55,9 +55,11 @@ case "$ACTION" in
     CODE=$(curl -s -o "$TEST_TMP/body.html" -w "%{http_code}" -H "@$HEADER_FILE" "$TEST_URL")
     echo "Status: $CODE"
     if [ -n "${SUCCESS_STRING:-}" ]; then
-      grep -q "$SUCCESS_STRING" "$TEST_TMP/body.html" \\
-        && echo "Session looks valid (success string found)" \\
-        || echo "Session may be expired -- rerun: bash modules/auth.sh $T login"
+      if grep -q "$SUCCESS_STRING" "$TEST_TMP/body.html"; then
+        echo "Session looks valid (success string found)"
+      else
+        echo "Session may be expired -- rerun: bash modules/auth.sh $T login"
+      fi
     fi
     rm -rf "$TEST_TMP"
     exit 0 ;;
