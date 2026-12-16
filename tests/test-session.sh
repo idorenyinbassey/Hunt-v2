@@ -56,7 +56,7 @@ check $([ "$PERM" = "600" ] && echo 0 || echo 1) "set: ciphertext file has 600 p
 
 SHOW_OUT="$(HUNT_TEST_ROOT="$TEST_ROOT" bash -c 'source "$HUNT_TEST_ROOT/core/common.sh"; source "$HUNT_TEST_ROOT/core/logging.sh"; HUNT_ROOT="$HUNT_TEST_ROOT"; source "$HUNT_TEST_ROOT/core/session.sh"; session_show "$HUNT_TEST_LABEL"')"
 check $(printf '%s' "$SHOW_OUT" | grep -q "^label=$LABEL$" && echo 0 || echo 1) "show: metadata contains the label"
-LIST_OUT="$(find "$TEST_ROOT/private/sessions/data" -maxdepth 1 -name '*.age' -printf '%f\\n' | sed 's/\\.age$//')"
+LIST_OUT="$(HUNT_TEST_ROOT="$TEST_ROOT" bash -c 'HUNT_ROOT="$HUNT_TEST_ROOT"; source "$HUNT_TEST_ROOT/core/common.sh"; source "$HUNT_TEST_ROOT/core/logging.sh"; source "$HUNT_TEST_ROOT/core/session.sh"; session_list')"
 check $(printf '%s' "$LIST_OUT" | grep -qx "$LABEL" && echo 0 || echo 1) "list: shows the stored label"
 
 # Decryption requires a controlling terminal. The CI test covers encrypted
