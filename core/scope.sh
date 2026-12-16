@@ -81,6 +81,8 @@ try:
         raise ValueError("URL user-info is not allowed")
     _ = parsed.port
     host = parsed.hostname.encode("idna").decode("ascii").lower()
+    if ":" in host:
+        raise ValueError("IPv6 literals are not supported by the current hostname allowlist parser")
     print(host)
 except Exception:
     raise SystemExit(1)
