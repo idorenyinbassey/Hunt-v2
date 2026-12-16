@@ -38,7 +38,12 @@ expect -c '
   send "$env(HUNT_TEST_PASSPHRASE)\\r"
   expect eof
 ' >"$SET_OUT" 2>&1
-check $([ -f "$DATAFILE" ] && [ -f "$METAFILE" ] && echo 0 || echo 1) "set: encrypted file and metadata created"
+if [ ! -f "$DATAFILE" ] || [ ! -f "$METAFILE" ]; then
+  echo "FAIL: set: encrypted file and metadata were not created; expect transcript follows:"
+  cat "$SET_OUT"
+  exit 1
+fi
+check 0 "set: encrypted file and metadata created"
 
 if grep -q "$SECRET_VALUE" "$DATAFILE" 2>/dev/null; then
   check 1 "set: plaintext secret does not appear in ciphertext"
