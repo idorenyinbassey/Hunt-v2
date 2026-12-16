@@ -32,7 +32,12 @@ COUNT=$(wc -l < "$HOSTFILE")
 BAD_HOSTS=()
 while IFS= read -r H; do
   [ -z "$H" ] && continue
-  H="${H#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
+  if [[ "$H" == http://* || "$H" == https://* ]]; then
+    H="$(hunt_url_host "$H")" || { BAD_HOSTS+=("$H"); continue; }
+  elif [[ "$H" == *@* ]]; then
+    BAD_HOSTS+=("$H")
+    continue
+  fi
   hunt_scope_check "$H" >/dev/null 2>&1 || BAD_HOSTS+=("$H")
 done < "$HOSTFILE"
 if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
