@@ -24,12 +24,12 @@ done
 [ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated WPScan is temporarily disabled because --cookie-string exposes session cookies in process arguments."
 URL="${ARGS[0]:-}"
 [ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name] [--auth]"; exit 1; }
-H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
+H="$(hunt_url_host "$URL")" || hunt_fatal "Invalid target URL"
 T="${ARGS[1]:-$H}"
 hunt_validate_label "$T"
 
 # Independent scope check -- same as every other active module here.
-hunt_scope_require "$H"
+hunt_scope_require "$URL"
 
 RUN_ID="$(hunt_run_id)"
 RUN_DIR="$(runner_run_dir "$T" "$RUN_ID")"
