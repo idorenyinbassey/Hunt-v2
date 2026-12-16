@@ -54,8 +54,7 @@ COUNT=$(wc -l < "$URLFILE")
 BAD_HOSTS=()
 while IFS= read -r URL; do
   [ -z "$URL" ] && continue
-  H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
-  hunt_scope_check "$H" >/dev/null 2>&1 || BAD_HOSTS+=("$H")
+  hunt_scope_check "$URL" >/dev/null 2>&1 || BAD_HOSTS+=("$URL")
 done < "$URLFILE"
 if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
   hunt_fatal "Refusing to run: $URLFILE contains host(s) not in scope: ${BAD_HOSTS[*]}"
