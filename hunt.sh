@@ -40,6 +40,12 @@ workspace_menu() {
   fi
 }
 
+auth_menu() {
+  read -r -p "Target label (e.g. ufok.ng): " t
+  [ -n "$t" ] || { echo "Target label is required."; return 1; }
+  bash "$ROOT/modules/auth.sh" "$t" login
+}
+
 session_menu() {
   echo "1) set  2) list  3) show  4) get  5) delete"
   read -r -p "Choice: " c
@@ -283,6 +289,7 @@ while true; do
   printf "${C_CYAN}%s${C_RESET}\n" "19. CORS misconfig check (Corsy)"
   printf "${C_CYAN}%s${C_RESET}\n" "20. Command injection testing (commix)"
   printf "${C_CYAN}%s${C_RESET}\n" "21. SSTI testing (SSTImap)"
+  printf "${C_GREEN}%s${C_RESET}\\n" "22. Login / authenticate target"
   printf "${C_BOLD}%s${C_RESET}\n" " 0. Exit"
   read -r -p "$(printf "${C_MAGENTA}>${C_RESET} ")" choice
   case "$choice" in
@@ -307,6 +314,7 @@ while true; do
     19) corsy_menu ;;
     20) commix_menu ;;
     21) sstimap_menu ;;
+    22) auth_menu ;;
     0) exit 0 ;;
     *) printf "${C_RED}Invalid choice.${C_RESET}\n" ;;
   esac
