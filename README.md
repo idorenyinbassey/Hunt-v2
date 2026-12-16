@@ -623,6 +623,7 @@ bash tests/test-report.sh    # report/findings/evidence scaffold
 bash tests/test-session.sh   # session manager (see note below)
 bash tests/test-recon-failure-handling.sh  # recon.sh error-handling (see note below)
 bash tests/test-nuclei-picker.sh           # fzf template picker (stubbed fzf, see note below)
+bash tests/test-auth-hardening.sh           # auth credential handling (mocked curl/age)
 ```
 `test-session.sh` automates everything about the encrypted session store
 except the live interactive passphrase round-trip (right/wrong passphrase
