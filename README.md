@@ -21,6 +21,7 @@ get recommended (never auto-run) when a primary tool comes up short.
 
 - [Disclaimer](DISCLAIMER.md) — authorized-use requirements, responsibilities, warranty, and liability.
 - [Contributing](CONTRIBUTING.md) — guidelines for issues, pull requests, code quality, testing, and responsible security reporting.
+- [Security policy](SECURITY.md) — how to report vulnerabilities privately.
 
 ## Layout
 
@@ -181,9 +182,14 @@ module directly (`bash modules/recon.sh example.com acme`) is just as safe.
 0.  Exit
 ```
 
-Typical flow: workspace (1) → auth login if needed (`bash modules/auth.sh
-<label> login`) → recon (3) → scan (4) → whichever vuln-class tools apply
-→ evidence (7).
+Typical flow: workspace (1) → recon (3) → scan (4) → whichever vuln-class tools apply → evidence (7).
+
+**Authenticated scanner mode is temporarily disabled** in wrappers that pass
+cookies as command-line arguments. This includes recon, scan, sqlmap, WPScan,
+Commix, Dalfox, SSTImap, and ad-hoc curl. The reason is that command-line
+arguments may be visible to other local processes. The encrypted session
+manager and login flow remain available, but do not pass session cookies to
+scanner tools until a protected request-file or equivalent interface is added.
 
 Brute-force and SQLi stay off until you deliberately flip them in
 `config/settings.conf` (`BRUTE_FORCE_ENABLED=1`, `SQLI_ENABLED=1`), and
@@ -355,7 +361,8 @@ missing or failing tool doesn't stop the rest — and everything logs to
 ## Test suite
 
 ```bash
-bash tests/test-scope.sh     # scope allowlist, incl. the wildcard-base-domain fix
+bash tests/test-scope.sh     # scope allowlist, incl. wildcard-base-domain fix
+bash tests/test-url.sh       # strict HTTP(S) URL and hostname parsing
 bash tests/test-safety.sh    # STOP switch + rate ceilings
 bash tests/test-labels.sh    # path-traversal / invalid-label rejection
 bash tests/test-runner.sh    # unique run dirs, stage status, dependent-stage guard
@@ -400,8 +407,10 @@ nuclei step and that your selection changes what nuclei runs with.
 
 - Every active module re-validates **scope independently** — none of them
   trust that `hunt.sh` or an earlier module already checked.
-- The `STOP` file halts every module before it starts and again before
-  each active sub-step, not just at launch.
+- The `STOP` file is checked before modules and active stages. `scan.sh` and
+  `sqlmap.sh` also monitor their direct scanner child process and attempt to
+  terminate it if STOP appears; this is best-effort and does not guarantee
+  termination of detached descendants or every third-party tool.
 - Real cookies/tokens live only in `private/sessions/` as `age` ciphertext.
   `modules/auth.sh` pipes a freshly-obtained cookie straight into
   encrypted storage — you never type it twice, and it's never written to
