@@ -50,21 +50,6 @@ hunt_log "recon starting: domain=$DOM target=$T run=$RUN_ID"
 cd "$D" || exit 1
 termux-wake-lock 2>/dev/null || true
 
-AUTHHDR=()
-if [ "$AUTHFLAG" = "1" ]; then
-  # Session now comes from the encrypted session store, not a plaintext
-  # cookie file. Decrypting here means the operator is prompted once,
-  # interactively, for this run -- nothing is cached to disk unencrypted.
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    AUTHHDR=(-H "$COOKIE_LINE")
-    unset COOKIE_LINE
-  else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash core/session.sh set $T"
-  fi
-fi
-
 RL="${MAX_HTTP_RATE:-30}"; NRL="${MAX_NUCLEI_RATE:-15}"
 SEV="medium,high,critical"
 STDOUT_LOG="$STAGE_DIR/stdout.log"
@@ -144,7 +129,7 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   hunt_stop_check   # re-checked immediately before each active operation
   rm -f httpx_full.txt   # explicit fresh start, not relying on -o to truncate
   run_step "Probing live hosts (httpx)" 1 -- \
-    httpx -l resolved.txt -silent -rl "$RL" -threads 25 "${AUTHHDR[@]}" \
+    httpx -l resolved.txt -silent -rl "$RL" -threads 25 \
       -status-code -title -tech-detect -o httpx_full.txt
 fi
 
@@ -168,7 +153,7 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   # live.txt -- a host from an earlier run that's no longer resolving/live
   # shouldn't still get crawled or nuclei'd today.
   run_piped_step "Crawling (katana)" 0 -- \
-    'katana -list live_this_run.txt -d 2 -jc -silent -rl "$RL" -c 10 "${AUTHHDR[@]}" | anew urls.txt'
+    'katana -list live_this_run.txt -d 2 -jc -silent -rl "$RL" -c 10 | anew urls.txt'
   sort -u urls.txt -o urls.txt 2>/dev/null || true
 
   hunt_info "Interesting params (gf)"
@@ -185,10 +170,10 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   nuclei_template_picker || true
   if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -gt 0 ]; then
     run_step "Nuclei (templates)" 0 -- \
-      nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" -rl "$NRL" -c 10 -silent "${AUTHHDR[@]}" -o nuclei.txt
+      nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
   else
     run_step "Nuclei ($SEV)" 0 -- \
-      nuclei -l live_this_run.txt -severity "$SEV" -rl "$NRL" -c 10 -silent "${AUTHHDR[@]}" -o nuclei.txt
+      nuclei -l live_this_run.txt -severity "$SEV" -rl "$NRL" -c 10 -silent -o nuclei.txt
   fi
 fi
 
