@@ -66,11 +66,21 @@ OUT="$STAGE_DIR/output"
 mkdir -p "$OUT"
 
 COOKIEFLAG=()
+COOKIE_FILE=""
+COOKIE_TMP=""
 if [ "$AUTHFLAG" = "1" ]; then
   if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
+    hunt_log "Auth enabled: decrypting saved session for '$T'"
+    umask 077
+    COOKIE_TMP="$(mktemp -d)"
+    chmod 700 "$COOKIE_TMP"
+    trap 'rm -rf "$COOKIE_TMP"' EXIT
+    COOKIE_FILE="$COOKIE_TMP/live-cookies.txt"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    COOKIEFLAG=(--cookie="${COOKIE_LINE#Cookie: }")
+    printf '%s\n' "${COOKIE_LINE#Cookie: }" > "$COOKIE_FILE"
+    chmod 600 "$COOKIE_FILE"
     unset COOKIE_LINE
+    COOKIEFLAG=(--live-cookies="$COOKIE_FILE")
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
   fi
@@ -85,7 +95,7 @@ echo "=============================================="
 echo "commix actively sends command-injection payloads, including ones that"
 echo "execute commands if successful. This is higher-impact than SQLi testing:"
 echo "a hit means arbitrary command execution on the target, not just a query."
-hunt_active_gate "commix against $COUNT URL(s) in $T" || { unset COOKIEFLAG; exit 1; }
+hunt_active_gate "commix against $COUNT URL(s) in $T" || exit 1;
 
 EXIT_CODE=0
 n=0
