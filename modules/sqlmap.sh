@@ -57,12 +57,20 @@ runner_mark_start "$STAGE_DIR"
 LOOT="$STAGE_DIR/output"
 mkdir -p "$LOOT"
 
-COOKIE_LINE=""
+COOKIE_FILE=""
+COOKIE_TMP=""
 if [ "$AUTHFLAG" = "1" ]; then
   if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
     hunt_log "Auth enabled: decrypting saved session for '$T'"
+    umask 077
+    COOKIE_TMP="$(mktemp -d)"
+    chmod 700 "$COOKIE_TMP"
+    trap 'rm -rf "$COOKIE_TMP"' EXIT
+    COOKIE_FILE="$COOKIE_TMP/live-cookies.txt"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    COOKIE_STR="${COOKIE_LINE#Cookie: }"
+    printf '%s\n' "${COOKIE_LINE#Cookie: }" > "$COOKIE_FILE"
+    chmod 600 "$COOKIE_FILE"
+    unset COOKIE_LINE
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
   fi
@@ -72,13 +80,13 @@ echo "=============================================="
 echo " Target:    $T"
 echo " URL file:  $URLFILE ($COUNT URLs, all re-verified against scope allowlist)"
 echo " Output:    $LOOT"
-echo " Auth:      ${COOKIE_LINE:+enabled}${COOKIE_LINE:-none}"
+echo " Auth:      ${COOKIE_FILE:+enabled}${COOKIE_FILE:-none}"
 echo "=============================================="
 echo "sqlmap actively sends injection payloads, not just probes."
 echo "Confirm before continuing:"
 echo "  1. Active SQLi testing is permitted (not just passive recon)"
 echo "  2. You've reviewed the program's rate-limit / request-volume rules"
-hunt_active_gate "sqlmap against $COUNT URL(s) in $T" || { unset COOKIE_LINE COOKIE_STR; exit 1; }
+hunt_active_gate "sqlmap against $COUNT URL(s) in $T" || exit 1;
 
 read -r -p "Risk level 1-3 (default 1, keep low unless explicitly cleared): " RISK
 RISK="${RISK:-1}"
@@ -89,7 +97,7 @@ DELAY="${DELAY:-1}"
 read -r -p "Test one URL at a time for review, or batch all? [one/batch]: " MODE
 
 COOKIEFLAG=()
-[ -n "${COOKIE_STR:-}" ] && COOKIEFLAG=(--cookie="$COOKIE_STR")
+[ -n "$COOKIE_FILE" ] && COOKIEFLAG=(--live-cookies "$COOKIE_FILE")
 
 EXIT_CODE=0
 if [ "$MODE" = "one" ]; then
@@ -115,7 +123,7 @@ else
       "${COOKIEFLAG[@]}" --output-dir="$LOOT" >> "$LOOT/run_log.txt" 2>&1 || EXIT_CODE=$?
   done < "$URLFILE"
 fi
-unset COOKIE_LINE COOKIE_STR
+unset COOKIE_LINE
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
 
 hunt_info "Done. Review results in $LOOT/run_log.txt and its per-host folders."
