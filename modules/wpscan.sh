@@ -46,7 +46,7 @@ echo " Auth:     disabled"
 echo " Output:   $OUT"
 echo "=============================================="
 echo "WPScan actively probes the site (plugin/theme/user enumeration, vuln lookups)."
-hunt_active_gate "WPScan against $URL" || { unset COOKIE_STR; exit 1; }
+hunt_active_gate "WPScan against $URL" || exit 1
 
 read -r -p "Enumerate what? [vp=vuln plugins, vt=vuln themes, u=users, ap=all plugins, at=all themes] (default vp,vt,u): " ENUM
 ENUM="${ENUM:-vp,vt,u}"
