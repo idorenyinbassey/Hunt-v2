@@ -86,6 +86,7 @@ CODE=0
 FAKE_HTTPX_FAIL=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_b.out 2>&1 || CODE=$?
 check $([ "$CODE" -ne 0 ] && echo 0 || echo 1) "httpx crash: recon.sh exits non-zero (was silently 0 before the fix)"
 STATUS=$(cat "$ROOT/runs/$LABEL"/*/recon/.status 2>/dev/null || echo "")
+[ -z "$STATUS" ] && { echo "DEBUG: recon crash output:"; cat /tmp/recontest_b.out; }
 check $([ "$STATUS" = "FAILED (exit 1)" ] && echo 0 || echo 1) "httpx crash: stage status recorded as FAILED (got: $STATUS)"
 check $([ ! -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && echo 0 || echo 1) "httpx crash: katana/nuclei did not run on top of a failed probe"
 rm -f /tmp/recontest_b.out
@@ -96,6 +97,7 @@ CODE=0
 FAKE_HTTPX_EMPTY=1 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_d.out 2>&1 || CODE=$?
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "httpx clean zero-results: recon.sh still exits 0 (not a failure)"
 STATUS=$(cat "$ROOT/runs/$LABEL"/*/recon/.status 2>/dev/null || echo "")
+[ "$CODE" -ne 0 ] && { echo "DEBUG: recon zero-results output:"; cat /tmp/recontest_d.out; }
 check $([ "$STATUS" = "SUCCESS" ] && echo 0 || echo 1) "httpx clean zero-results: stage status recorded as SUCCESS (got: $STATUS)"
 rm -f /tmp/recontest_d.out
 
@@ -105,6 +107,7 @@ CODE=0
 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >/tmp/recontest_a.out 2>&1 || CODE=$?
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "normal run: exits 0"
 LIVECOUNT=$([ -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && wc -l < "$ROOT/targets/$LABEL/recon/live_this_run.txt" || echo 0)
+[ "$CODE" -ne 0 ] && { echo "DEBUG: recon normal output:"; cat /tmp/recontest_a.out; }
 check $([ "$LIVECOUNT" -eq 3 ] && echo 0 || echo 1) "normal run: live_this_run.txt has the 3 expected hosts (got $LIVECOUNT)"
 rm -f /tmp/recontest_a.out
 
