@@ -64,7 +64,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
     AUTH_HEADER_FILE="$AUTH_TMP/cookie.header"
     AUTH_SECRET_FILE="$AUTH_TMP/httpx-secrets.json"
-    printf '%s\\n' "$COOKIE_LINE" > "$AUTH_HEADER_FILE"
+    printf '%s\n' "$COOKIE_LINE" > "$AUTH_HEADER_FILE"
     chmod 600 "$AUTH_HEADER_FILE"
     python3 - "$DOM" "$AUTH_HEADER_FILE" "$AUTH_SECRET_FILE" <<'PYEOF'
 import json, re, sys
@@ -81,12 +81,12 @@ for item in raw.split(";"):
     name, sep, value = item.partition("=")
     if not sep or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", name):
         raise SystemExit("Stored session contains an invalid cookie entry.")
-    if any(ch in value for ch in "\\r\\n\\t"):
+    if any(ch in value for ch in "\r\n\t"):
         raise SystemExit("Stored session contains an invalid cookie value.")
     cookies.append({"key": name, "value": value})
 if not cookies:
     raise SystemExit("Stored session contains no cookies.")
-pattern = r"(^|\\.)" + re.escape(domain.rstrip(".")) + r"$"
+pattern = r"(^|\.)" + re.escape(domain.rstrip(".")) + r"$"
 secret = {
     "id": "hunt-saved-session",
     "info": {"name": "HUNT encrypted session"},
