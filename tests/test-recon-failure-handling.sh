@@ -67,7 +67,7 @@ exit 0
 EOF
 chmod +x "$FAKEBIN"/*
 
-LABEL="recontest-$"
+LABEL="recontest-$(date +%s)-${RANDOM}"
 OUT_CRASH="$(mktemp)"
 OUT_EMPTY="$(mktemp)"
 OUT_NORMAL="$(mktemp)"
