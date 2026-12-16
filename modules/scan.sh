@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # modules/scan.sh — V2 wrapper around the original scan.sh (nmap + ffuf + arjun).
-# Usage: bash modules/scan.sh <target-name> [--auth]
+# Usage: bash modules/scan.sh <target-name>
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -20,7 +20,8 @@ for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
 done
 T="${ARGS[0]:-}"
-[ -z "$T" ] && { echo "Usage: scan.sh <target-name> [--auth]"; exit 1; }
+[ -z "$T" ] && { echo "Usage: scan.sh <target-name>"; exit 1; }
+[ "$AUTHFLAG" = "1" ] && hunt_fatal "Authenticated fuzzing is temporarily disabled because ffuf/arjun expose header values in process arguments."
 hunt_validate_label "$T"
 
 # nmap is recommended-but-not-required: a missing/broken nmap shouldn't
@@ -46,8 +47,7 @@ COUNT=$(wc -l < "$LIVE")
 BAD_HOSTS=()
 while IFS= read -r URL; do
   [ -z "$URL" ] && continue
-  HOSTONLY="${URL#http://}"; HOSTONLY="${HOSTONLY#https://}"; HOSTONLY="${HOSTONLY%%/*}"; HOSTONLY="${HOSTONLY%%:*}"
-  hunt_scope_check "$HOSTONLY" >/dev/null 2>&1 || BAD_HOSTS+=("$HOSTONLY")
+  hunt_scope_check "$URL" >/dev/null 2>&1 || BAD_HOSTS+=("$URL")
 done < "$LIVE"
 if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
   hunt_fatal "Refusing to scan: $LIVE contains host(s) not in the current scope allowlist: ${BAD_HOSTS[*]}"
@@ -59,26 +59,16 @@ STAGE_DIR="$(runner_stage_dir "$RUN_DIR" scan)"
 hunt_log_init "$STAGE_DIR/module.log"
 runner_mark_start "$STAGE_DIR"
 
-COOKIE_LINE=""
-if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-  else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash core/session.sh set $T"
-  fi
-fi
-
 echo "=============================================="
 echo " Target:       $T"
 echo " Live hosts:   $COUNT ($LIVE) -- all re-verified against scope allowlist"
 echo " Wordlist:     $WORDLIST"
-echo " Auth session: ${COOKIE_LINE:+enabled}${COOKIE_LINE:-none}"
+echo " Auth session: disabled (no credentials passed to scanner processes)"
 echo "=============================================="
 echo "nmap and ffuf send real traffic and probe beyond passive recon."
 hunt_active_gate "port scan + directory/param fuzzing against $COUNT host(s) in $T" \
-  || { unset COOKIE_LINE; exit 1; }
-[ ! -f "$WORDLIST" ] && { unset COOKIE_LINE; hunt_fatal "Wordlist not found: $WORDLIST"; }
+  || exit 1
+[ ! -f "$WORDLIST" ] && hunt_fatal "Wordlist not found: $WORDLIST"
 
 mkdir -p "$D/loot/nmap" "$D/loot/ffuf" "$D/loot/arjun"
 ask(){ read -r -p "$1 (y/n): " a; [ "$a" = "y" ]; }
@@ -99,7 +89,7 @@ elif ask "Run nmap service/version scan on all $COUNT hosts?"; then
     sed -E 's#https?://##; s#/.*##' "$LIVE" | sort -u > "$D/loot/nmap/hosts.txt"
     HCOUNT=$(wc -l < "$D/loot/nmap/hosts.txt")
     hunt_info "Scanning $HCOUNT unique hosts (rate=$RATE)"
-    nmap -sT -Pn --top-ports 100 --max-rate "$RATE" -sV \
+    hunt_run_guarded nmap -sT -Pn --top-ports 100 --max-rate "$RATE" -sV \
       -iL "$D/loot/nmap/hosts.txt" \
       -oN "$D/loot/nmap/scan.txt" -oG "$D/loot/nmap/scan.grep" || EXIT_CODE=$?
     hunt_info "nmap done: $D/loot/nmap/scan.txt"
@@ -120,15 +110,9 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run ffuf directory fuzzing on all $COUNT hosts
       n=$((n+1))
       HOST_SAFE=$(echo "$URL" | sed -E 's#https?://##; s#[/:]#_#g')
       echo "---- [$n/$COUNT] $URL ----"
-      if [ -n "$COOKIE_LINE" ]; then
-        ffuf -u "${URL%/}/FUZZ" -w "$WORDLIST" -H "$COOKIE_LINE" \
-          -mc 200,204,301,302,307,401,403 -rate "$FRATE" -t 20 -silent \
-          -o "$D/loot/ffuf/${HOST_SAFE}.json" -of json
-      else
-        ffuf -u "${URL%/}/FUZZ" -w "$WORDLIST" \
-          -mc 200,204,301,302,307,401,403 -rate "$FRATE" -t 20 -silent \
-          -o "$D/loot/ffuf/${HOST_SAFE}.json" -of json
-      fi
+      hunt_stop_check
+      hunt_run_guarded ffuf -u "${URL%/}/FUZZ" -w "$WORDLIST" -mc 200,204,301,302,307,401,403 -rate "$FRATE" -t 20 -silent -o "$D/loot/ffuf/${HOST_SAFE}.json" -of json || EXIT_CODE=$?
+      [ "$EXIT_CODE" -eq 130 ] && break
     done < "$LIVE"
     hunt_info "ffuf done: $D/loot/ffuf/"
   fi
@@ -144,18 +128,15 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run arjun parameter discovery on all $COUNT ho
     n=$((n+1))
     HOST_SAFE=$(echo "$URL" | sed -E 's#https?://##; s#[/:]#_#g')
     echo "---- [$n/$COUNT] $URL ----"
-    if [ -n "$COOKIE_LINE" ]; then
-      arjun -u "$URL" -oT "$D/loot/arjun/${HOST_SAFE}.txt" -t 5 --headers "$COOKIE_LINE" 2>/dev/null
-    else
-      arjun -u "$URL" -oT "$D/loot/arjun/${HOST_SAFE}.txt" -t 5 2>/dev/null
-    fi
+    hunt_stop_check
+    hunt_run_guarded arjun -u "$URL" -oT "$D/loot/arjun/${HOST_SAFE}.txt" -t 5 || EXIT_CODE=$?
+    [ "$EXIT_CODE" -eq 130 ] && break
   done < "$LIVE"
   hunt_info "arjun done: $D/loot/arjun/"
 else
   [ "$EXIT_CODE" -eq 0 ] && hunt_info "Skipping arjun"
 fi
 
-unset COOKIE_LINE
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
 if [ "$EXIT_CODE" -eq 0 ]; then
   hunt_info "All selected stages complete."
