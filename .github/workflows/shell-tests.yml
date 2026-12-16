@@ -7,23 +7,48 @@ on:
     branches: [main]
 
 jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        file:
+          - core/url.sh
+          - core/scope.sh
+          - core/safety.sh
+          - modules/scan.sh
+          - modules/sqlmap.sh
+          - modules/auth.sh
+          - modules/recon.sh
+          - modules/commix.sh
+          - modules/wpscan.sh
+          - modules/dalfox.sh
+          - modules/sstimap.sh
+          - modules/curl-tools.sh
+          - modules/corsy.sh
+          - modules/fingerprint.sh
+          - modules/xsstrike.sh
+          - modules/tls.sh
+          - modules/wafw00f.sh
+          - modules/brute.sh
+          - modules/naabu.sh
+          - tests/test-url.sh
+          - tests/test-scope.sh
+          - tests/test-safety.sh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check selected shell file
+        run: bash -n "${{ matrix.file }}"
+
   tests:
     runs-on: ubuntu-latest
+    needs: syntax
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Install test dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y age expect
-
-      - name: Check shell syntax
-        run: |
-          find . -type f -name '*.sh' -print0 | while IFS= read -r -d '' file; do
-            bash -n "$file"
-          done
-
       - name: Run local test suite
         run: |
           for test_file in tests/test-*.sh; do
