@@ -29,9 +29,9 @@ expect -c "
   spawn bash \"$ROOT/core/session.sh\" set \"$LABEL\"
   expect \"Secret: \"
   send \"$SECRET_VALUE\r\"
-  expect \"Passphrase:\"
+  expect -nocase \"passphrase:\"
   send \"$PASSPHRASE\r\"
-  expect \"Confirm passphrase:\"
+  expect -nocase \"confirm passphrase:\"
   send \"$PASSPHRASE\r\"
   expect eof
 " >"$SET_OUT" 2>&1
