@@ -31,7 +31,7 @@ fi
 
 BAD_HOSTS=()
 for URL in "${URLS[@]}"; do
-  H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
+  H="$(hunt_url_host "$URL")" || { BAD_HOSTS+=("$URL"); continue; }
   hunt_scope_check "$H" >/dev/null 2>&1 || BAD_HOSTS+=("$H")
 done
 if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
