@@ -31,8 +31,7 @@ fi
 
 BAD_HOSTS=()
 for URL in "${URLS[@]}"; do
-  H="${URL#http://}"; H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"
-  hunt_scope_check "$H" >/dev/null 2>&1 || BAD_HOSTS+=("$H")
+  hunt_scope_check "$URL" >/dev/null 2>&1 || BAD_HOSTS+=("$URL")
 done
 if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
   hunt_fatal "Refusing to run: host(s) not in scope: ${BAD_HOSTS[*]}"
