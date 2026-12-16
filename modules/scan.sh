@@ -46,7 +46,18 @@ COUNT=$(wc -l < "$LIVE")
 BAD_HOSTS=()
 while IFS= read -r URL; do
   [ -z "$URL" ] && continue
-  HOSTONLY="${URL#http://}"; HOSTONLY="${HOSTONLY#https://}"; HOSTONLY="${HOSTONLY%%/*}"; HOSTONLY="${HOSTONLY%%:*}"
+  HOSTONLY="$(python3 - "$URL" <<'PYEOF'
+import sys
+from urllib.parse import urlsplit
+try:
+    u = urlsplit(sys.argv[1])
+    if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
+        raise ValueError("invalid URL")
+    print(u.hostname.encode("idna").decode("ascii").lower())
+except Exception:
+    raise SystemExit(1)
+PYEOF
+)" || { BAD_HOSTS+=("$URL"); continue; }
   hunt_scope_check "$HOSTONLY" >/dev/null 2>&1 || BAD_HOSTS+=("$HOSTONLY")
 done < "$LIVE"
 if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
@@ -59,26 +70,62 @@ STAGE_DIR="$(runner_stage_dir "$RUN_DIR" scan)"
 hunt_log_init "$STAGE_DIR/module.log"
 runner_mark_start "$STAGE_DIR"
 
-COOKIE_LINE=""
+AUTH_STATUS="none"
+AUTH_TMP=""
+COOKIE_HEADER_FILE=""
 if [ "$AUTHFLAG" = "1" ]; then
   if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
     hunt_log "Auth enabled: decrypting saved session for '$T'"
+    umask 077
+    AUTH_TMP="$(mktemp -d)"
+    chmod 700 "$AUTH_TMP"
+    trap 'rm -rf "$AUTH_TMP"' EXIT
+    COOKIE_HEADER_FILE="$AUTH_TMP/cookie.header"
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
+    printf '%s\\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
+    chmod 600 "$COOKIE_HEADER_FILE"
+    unset COOKIE_LINE
+    AUTH_STATUS="enabled"
   else
     hunt_warn "--auth given but no stored session for '$T'. Run: bash core/session.sh set $T"
   fi
 fi
 
+build_raw_request() {
+  local url="$1" output="$2" fuzz="$3"
+  python3 - "$url" "$COOKIE_HEADER_FILE" "$output" "$fuzz" <<'PYEOF'
+import sys
+from urllib.parse import urlsplit
+url, cookie_path, output, fuzz = sys.argv[1:]
+u = urlsplit(url)
+if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
+    raise SystemExit("Invalid target URL.")
+with open(cookie_path, encoding="utf-8") as source:
+    cookie = source.read().strip()
+if not cookie.lower().startswith("cookie:"):
+    cookie = "Cookie: " + cookie
+if any(ch in cookie for ch in "\\r\\n"):
+    raise SystemExit("Invalid stored cookie header.")
+path = u.path or "/"
+if fuzz == "yes":
+    path = path.rstrip("/") + "/FUZZ"
+target = path + (("?" + u.query) if u.query else "")
+with open(output, "w", encoding="utf-8", newline="") as request:
+    request.write(f"GET {target} HTTP/1.1\\r\\nHost: {u.netloc}\\r\\n{cookie}\\r\\nUser-Agent: Mozilla/5.0\\r\\nConnection: close\\r\\n\\r\\n")
+print(u.scheme)
+PYEOF
+}
+
 echo "=============================================="
 echo " Target:       $T"
 echo " Live hosts:   $COUNT ($LIVE) -- all re-verified against scope allowlist"
 echo " Wordlist:     $WORDLIST"
-echo " Auth session: ${COOKIE_LINE:+enabled}${COOKIE_LINE:-none}"
+echo " Auth session: $AUTH_STATUS"
 echo "=============================================="
 echo "nmap and ffuf send real traffic and probe beyond passive recon."
 hunt_active_gate "port scan + directory/param fuzzing against $COUNT host(s) in $T" \
   || { unset COOKIE_LINE; exit 1; }
-[ ! -f "$WORDLIST" ] && { unset COOKIE_LINE; hunt_fatal "Wordlist not found: $WORDLIST"; }
+[ ! -f "$WORDLIST" ] && hunt_fatal "Wordlist not found: $WORDLIST"
 
 mkdir -p "$D/loot/nmap" "$D/loot/ffuf" "$D/loot/arjun"
 ask(){ read -r -p "$1 (y/n): " a; [ "$a" = "y" ]; }
