@@ -182,8 +182,6 @@ unset COOKIE_LINE
 
 hunt_info "Session saved (encrypted)."
 echo "Use it with:"
-echo "  bash modules/recon.sh <domain> $T --auth"
-echo "  bash modules/scan.sh $T --auth"
-echo "  bash modules/sqlmap.sh $T --auth"
+echo "  Authenticated scanner options are temporarily disabled pending protected credential-file support."
 echo "  bash modules/auth.sh $T test      # re-verify it's still valid"
 echo "  bash core/session.sh get $T       # decrypt and view it directly"
