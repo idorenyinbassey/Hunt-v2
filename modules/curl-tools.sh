@@ -6,6 +6,7 @@
 # can modify real data.
 # Usage: bash modules/curl-tools.sh <target-name> [--auth]
 set -Eeuo pipefail
+umask 077
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 HUNT_ROOT="$ROOT"
@@ -35,17 +36,9 @@ runner_mark_start "$STAGE_DIR"
 OUT="$STAGE_DIR/requests"
 mkdir -p "$OUT"
 
-COOKIE_STR=""
-if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    COOKIE_STR="${COOKIE_LINE#Cookie: }"
-    unset COOKIE_LINE
-  else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
-  fi
-fi
+CURL_TMP="$(mktemp -d)"
+chmod 700 "$CURL_TMP"
+trap 'rm -rf "$CURL_TMP"' EXIT
 
 n=0
 while true; do
@@ -53,7 +46,7 @@ while true; do
   read -r -p "URL (blank to quit): " URL
   [ -z "$URL" ] && break
   if ! hunt_scope_check "$URL" >/dev/null 2>&1; then
-    hunt_err "'$H' is not in the scope allowlist -- request refused."
+    hunt_err "'$URL' is not in the scope allowlist -- request refused."
     continue
   fi
   hunt_stop_check
@@ -75,22 +68,30 @@ while true; do
     echo "### Request $n"
     echo "URL:    $URL"
     echo "Method: $METHOD_UPPER"
-    [ -n "$HDR" ] && echo "Header: $HDR"
-    [ -n "$DATA" ] && echo "Data:   $DATA"
+    [ -n "$HDR" ] && echo "Header: [provided; value withheld from log]"
+    [ -n "$DATA" ] && echo "Data:   [provided; value withheld from log]"
     echo "Time:   $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "---- response ----"
   } | tee "$REQFILE"
 
+  HEADER_FILE="$CURL_TMP/headers_${n}.txt"
+  DATA_FILE="$CURL_TMP/body_${n}.txt"
+  : > "$HEADER_FILE"
+  [ -n "$HDR" ] && printf '%s\\n' "$HDR" > "$HEADER_FILE"
+  [ -n "$DATA" ] && printf '%s' "$DATA" > "$DATA_FILE"
+  chmod 600 "$HEADER_FILE"
+  [ -f "$DATA_FILE" ] && chmod 600 "$DATA_FILE"
+
   CURLARGS=(-sS -i --max-time 20 -X "$METHOD_UPPER" -A "Mozilla/5.0")
-  [ -n "$COOKIE_STR" ] && CURLARGS+=(-H "Cookie: $COOKIE_STR")
-  [ -n "$HDR" ] && CURLARGS+=(-H "$HDR")
-  [ -n "$DATA" ] && CURLARGS+=(--data "$DATA")
+  [ -s "$HEADER_FILE" ] && CURLARGS+=(-H "@$HEADER_FILE")
+  [ -s "$DATA_FILE" ] && CURLARGS+=(--data-binary "@$DATA_FILE")
 
   curl "${CURLARGS[@]}" "$URL" 2>&1 | tee -a "$REQFILE"
+  rm -f "$HEADER_FILE" "$DATA_FILE"
+  unset HDR DATA
   hunt_log "request $n: $METHOD_UPPER $URL -> $REQFILE"
 done
 
-unset COOKIE_STR
 runner_mark_done "$STAGE_DIR" 0
 hunt_info "$n request(s) logged under $OUT/"
 echo "This is a manual tool -- nothing here is auto-flagged as a finding."
