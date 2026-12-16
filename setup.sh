@@ -240,8 +240,12 @@ fi
 log "Wordlists"
 mkdir -p ~/wordlists
 if [ "${WORDLISTS:-0}" = "1" ]; then
-  log "SecLists (large)"
-  git clone --depth 1 https://github.com/danielmiessler/SecLists ~/wordlists/SecLists || FAILED+=("SecLists")
+  if [ -d "$HOME/wordlists/SecLists" ]; then
+    log "SecLists already present, skipping"
+  else
+    log "SecLists (large)"
+    git clone --depth 1 https://github.com/danielmiessler/SecLists "$HOME/wordlists/SecLists" || FAILED+=("SecLists")
+  fi
 fi
 
 log "Debian proot"
@@ -307,7 +311,7 @@ else
 fi
 
 exit "$DEBIAN_FAILED"
-'' || FAILED+=("debian provisioning")
+' || FAILED+=("debian provisioning")
 
 echo "Checking core dependencies..."
 missing=()
@@ -317,6 +321,7 @@ done
 if [ "${#missing[@]}" -gt 0 ]; then
   echo "Still missing: ${missing[*]} -- install attempted above but didn't take."
   echo "Try manually: pkg install -y ${missing[*]}"
+  FAILED+=("core dependencies")
 else
   echo "All core dependencies present."
 fi
@@ -329,9 +334,8 @@ else
 fi
 
 log "Done"
-[ ${#FAILED[@]} -gt 0 ] && printf 'Failed: %s\n' "${FAILED[@]}"
 echo
-echo "V2 workspace ready at: $ROOT"
+echo "V2 workspace initialized at: $ROOT"
 echo "Next: edit config/scope.txt with your program's real written scope"
 echo "      before running any module against a real target."
 echo
@@ -339,3 +343,9 @@ echo "Run: source ~/.bashrc"
 echo "Enter Debian: deb"
 echo "Start Caido (inside deb): caido-cli --listen 127.0.0.1:8080"
 echo "hydra/john are native Termux now -- just run: hydra -h / john"
+if [ "${#FAILED[@]}" -gt 0 ]; then
+  printf '\nFailed or incomplete components: %s\n' "${FAILED[@]}"
+  echo "Setup finished partially. Resolve the listed failures before relying on every menu feature."
+  exit 1
+fi
+echo "All requested setup steps completed successfully."
