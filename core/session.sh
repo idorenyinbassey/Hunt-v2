@@ -129,7 +129,7 @@ PYEOF
 # the cookie value. Legacy sessions remain readable only without an expected
 # host; authenticated modules must supply the host they are about to touch.
 session_get() {
-  local label="$1" expected_host="${2:-}" tmp
+  local label="$1" expected_host="${2:-}"
   _hunt_session_validate_label "$label"
   _hunt_session_paths "$label"
   [ -f "$SESSION_DATA" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "No safe stored session for '$label'"
@@ -137,19 +137,11 @@ session_get() {
   if [ -n "$expected_host" ]; then
     expected_host="$(_hunt_session_normalize_host "$expected_host")" || hunt_fatal "Invalid expected session host."
   fi
-  umask 077
-  tmp="$(mktemp "${SESSION_DATA}.decrypt.XXXXXX")"
-  chmod 600 "$tmp"
-  if ! age -d "$SESSION_DATA" > "$tmp"; then
-    rm -f "$tmp"
-    hunt_err "Could not decrypt the saved session."
-    return 1
-  fi
-  if ! python3 - "$tmp" "$label" "$expected_host" <<'PYEOF'
+  set -o pipefail
+  if ! age -d "$SESSION_DATA" | python3 -c '
 import json, sys
-from pathlib import Path
-path, expected_label, expected_host = sys.argv[1:]
-raw = Path(path).read_text(encoding="utf-8")
+expected_label, expected_host = sys.argv[1:]
+raw = sys.stdin.read()
 try:
     payload = json.loads(raw)
 except json.JSONDecodeError:
@@ -173,13 +165,10 @@ cookie = payload.get("cookie")
 if not isinstance(cookie, str) or not cookie:
     raise SystemExit("Encrypted session cookie payload is empty or invalid.")
 sys.stdout.write(cookie)
-PYEOF
-  then
-    rm -f "$tmp"
+' "$label" "$expected_host"; then
     hunt_err "Saved session integrity/host binding check failed."
     return 1
   fi
-  rm -f "$tmp"
 }
 
 
