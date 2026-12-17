@@ -24,6 +24,7 @@ for bad in \
   "https://user:pass@example.com/login" \
   "https://example.com:bad/login" \
   "https://example.com/#fragment" \
+  "https://example.com../login" \
   "https://[2001:db8::1]/"; do
   if hunt_url_auth_host "$bad" >/dev/null 2>&1; then
     echo "FAIL: authenticated URL parser accepted unsafe URL: $bad"
