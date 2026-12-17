@@ -92,7 +92,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     unset COOKIE_LINE
     COOKIEFLAG=(--live-cookies="$COOKIE_FILE")
   else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
+    hunt_fatal "--auth requested but no host-bound session exists for '$T'. Run modules/auth.sh $T login; refusing unauthenticated fallback."
   fi
 fi
 
