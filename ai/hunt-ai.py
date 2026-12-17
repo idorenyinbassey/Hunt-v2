@@ -97,10 +97,17 @@ def run_with_stop(command, env):
             try:
                 os.tcsetpgrp(tty_fd, pid)
                 foreground_transferred = True
-            except OSError:
-                # Non-interactive/unsupported terminals still run, but module
-                # prompts retain their own TTY checks and confirmations.
-                foreground_transferred = False
+                os.killpg(pid, signal.SIGCONT)
+            except OSError as exc:
+                try:
+                    os.killpg(pid, signal.SIGINT)
+                except ProcessLookupError:
+                    pass
+                try:
+                    os.waitpid(pid, 0)
+                except ChildProcessError:
+                    pass
+                raise SystemExit("Could not safely foreground the approved module for interactive confirmations.") from exc
 
         def wait_child(timeout=None):
             deadline = None if timeout is None else time.monotonic() + timeout
