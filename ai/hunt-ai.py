@@ -50,18 +50,20 @@ def configured_stop_file():
     return Path(value).expanduser().resolve() if value else ROOT / "STOP"
 
 
-def filter_target_urls(source_file, approved_host):
+def filter_target_urls(source_file, approved_host, require_https=False):
     from urllib.parse import urlsplit, urlunsplit
     selected = []
     seen = set()
+    if source_file.is_symlink() or not source_file.is_file() or source_file.stat().st_size > 5 * 1024 * 1024:
+        raise SystemExit("Candidate URL file is unsafe or exceeds the 5 MiB limit.")
     with source_file.open("r", encoding="utf-8", errors="replace") as stream:
         for raw in stream:
             value = raw.strip()
-            if not value or value.startswith("#"):
+            if not value or value.startswith("#") or re.search(r"[\\x00-\\x20\\x7f]", value):
                 continue
             try:
                 parsed = urlsplit(value)
-                if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                if parsed.scheme not in ({"https"} if require_https else {"http", "https"}) or not parsed.hostname:
                     continue
                 if parsed.username is not None or parsed.password is not None:
                     continue
@@ -267,7 +269,7 @@ def call_model(context):
             while True:
                 if time.monotonic() >= deadline:
                     raise TimeoutError("overall provider deadline exceeded")
-                chunk = response.read(min(65536, 1024 * 1024 + 1 - total))
+                chunk = response.read1(min(65536, 1024 * 1024 + 1 - total))
                 if not chunk:
                     break
                 total += len(chunk)
@@ -342,14 +344,14 @@ def execute_plan(plan_id):
     if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}", plan_id):
         raise SystemExit("Invalid plan ID.")
     path = PLANS / (plan_id + ".json")
-    if not path.is_file():
-        raise SystemExit("Plan not found.")
+    if path.is_symlink() or not path.is_file():
+        raise SystemExit("Plan not found or unsafe.")
     plan = json.loads(path.read_text(encoding="utf-8"))
     label, host = plan.get("label"), plan.get("target")
     validate_label(label)
     host = normalize_target_host(host)
     scope_check(host)
-    if not plan.get("scope_checked") or not isinstance(plan.get("actions"), list):
+    if not plan.get("scope_checked") or not isinstance(plan.get("actions"), list) or len(plan["actions"]) > 3:
         raise SystemExit("Plan metadata is invalid.")
     consumed = PLANS / (plan_id + ".executed")
     if consumed.exists():
@@ -409,12 +411,12 @@ def execute_plan(plan_id):
             raise SystemExit("Saved session no longer exists. Remaining actions cancelled.")
         if module in {"xsstrike", "dalfox", "sstimap"}:
             source_file = ROOT / "targets" / label / "recon" / ("urls.txt" if module == "sstimap" else "gf_xss.txt")
-            if not source_file.is_file() or not source_file.stat().st_size:
+            if source_file.is_symlink() or not source_file.is_file() or not source_file.stat().st_size:
                 raise SystemExit("Candidate URL file is missing or empty. Refusing execution.")
             with tempfile.TemporaryDirectory(prefix="hunt-ai-", dir=str(AI_DIR)) as private_tmp:
                 os.chmod(private_tmp, 0o700)
                 filtered_file = Path(private_tmp) / "target-urls.txt"
-                urls = filter_target_urls(source_file, host)
+                urls = filter_target_urls(source_file, host, require_https=auth)
                 if not urls:
                     raise SystemExit("No candidate URLs match the exact approved target host.")
                 fd = os.open(str(filtered_file), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
