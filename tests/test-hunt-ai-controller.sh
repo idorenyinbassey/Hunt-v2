@@ -9,7 +9,7 @@ export HUNT_SCOPE_FILE="$TMP/scope.txt"
 printf '%s\n' 'app.example.com' '*.wild.example.net' > "$HUNT_SCOPE_FILE"
 
 python3 - "$ROOT/ai/hunt-ai.py" "$TMP" <<'PY'
-import importlib.util, pathlib, sys, urllib.error, os, time
+import importlib.util, pathlib, sys, urllib.error, os, time, pty, select
 script, tmp = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("hunt_ai", script)
 module = importlib.util.module_from_spec(spec)
@@ -188,6 +188,48 @@ stop_code = module.run_with_stop([sys.executable, "-c", "import time; time.sleep
 os.waitpid(stopper, 0)
 assert stop_code != 0, "configured STOP file did not interrupt a running child process"
 custom_stop.unlink()
+
+pty_pid, pty_fd = pty.fork()
+if pty_pid == 0:
+    try:
+        rc = module.run_with_stop(
+            [sys.executable, "-c", "print('HUNT_PROMPT_READY', flush=True); input(); print('HUNT_PROMPT_DONE', flush=True)"],
+            os.environ.copy(),
+        )
+        os._exit(rc)
+    except BaseException as exc:
+        os.write(2, (str(exc) + "\\n").encode())
+        os._exit(1)
+
+pty_output = b""
+deadline = time.monotonic() + 8
+while b"HUNT_PROMPT_READY" not in pty_output and time.monotonic() < deadline:
+    readable, _, _ = select.select([pty_fd], [], [], 0.25)
+    if readable:
+        try:
+            pty_output += os.read(pty_fd, 4096)
+        except OSError:
+            break
+assert b"HUNT_PROMPT_READY" in pty_output, "approved module did not reach its interactive prompt"
+os.write(pty_fd, b"approve\\n")
+pty_status = None
+deadline = time.monotonic() + 8
+while pty_status is None and time.monotonic() < deadline:
+    waited, status = os.waitpid(pty_pid, os.WNOHANG)
+    if waited == pty_pid:
+        pty_status = status
+        break
+    readable, _, _ = select.select([pty_fd], [], [], 0.25)
+    if readable:
+        try:
+            pty_output += os.read(pty_fd, 4096)
+        except OSError:
+            break
+if pty_status is None:
+    os.kill(pty_pid, 9)
+    _, pty_status = os.waitpid(pty_pid, 0)
+assert os.WIFEXITED(pty_status) and os.WEXITSTATUS(pty_status) == 0, "interactive child did not exit cleanly"
+assert b"HUNT_PROMPT_DONE" in pty_output, "terminal foreground was not restored after module prompt"
 
 module.validate_label("app.example.com")
 for label in ("../escape", "/tmp/x", "bad label"):
