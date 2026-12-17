@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - 'stabilize/**'
+      - 'feature/hunt-ai-approved-execution'
 
 permissions:
   contents: read
