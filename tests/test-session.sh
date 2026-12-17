@@ -21,7 +21,9 @@ PASSPHRASE="correct-horse-battery-staple"
 
 SET_OUT="$(mktemp)"
 DELETE_OUT="$(mktemp)"
-trap 'rm -f "$SET_OUT" "$DELETE_OUT"; cleanup' EXIT
+GET_OUT=""
+WRONG_HOST_OUT=""
+trap 'rm -f "$SET_OUT" "$DELETE_OUT" "$GET_OUT" "$WRONG_HOST_OUT"; cleanup' EXIT
 
 # Pass paths as environment data, not interpolated Tcl source.
 export HUNT_TEST_ROOT="$TEST_ROOT" HUNT_TEST_LABEL="$LABEL"
