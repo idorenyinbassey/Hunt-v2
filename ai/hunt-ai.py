@@ -8,7 +8,6 @@ import os
 import re
 import signal
 import shutil
-import subprocess
 import sys
 import time
 import urllib.error
@@ -65,47 +64,74 @@ def module_environment():
 
 
 def run_with_stop(command, env):
-    """Run one fixed HUNT wrapper and actively enforce the configured STOP file."""
+    """Execute one fixed HUNT wrapper in an isolated process group and enforce STOP."""
     stop_path = configured_stop_file()
     if stop_path.exists():
         raise SystemExit(f"HUNT STOP switch is active ({stop_path}). Refusing to start.")
-    # This is the sole process boundary: command is a list (never shell=True),
-    # its module name is selected from ALLOWED_MODULES, the wrapper path is
-    # constructed under ROOT, the label is validated, and URL input is a
-    # private filtered file. No model-provided command text is passed here.
-    process = subprocess.Popen(
-        command, cwd=str(ROOT), env=env, start_new_session=True
-    )
+
+    pid = os.fork()
+    if pid == 0:
+        try:
+            os.setsid()
+            os.chdir(ROOT)
+            os.execvpe(command[0], command, env)
+        except BaseException as exc:
+            try:
+                os.write(2, ("HUNT AI could not start approved module: " + str(exc) + "\\n").encode())
+            finally:
+                os._exit(127)
+
+    def wait_child(timeout=None):
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            try:
+                waited, status = os.waitpid(pid, os.WNOHANG)
+            except InterruptedError:
+                continue
+            if waited == pid:
+                return status
+            if deadline is not None and time.monotonic() >= deadline:
+                return None
+            time.sleep(0.1)
+
+    def status_code(status):
+        if os.WIFEXITED(status):
+            return os.WEXITSTATUS(status)
+        if os.WIFSIGNALED(status):
+            return 128 + os.WTERMSIG(status)
+        return 1
 
     def interrupt_group():
         try:
-            os.killpg(process.pid, signal.SIGINT)
+            os.killpg(pid, signal.SIGINT)
         except ProcessLookupError:
             pass
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
+        status = wait_child(5)
+        if status is None:
             try:
-                os.killpg(process.pid, signal.SIGTERM)
+                os.killpg(pid, signal.SIGTERM)
             except ProcessLookupError:
                 pass
+            status = wait_child(2)
+        if status is None:
             try:
-                process.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait()
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            status = wait_child()
+        return status_code(status)
 
     try:
         while True:
-            code = process.poll()
-            if code is not None:
-                return code
+            try:
+                waited, status = os.waitpid(pid, os.WNOHANG)
+            except InterruptedError:
+                continue
+            if waited == pid:
+                return status_code(status)
             if stop_path.exists():
-                interrupt_group()
-                return process.returncode if process.returncode else 130
+                code = interrupt_group()
+                return code if code else 130
             time.sleep(0.2)
     except KeyboardInterrupt:
         interrupt_group()
