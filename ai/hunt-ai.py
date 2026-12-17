@@ -40,6 +40,8 @@ def load_config():
     base = cfg.get("base_url", "").rstrip("/")
     parsed = urlparse(base)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise SystemExit("Provider URL must not contain credentials, query parameters, or fragments.")
     if parsed.scheme != "https" and not (parsed.scheme == "http" and local):
         raise SystemExit("Provider URL must use HTTPS; HTTP is permitted only for localhost.")
     if not cfg.get("model"):
@@ -56,8 +58,9 @@ def configure():
     key = getpass.getpass("API key (leave blank for local/no-key provider): ").strip()
     parsed = urlparse(base)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
-    if not model or not (parsed.scheme == "https" or (parsed.scheme == "http" and local)) or not parsed.netloc:
-        raise SystemExit("Invalid provider configuration. Use HTTPS or localhost HTTP and provide a model.")
+    if (not model or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment
+            or not (parsed.scheme == "https" or (parsed.scheme == "http" and local))):
+        raise SystemExit("Invalid provider configuration. Use HTTPS or localhost HTTP, no embedded credentials, and provide a model.")
     AI_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
     tmp = CONFIG.with_suffix(".tmp")
@@ -93,9 +96,9 @@ def scope_check(host):
 
 
 def session_exists(label):
-    result = subprocess.run(["bash", str(ROOT / "core/session.sh"), "show", label],
-                            cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return result.returncode == 0
+    result = subprocess.run(["bash", str(ROOT / "core/session.sh"), "list"],
+                            cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return result.returncode == 0 and label in result.stdout.splitlines()
 
 
 def context_for(label, host, auth_requested):
