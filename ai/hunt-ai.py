@@ -59,7 +59,7 @@ def filter_target_urls(source_file, approved_host, require_https=False):
     with source_file.open("r", encoding="utf-8", errors="replace") as stream:
         for raw in stream:
             value = raw.strip()
-            if not value or value.startswith("#") or re.search(r"[\\x00-\\x20\\x7f]", value):
+            if not value or value.startswith("#") or re.search(r"[\x00-\x20\x7f]", value):
                 continue
             try:
                 parsed = urlsplit(value)
