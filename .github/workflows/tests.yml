@@ -6,10 +6,12 @@ on:
       - main
       - 'stabilize/**'
       - 'security/**'
+      - 'feature/hunt-ai-approved-execution'
   pull_request:
     branches:
       - main
       - 'stabilize/**'
+      - 'feature/hunt-ai-approved-execution'
 
 permissions:
   contents: read
