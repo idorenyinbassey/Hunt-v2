@@ -395,7 +395,8 @@ def xsstrike_script_path():
             ROOT / "third_party" / "XSStrike" / "xsstrike.py",
         ]
     for candidate in candidates:
-        if candidate.is_file() and not candidate.is_symlink():
+        if (candidate.is_file() and not candidate.is_symlink()
+                and os.access(candidate, os.R_OK) and candidate.stat().st_size > 0):
             return str(candidate.resolve())
     return ""
 
@@ -439,7 +440,7 @@ def context_for(label, host, auth_requested):
             *([{"module": "dalfox", "auth": True}]
               if counts["gf_xss.txt"] > 0 and auth_requested and bound_session and shutil.which("dalfox") else []),
             *([{"module": "sstimap", "auth": False}]
-              if counts["urls.txt"] > 0 and sstimap_path and Path(sstimap_path).is_file() and not Path(sstimap_path).is_symlink() else []),
+              if counts["urls.txt"] > 0 and sstimap_path and Path(sstimap_path).is_file() and not Path(sstimap_path).is_symlink() and os.access(sstimap_path, os.R_OK) else []),
             *([{"module": "sstimap", "auth": True}]
               if counts["urls.txt"] > 0 and auth_requested and bound_session and sstimap_path and Path(sstimap_path).is_file() and not Path(sstimap_path).is_symlink() else []),
         ],
