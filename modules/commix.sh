@@ -90,9 +90,6 @@ if [ "$AUTHFLAG" = "1" ]; then
     chmod 600 "$COOKIE_FILE"
     unset COOKIE_LINE
     COOKIEFLAG=(--live-cookies="$COOKIE_FILE")
-  else
-    hunt_fatal "--auth requested but no host-bound session exists for '$T'. Run modules/auth.sh $T login; refusing unauthenticated fallback."
-  fi
 fi
 
 echo "=============================================="
