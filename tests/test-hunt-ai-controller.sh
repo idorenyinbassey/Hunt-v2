@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Offline tests for HUNT AI's non-bypassable action allowlist and scope gate.
+# Offline tests for HUNT AI's scope, session, provider and exact-host boundaries.
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-export HUNT_ROOT="$ROOT"
+export HUNT_ROOT="$TMP"
 export HUNT_SCOPE_FILE="$TMP/scope.txt"
-printf '%s\n' 'app.example.com' > "$HUNT_SCOPE_FILE"
+printf '%s\n' 'app.example.com' '*.wild.example.net' > "$HUNT_SCOPE_FILE"
 
 python3 - "$ROOT/ai/hunt-ai.py" "$TMP" <<'PY'
-import importlib.util, pathlib, shutil, sys
+import importlib.util, pathlib, sys, urllib.error
 script, tmp = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("hunt_ai", script)
 module = importlib.util.module_from_spec(spec)
@@ -18,40 +18,43 @@ module.ROOT = pathlib.Path(tmp)
 module.AI_DIR = pathlib.Path(tmp) / "private" / "ai"
 module.PLANS = module.AI_DIR / "plans"
 module.AUDIT = module.AI_DIR / "audit.jsonl"
-(module.ROOT / "core").mkdir(parents=True, exist_ok=True)
-shutil.copy(pathlib.Path(script).parent.parent / "core" / "common.sh", module.ROOT / "core" / "common.sh")
-shutil.copy(pathlib.Path(script).parent.parent / "core" / "scope.sh", module.ROOT / "core" / "scope.sh")
+
 module.scope_check("app.example.com")
-try:
-    module.scope_check("outside.example.net")
-except SystemExit:
-    pass
-else:
-    raise AssertionError("out-of-scope host passed the scope gate")
+module.scope_check("child.wild.example.net")
+for host in ("outside.example.net", "wild.example.net", "app.example.com.evil.test"):
+    try:
+        module.scope_check(host)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError(f"out-of-scope host passed: {host}")
+
+assert module.normalize_target_host("https://APP.example.com/") == "app.example.com"
+for target in ("https://app.example.com/path", "https://u:p@app.example.com", "app.example.com?q=x"):
+    try:
+        module.normalize_target_host(target)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError(f"unsafe target accepted: {target}")
 
 context = {"available_actions": [
-    {"module": "recon", "auth": False},
+    {"module": "xsstrike", "auth": False},
     {"module": "dalfox", "auth": False},
     {"module": "sstimap", "auth": False},
 ]}
-good = module.validate_plan({"summary": "Recon", "actions": [
-    {"module": "recon", "auth": False, "reason": "Map in-scope hosts."}
-]}, context)
-assert good["actions"][0]["module"] == "recon"
-second = module.validate_plan({"summary": "XSS second opinion", "actions": [
-    {"module": "dalfox", "auth": False, "reason": "Independent XSS scanner."}
-]}, context)
-assert second["actions"][0]["module"] == "dalfox"
-ssti = module.validate_plan({"summary": "SSTI detection", "actions": [
-    {"module": "sstimap", "auth": False, "reason": "Detection-only check."}
-]}, context)
-assert ssti["actions"][0]["module"] == "sstimap"
+for mod in ("xsstrike", "dalfox", "sstimap"):
+    plan = module.validate_plan({"summary": "ok", "actions": [
+        {"module": mod, "auth": False, "reason": "safe reason"}
+    ]}, context)
+    assert plan["actions"][0]["module"] == mod
 
 for proposal in (
     {"summary": "bad", "actions": [{"module": "shell", "auth": False}]},
-    {"summary": "bad", "actions": [{"module": "recon", "auth": True}]},
-    {"summary": "bad", "actions": [{"module": "recon", "auth": "yes"}]},
-    {"summary": "bad", "actions": [{"module": "recon", "auth": False, "reason": "x"}] * 4},
+    {"summary": "bad", "actions": [{"module": "recon", "auth": False}]},
+    {"summary": "bad", "actions": [{"module": "xsstrike", "auth": True}]},
+    {"summary": "bad", "actions": [{"module": "xsstrike", "auth": "yes"}]},
+    {"summary": "bad", "actions": [{"module": "xsstrike", "auth": False}] * 4},
 ):
     try:
         module.validate_plan(proposal, context)
@@ -59,6 +62,48 @@ for proposal in (
         pass
     else:
         raise AssertionError("unsafe model plan was accepted")
+
+clean = module.validate_plan({"summary": "line\x1b[2Jbreak", "actions": [
+    {"module": "xsstrike", "auth": False, "reason": "ok\x1b[31mred"}
+]}, context)
+assert "\x1b" not in clean["summary"] + clean["actions"][0]["reason"]
+
+urls = pathlib.Path(tmp) / "urls.txt"
+urls.write_text(
+    "https://app.example.com/a\n"
+    "https://other.example.com/b\n"
+    "http://app.example.com/insecure\n"
+    "https://user:pass@app.example.com/private\n"
+    "https://app.example.com:bad/invalid\n",
+    encoding="utf-8",
+)
+assert module.filter_target_urls(urls, "app.example.com") == [
+    "https://app.example.com/a", "http://app.example.com/insecure"
+]
+assert module.filter_target_urls(urls, "app.example.com", require_https=True) == [
+    "https://app.example.com/a"
+]
+
+data = pathlib.Path(tmp) / "private" / "sessions" / "data" / "app.age"
+meta = pathlib.Path(tmp) / "private" / "sessions" / "metadata" / "app.meta"
+data.parent.mkdir(parents=True)
+meta.parent.mkdir(parents=True)
+data.write_bytes(b"encrypted-placeholder")
+meta.write_text("label=app\nhost=app.example.com\n", encoding="utf-8")
+assert module.session_exists("app", "app.example.com")
+assert not module.session_exists("app", "other.example.com")
+meta.unlink()
+meta.write_text("label=app\nhost=app.example.com\n", encoding="utf-8")
+data.unlink()
+assert not module.session_exists("app", "app.example.com")
+
+try:
+    module.NoRedirect().redirect_request(None, None, 302, "Found", {}, "https://evil.test/")
+except urllib.error.HTTPError:
+    pass
+else:
+    raise AssertionError("provider redirect was not rejected")
+
 module.validate_label("app.example.com")
 for label in ("../escape", "/tmp/x", "bad label"):
     try:
@@ -67,6 +112,6 @@ for label in ("../escape", "/tmp/x", "bad label"):
         pass
     else:
         raise AssertionError("unsafe label was accepted")
-print("HUNT AI controller validation tests passed.")
+print("HUNT AI security-boundary tests passed.")
 PY
 echo "test-hunt-ai-controller.sh: PASS"
