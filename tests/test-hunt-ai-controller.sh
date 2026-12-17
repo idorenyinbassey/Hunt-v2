@@ -21,7 +21,6 @@ module.AUDIT = module.AI_DIR / "audit.jsonl"
 
 context = {"available_actions": [
     {"module": "recon", "auth": False},
-    {"module": "recon", "auth": True},
 ]}
 good = module.validate_plan({"summary": "Recon", "actions": [
     {"module": "recon", "auth": False, "reason": "Map in-scope hosts."}
