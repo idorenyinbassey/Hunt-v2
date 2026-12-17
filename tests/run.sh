@@ -32,6 +32,7 @@ run_test test-labels.sh
 run_test test-scope.sh
 run_test test-url-scope-parser.sh
 run_test test-safety.sh
+run_test test-stop-menu.sh
 run_test test-runner.sh
 run_test test-report.sh
 run_test test-recon-failure-handling.sh
