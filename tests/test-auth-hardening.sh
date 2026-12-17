@@ -23,6 +23,7 @@ export FAKE_EXPECT_USER="hunt-test-user"
 export FAKE_EXPECT_PASSWORD="hunt-test-password"
 export FAKE_EXPECT_CSRF="csrf-test-value"
 export FAKE_EXPECT_COOKIE="Cookie: sessionid=fake-cookie-value"
+export FAKE_AGE_STORE="$TEST_TMP/age-plaintext"
 printf 'example.test\n' > "$HUNT_SCOPE_FILE"
 
 cat > "$FAKEBIN/curl" <<'CURL'
@@ -110,14 +111,14 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 if [ "$decrypt" -eq 1 ]; then
-  printf '%s\n' "$FAKE_EXPECT_COOKIE"
+  [ -s "$FAKE_AGE_STORE" ] || exit 1
+  cat "$FAKE_AGE_STORE"
   exit 0
 fi
 [ -n "$out" ] || exit 1
-cat >/dev/null
+cat > "$FAKE_AGE_STORE"
 printf 'fake-age-ciphertext' > "$out"
-AGE
-chmod 700 "$FAKEBIN/curl" "$FAKEBIN/age"
+AGEchmod 700 "$FAKEBIN/curl" "$FAKEBIN/age"
 
 OUTPUT="$TEST_TMP/auth-output"
 INPUT=$(printf 'YES\nhttps://example.test/login\n\nusername\npassword\n%s\n%s\ncsrf_token\nhttps://example.test/dashboard\nLogout\n' "$FAKE_EXPECT_USER" "$FAKE_EXPECT_PASSWORD")
