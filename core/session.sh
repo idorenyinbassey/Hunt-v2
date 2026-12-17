@@ -75,8 +75,19 @@ EOF
 # writing it to a plaintext file or passing it as a CLI argument. The
 # encryption passphrase is still entered interactively via age -p.
 session_set_from_stdin() {
-  local label="$1"
+  local label="$1" host="${2:-}"
   _hunt_session_validate_label "$label"
+  if [ -n "$host" ]; then
+    host="$(python3 - "$host" <<'PYEOF'
+import sys
+from urllib.parse import urlsplit
+u=urlsplit(sys.argv[1] if "://" in sys.argv[1] else "https://"+sys.argv[1])
+if not u.hostname or u.username or u.password or u.path not in ("", "/") or u.query or u.fragment:
+    raise SystemExit(1)
+print(u.hostname.encode("idna").decode("ascii").lower().rstrip("."))
+PYEOF
+)" || hunt_fatal "Invalid session host binding."
+  fi
   _hunt_session_paths "$label"
   hunt_require_cmd age
 
@@ -102,6 +113,7 @@ session_set_from_stdin() {
 
   cat > "$SESSION_META" <<EOF
 label=$label
+host=$host
 updated_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
   chmod 600 "$SESSION_META"
@@ -170,7 +182,7 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   cmd="${1:-}"; label="${2:-}"
   case "$cmd" in
     set)        session_set "$label" ;;
-    set-stdin)  session_set_from_stdin "$label" ;;  # internal use by modules/auth.sh
+    set-stdin)  session_set_from_stdin "$label" "${3:-}" ;;  # internal use by modules/auth.sh
     list)   session_list ;;
     show)   session_show "$label" ;;
     get)    session_get "$label" ;;
