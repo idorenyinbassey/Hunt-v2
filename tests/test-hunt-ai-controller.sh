@@ -129,7 +129,7 @@ assert "https://app.example.com/page" not in str(provider_context)
 assert not any(x["module"] == "xsstrike" for x in provider_context["available_actions"]), "XSStrike offered without an installed script"
 xs_script = test_home / "XSStrike" / "xsstrike.py"
 xs_script.parent.mkdir(parents=True)
-xs_script.write_text("# XSStrike test stub\\n", encoding="utf-8")
+xs_script.write_text("# XSStrike test stub\n", encoding="utf-8")
 provider_context = module.context_for("private-workspace", "app.example.com", False)
 assert any(x["module"] == "xsstrike" for x in provider_context["available_actions"]), "installed XSStrike was not offered"
 os.environ["XSSTRIKE_PATH"] = str(xs_script)
