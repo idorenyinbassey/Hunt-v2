@@ -85,6 +85,7 @@ json.dump({"version": 1, "label": label, "host": host, "cookie": cookie},
   {
     printf 'label=%s\n' "$label"
     printf 'host=%s\n' "$host"
+    printf 'payload_version=1\n'
     printf 'updated_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   } > "$meta_tmp"
   chmod 600 "$meta_tmp"
