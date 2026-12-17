@@ -16,5 +16,8 @@ Thumbs.db
 *.swp
 *~
 
+# HUNT AI provider credentials, private plans and audit trail
+private/ai/
+
 # runtime safety-state file -- must never ship in the repo
 STOP
