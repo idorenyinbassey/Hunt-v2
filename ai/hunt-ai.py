@@ -51,6 +51,19 @@ def configured_stop_file():
     return Path(value).expanduser().resolve() if value else ROOT / "STOP"
 
 
+def module_environment():
+    """Pass only the runtime settings required by HUNT; drop shell/Python injection hooks."""
+    allowed = {
+        "PATH", "HOME", "PREFIX", "TERM", "LANG", "LANGUAGE", "LC_ALL", "TZ",
+        "TMPDIR", "LD_LIBRARY_PATH", "ANDROID_DATA", "ANDROID_ROOT", "TERMUX_VERSION",
+        "HUNT_STOP_FILE", "HUNT_SCOPE_FILE", "MAX_HTTP_RATE", "MAX_NUCLEI_RATE",
+        "NUCLEI_TEMPLATES_DIR", "SSTIMAP_PATH", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
+        "http_proxy", "https_proxy", "no_proxy", "SSL_CERT_FILE", "CURL_CA_BUNDLE",
+        "REQUESTS_CA_BUNDLE",
+    }
+    return {key: value for key, value in os.environ.items() if key in allowed}
+
+
 def run_with_stop(command, env):
     """Run one fixed HUNT wrapper and actively enforce the configured STOP file."""
     stop_path = configured_stop_file()
@@ -503,7 +516,7 @@ def execute_plan(plan_id):
                 audit("module_started", plan_id=plan_id, action_index=index, module=module, auth=auth)
                 exit_code = run_with_stop(
                     command,
-                    {**os.environ, "HUNT_ROOT": str(ROOT), "HUNT_STOP_FILE": str(configured_stop_file())},
+                    {**module_environment(), "HUNT_ROOT": str(ROOT), "HUNT_STOP_FILE": str(configured_stop_file())},
                 )
                 audit("module_finished", plan_id=plan_id, action_index=index, module=module,
                       exit_code=exit_code)
