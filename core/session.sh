@@ -9,7 +9,11 @@
 : "${HUNT_SESSION_LABEL_RE:=^[A-Za-z0-9._-]+$}"
 
 _hunt_session_paths() {
-  local label="$1"
+  local label="$1" dir
+  for dir in "$HUNT_ROOT/private" "$HUNT_ROOT/private/sessions" \
+    "$HUNT_ROOT/private/sessions/data" "$HUNT_ROOT/private/sessions/metadata"; do
+    [ ! -L "$dir" ] || hunt_fatal "Unsafe symlink in private session storage path: $dir"
+  done
   SESSION_DATA="$HUNT_ROOT/private/sessions/data/$label.age"
   SESSION_META="$HUNT_ROOT/private/sessions/metadata/$label.meta"
 }
@@ -48,6 +52,7 @@ session_set_from_stdin() {
     host="$(_hunt_session_normalize_host "$host")" || hunt_fatal "Invalid session host binding."
   fi
   _hunt_session_paths "$label"
+  [ ! -L "$SESSION_DATA" ] && [ ! -L "$SESSION_META" ] || hunt_fatal "Refusing symlinked session files."
   hunt_require_cmd age
   mkdir -p "$(dirname -- "$SESSION_DATA")" "$(dirname -- "$SESSION_META")"
   chmod 700 "$HUNT_ROOT/private" "$HUNT_ROOT/private/sessions" \
