@@ -411,12 +411,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise urllib.error.HTTPError(req.full_url, code, "Provider redirects are disabled", headers, fp)
 
 
-def read_bounded_response(response, deadline, max_bytes=1024 * 1024):
+def read_bounded_response(response, deadline, max_bytes=1024 * 1024, socket_obj=None):
     chunks = []
     total = 0
     while True:
-        if time.monotonic() >= deadline:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             raise TimeoutError("overall provider deadline exceeded")
+        if socket_obj is not None:
+            socket_obj.settimeout(remaining)
         chunk = response.read1(min(65536, max_bytes + 1 - total))
         if not chunk:
             break
@@ -452,12 +455,17 @@ def call_model(context):
     opener = urllib.request.build_opener(NoRedirect())
     deadline = time.monotonic() + 30
     try:
-        with opener.open(request, timeout=2) as response:
-            response_body = read_bounded_response(response, deadline)
+        open_timeout = max(0.1, deadline - time.monotonic())
+        with opener.open(request, timeout=open_timeout) as response:
+            try:
+                response_socket = response.fp.raw._sock
+            except AttributeError as exc:
+                raise ValueError("Unable to enforce the provider response deadline on its socket.") from exc
+            response_body = read_bounded_response(response, deadline, socket_obj=response_socket)
         result = json.loads(response_body.decode("utf-8"))
         content = result["choices"][0]["message"]["content"]
         return json.loads(content)
-    except (urllib.error.URLError, KeyError, IndexError, ValueError, TypeError, TimeoutError) as exc:
+    except (urllib.error.URLError, OSError, KeyError, IndexError, ValueError, TypeError, TimeoutError) as exc:
         raise SystemExit("AI provider request/response failed: " + str(exc))
 
 
