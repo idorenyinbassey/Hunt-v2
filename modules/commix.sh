@@ -76,9 +76,8 @@ if [ "$AUTHFLAG" = "1" ]; then
   [ -n "$SESSION_HOST" ] || hunt_fatal "Saved session has no host binding. Re-authenticate."
   while IFS= read -r URL; do
     [ -z "$URL" ] && continue
-    H="$(hunt_url_host "$URL")" || hunt_fatal "Invalid authenticated URL."
-    URL_SCHEME="${URL%%:*}"
-    [ "${URL_SCHEME,,}" = "https" ] && [ "$H" = "$SESSION_HOST" ] || hunt_fatal "Authenticated commix URLs must use HTTPS on the exact session host '$SESSION_HOST'."
+    H="$(hunt_url_auth_host "$URL")" || hunt_fatal "Authenticated commix URLs must use HTTPS on the standard port."
+    [ "$H" = "$SESSION_HOST" ] || hunt_fatal "Authenticated commix URLs must use the exact session host '$SESSION_HOST'."
   done < "$URLFILE"
   hunt_log "Auth enabled: decrypting saved session for '$T'"
   umask 077
