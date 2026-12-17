@@ -194,10 +194,47 @@ def run_with_stop(command, env):
                 return code if code else 130
             time.sleep(0.2)
     except KeyboardInterrupt:
+        # Ctrl+C must not leave a child scanner running after the controller
+        # returns to the shell. Escalate just like the STOP-file path.
         try:
             os.killpg(pid, signal.SIGINT)
+            os.killpg(pid, signal.SIGCONT)
         except ProcessLookupError:
             pass
+
+        def wait_after_interrupt(timeout):
+            deadline = time.monotonic() + timeout
+            while True:
+                try:
+                    waited, status = os.waitpid(pid, os.WNOHANG)
+                except InterruptedError:
+                    continue
+                except ChildProcessError:
+                    return True
+                if waited == pid:
+                    return True
+                if time.monotonic() >= deadline:
+                    return False
+                time.sleep(0.1)
+
+        if not wait_after_interrupt(5):
+            try:
+                os.killpg(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            if not wait_after_interrupt(2):
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                while True:
+                    try:
+                        os.waitpid(pid, 0)
+                        break
+                    except InterruptedError:
+                        continue
+                    except ChildProcessError:
+                        break
         raise
     finally:
         if foreground_transferred:
