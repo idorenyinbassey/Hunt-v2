@@ -31,6 +31,8 @@ else:
 
 context = {"available_actions": [
     {"module": "recon", "auth": False},
+    {"module": "dalfox", "auth": False},
+    {"module": "sstimap", "auth": False},
 ]}
 good = module.validate_plan({"summary": "Recon", "actions": [
     {"module": "recon", "auth": False, "reason": "Map in-scope hosts."}
