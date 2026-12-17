@@ -46,7 +46,7 @@ session_set() {
 # The encrypted payload includes the label and host binding. Metadata is
 # only a display/index aid; it is not trusted to authorize cookie reuse.
 session_set_from_stdin() {
-  local label="$1" host="${2:-}" secret tmp payload_tmp meta_tmp
+  local label="$1" host="${2:-}" secret tmp meta_tmp
   _hunt_session_validate_label "$label"
   if [ -n "$host" ]; then
     host="$(_hunt_session_normalize_host "$host")" || hunt_fatal "Invalid session host binding."
@@ -62,28 +62,24 @@ session_set_from_stdin() {
   [ -n "$secret" ] || hunt_fatal "Refusing to store an empty secret."
 
   tmp="$(mktemp "${SESSION_DATA}.tmp.XXXXXX")"
-  payload_tmp="$(mktemp "${SESSION_DATA}.payload.XXXXXX")"
   meta_tmp="$(mktemp "${SESSION_META}.tmp.XXXXXX")"
-  chmod 600 "$tmp" "$payload_tmp" "$meta_tmp"
+  chmod 600 "$tmp" "$meta_tmp"
+  set -o pipefail
   if ! printf '%s' "$secret" | python3 -c '
 import json, sys
 label, host = sys.argv[1:3]
 cookie = sys.stdin.read()
 json.dump({"version": 1, "label": label, "host": host, "cookie": cookie},
           sys.stdout, separators=(",", ":"))
-' "$label" "$host" > "$payload_tmp"; then
-    rm -f "$tmp" "$payload_tmp" "$meta_tmp"
+' "$label" "$host" | age -p -o "$tmp"; then
+    rm -f "$tmp" "$meta_tmp"
     unset secret
-    hunt_fatal "Could not prepare the encrypted session payload."
+    hunt_fatal "Could not encrypt the host-bound session payload."
   fi
   unset secret
-  if ! age -p -o "$tmp" < "$payload_tmp"; then
-    rm -f "$tmp" "$payload_tmp" "$meta_tmp"
-    hunt_fatal "age encryption failed; no session was stored."
-  fi
   chmod 600 "$tmp"
   mv -f -- "$tmp" "$SESSION_DATA" || {
-    rm -f "$tmp" "$payload_tmp" "$meta_tmp"
+    rm -f "$tmp" "$meta_tmp"
     hunt_fatal "Could not atomically replace the encrypted session."
   }
   {
@@ -93,10 +89,9 @@ json.dump({"version": 1, "label": label, "host": host, "cookie": cookie},
   } > "$meta_tmp"
   chmod 600 "$meta_tmp"
   mv -f -- "$meta_tmp" "$SESSION_META" || {
-    rm -f "$payload_tmp" "$meta_tmp"
+    rm -f "$meta_tmp"
     hunt_fatal "Encrypted session saved, but metadata update failed. Re-run login to reconcile it."
   }
-  rm -f "$payload_tmp"
   chmod 600 "$SESSION_DATA" "$SESSION_META"
   hunt_log "session stored: $label"
   hunt_info "Encrypted session saved for '$label' with its host binding inside the ciphertext."
