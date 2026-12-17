@@ -155,7 +155,7 @@ def call_model(context):
             result = json.loads(response.read().decode("utf-8"))
         content = result["choices"][0]["message"]["content"]
         return json.loads(content)
-    except (urllib.error.URLError, KeyError, IndexError, ValueError, TimeoutError) as exc:
+    except (urllib.error.URLError, KeyError, IndexError, ValueError, TypeError, TimeoutError) as exc:
         raise SystemExit("AI provider request/response failed: " + str(exc))
 
 
@@ -189,7 +189,7 @@ def make_plan(label, host, auth_requested):
     proposal = validate_plan(call_model(context), context)
     plan_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:8]
     envelope = {"plan_id": plan_id, "created_at": time.time(), "target": host,
-                "label": label, "scope_checked": True, "actions": proposal["actions"],
+                "label": label, "scope_checked": True, "auth_requested": bool(auth_requested), "actions": proposal["actions"],
                 "summary": proposal["summary"]}
     PLANS.mkdir(parents=True, exist_ok=True)
     os.chmod(PLANS.parent, 0o700)
@@ -228,8 +228,8 @@ def execute_plan(plan_id):
     consumed = PLANS / (plan_id + ".executed")
     if consumed.exists():
         raise SystemExit("This plan has already been approved or attempted. Create a fresh plan instead.")
-    current_context = context_for(label, host, any(
-        isinstance(item, dict) and item.get("auth") is True for item in plan["actions"]))
+    auth_requested = plan.get("auth_requested") is True
+    current_context = context_for(label, host, auth_requested)
     currently_allowed = {(item["module"], item["auth"]) for item in current_context["available_actions"]}
     for item in plan["actions"]:
         if not isinstance(item, dict) or (item.get("module"), item.get("auth")) not in currently_allowed:
