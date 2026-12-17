@@ -253,6 +253,9 @@ echo "Login response status: $HTTP_CODE"
 save_auth_config
 
 if [ -n "$TEST_URL" ] && [ -n "$SUCCESS_STRING" ]; then
+  TEST_HOST="$(auth_url_host "$TEST_URL")" || hunt_fatal "Invalid verification URL."
+  hunt_scope_require "$TEST_HOST"
+  [ "$TEST_HOST" = "$LOGIN_HOST" ] || hunt_fatal "Verification URL must use the same host as the login session."
   hunt_info "Verifying session"
   curl -s -b "$JAR" "$TEST_URL" -o "$TMPDIR_JAR/test_page.html"
   grep -q "$SUCCESS_STRING" "$TMPDIR_JAR/test_page.html" \
