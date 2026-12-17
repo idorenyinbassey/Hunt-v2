@@ -19,7 +19,7 @@ FAKEBIN="$(mktemp -d)"
 cat > "$FAKEBIN/subfinder" << 'EOF'
 #!/bin/bash
 for a in "$@"; do [ "$prev" = "-d" ] && DOM="$a"; prev="$a"; done
-echo "sub1.$DOM"; exit 0
+echo "sub1.$DOM"; echo "outside.invalid"; exit 0
 EOF
 cat > "$FAKEBIN/assetfinder" << 'EOF'
 #!/bin/bash
@@ -85,7 +85,7 @@ if [ -f "$ROOT/config/scope.txt" ]; then
 else
   cp "$ROOT/config/scope.txt.example" "$ROOT/config/scope.txt"
 fi
-echo "fakecorp.test" >> "$ROOT/config/scope.txt"
+printf 'fakecorp.test\n*.fakecorp.test\n' >> "$ROOT/config/scope.txt"
 cleanup() {
   if [ "$SCOPE_EXISTED" -eq 1 ]; then
     cp "$SCOPE_BACKUP" "$ROOT/config/scope.txt"
@@ -125,6 +125,7 @@ PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OU
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "normal run: exits 0"
 LIVECOUNT=$([ -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && wc -l < "$ROOT/targets/$LABEL/recon/live_this_run.txt" || echo 0)
 check $([ "$LIVECOUNT" -eq 3 ] && echo 0 || echo 1) "normal run: live_this_run.txt has the 3 expected hosts (got $LIVECOUNT)"
+check $(! grep -q "outside.invalid" "$ROOT/targets/$LABEL/recon/resolved.txt" "$ROOT/targets/$LABEL/recon/live_this_run.txt" 2>/dev/null && echo 0 || echo 1) "normal run: out-of-scope discovered host is filtered before DNS/HTTP probes"
 
 
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
