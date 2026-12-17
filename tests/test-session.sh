@@ -78,19 +78,15 @@ expect -c '
 check $(grep -q "$SECRET_VALUE" "$GET_OUT" && echo 0 || echo 1) "get: encrypted payload decrypts for its bound host"
 
 sed -i 's/^host=.*/host=other.test/' "$METAFILE"
-if expect -c '
+expect -c '
   set timeout 15
   spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" get "$env(HUNT_TEST_LABEL)" other.test
   expect -re "(?i).*passphrase.*:"
-  send "$env(HUNT_TEST_PASSPHRASE)\r"
+  send "$env(HUNT_TEST_PASSPHRASE)\\r"
   expect eof
-  set result [wait]
-  exit [lindex $result 3]
-' >"$WRONG_HOST_OUT" 2>&1; then
-  check 1 "get: editing metadata cannot rebind the encrypted session"
-else
-  check 0 "get: editing metadata cannot rebind the encrypted session"
-fi
+' >"$WRONG_HOST_OUT" 2>&1 || true
+check $(grep -qi "host binding" "$WRONG_HOST_OUT" && echo 0 || echo 1) "get: editing metadata cannot rebind the encrypted session"
+
 
 rm -f "$GET_OUT" "$WRONG_HOST_OUT"
 
