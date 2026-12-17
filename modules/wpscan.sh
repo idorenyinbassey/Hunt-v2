@@ -42,14 +42,20 @@ COOKIE_JAR=""
 COOKIE_TMP=""
 AUTH_STATUS="none"
 if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    umask 077
-    COOKIE_TMP="$(mktemp -d)"
-    chmod 700 "$COOKIE_TMP"
-    trap 'rm -rf "$COOKIE_TMP"' EXIT
-    COOKIE_JAR="$COOKIE_TMP/cookies.txt"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
+  URL_SCHEME="${URL%%:*}"
+  [ "${URL_SCHEME,,}" = "https" ] || hunt_fatal "Authenticated WPScan requires HTTPS; refusing cleartext session transfer."
+  SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
+  SESSION_DATA="$ROOT/private/sessions/data/$T.age"
+  [ ! -L "$SESSION_META" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated WPScan requires a complete host-bound session. Run modules/auth.sh $T login again."
+  SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
+  [ "$SESSION_HOST" = "$H" ] || hunt_fatal "WPScan URL host '$H' does not match the saved session host."
+  hunt_log "Auth enabled: decrypting saved session for '$T'"
+  umask 077
+  COOKIE_TMP="$(mktemp -d)"
+  chmod 700 "$COOKIE_TMP"
+  trap 'rm -rf "$COOKIE_TMP"' EXIT
+  COOKIE_JAR="$COOKIE_TMP/cookies.txt"
+  COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$SESSION_HOST")" || hunt_fatal "Failed to decrypt host-bound session for '$T'"
     SECURE_COOKIE=FALSE
     [[ "$URL" == https://* ]] && SECURE_COOKIE=TRUE
     COOKIE_HEADER_FILE="$COOKIE_TMP/cookie.header"
