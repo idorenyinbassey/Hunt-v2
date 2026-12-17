@@ -9,7 +9,7 @@ export HUNT_SCOPE_FILE="$TMP/scope.txt"
 printf '%s\n' 'app.example.com' > "$HUNT_SCOPE_FILE"
 
 python3 - "$ROOT/ai/hunt-ai.py" "$TMP" <<'PY'
-import importlib.util, pathlib, sys
+import importlib.util, pathlib, shutil, sys
 script, tmp = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("hunt_ai", script)
 module = importlib.util.module_from_spec(spec)
@@ -18,6 +18,16 @@ module.ROOT = pathlib.Path(tmp)
 module.AI_DIR = pathlib.Path(tmp) / "private" / "ai"
 module.PLANS = module.AI_DIR / "plans"
 module.AUDIT = module.AI_DIR / "audit.jsonl"
+(module.ROOT / "core").mkdir(parents=True, exist_ok=True)
+shutil.copy(pathlib.Path(script).parent.parent / "core" / "common.sh", module.ROOT / "core" / "common.sh")
+shutil.copy(pathlib.Path(script).parent.parent / "core" / "scope.sh", module.ROOT / "core" / "scope.sh")
+module.scope_check("app.example.com")
+try:
+    module.scope_check("outside.example.net")
+except SystemExit:
+    pass
+else:
+    raise AssertionError("out-of-scope host passed the scope gate")
 
 context = {"available_actions": [
     {"module": "recon", "auth": False},
