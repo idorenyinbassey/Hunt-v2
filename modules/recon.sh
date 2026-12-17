@@ -285,7 +285,7 @@ with open(source, encoding="utf-8", errors="replace") as stream:
         labels = host.split(".")
         if not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part) for part in labels):
             continue
-        host_re = (r"(?:[a-z0-9-]+\.)+" if wildcard else "") + re.escape(host)
+        host_re = (r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+" if wildcard else "") + re.escape(host)
         patterns.append(r"^https?://" + host_re + r"(?::[0-9]+)?(?:/|$)")
 with open(destination, "w", encoding="utf-8") as output:
     output.write("\n".join(patterns) + ("\n" if patterns else ""))
