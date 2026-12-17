@@ -64,15 +64,21 @@ def module_environment():
 
 
 def run_with_stop(command, env):
-    """Execute one fixed HUNT wrapper in an isolated process group and enforce STOP."""
+    """Run a fixed HUNT wrapper in its own process group and enforce STOP."""
     stop_path = configured_stop_file()
     if stop_path.exists():
         raise SystemExit(f"HUNT STOP switch is active ({stop_path}). Refusing to start.")
 
+    try:
+        tty_fd = sys.stdin.fileno()
+        has_tty = os.isatty(tty_fd)
+    except (AttributeError, OSError, ValueError):
+        tty_fd, has_tty = None, False
+    parent_pgrp = os.getpgrp()
     pid = os.fork()
     if pid == 0:
         try:
-            os.setsid()
+            os.setpgid(0, 0)
             os.chdir(ROOT)
             os.execvpe(command[0], command, env)
         except BaseException as exc:
@@ -81,47 +87,61 @@ def run_with_stop(command, env):
             finally:
                 os._exit(127)
 
-    def wait_child(timeout=None):
-        deadline = None if timeout is None else time.monotonic() + timeout
-        while True:
-            try:
-                waited, status = os.waitpid(pid, os.WNOHANG)
-            except InterruptedError:
-                continue
-            if waited == pid:
-                return status
-            if deadline is not None and time.monotonic() >= deadline:
-                return None
-            time.sleep(0.1)
-
-    def status_code(status):
-        if os.WIFEXITED(status):
-            return os.WEXITSTATUS(status)
-        if os.WIFSIGNALED(status):
-            return 128 + os.WTERMSIG(status)
-        return 1
-
-    def interrupt_group():
-        try:
-            os.killpg(pid, signal.SIGINT)
-        except ProcessLookupError:
-            pass
-        status = wait_child(5)
-        if status is None:
-            try:
-                os.killpg(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            status = wait_child(2)
-        if status is None:
-            try:
-                os.killpg(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            status = wait_child()
-        return status_code(status)
-
+    foreground_transferred = False
     try:
+        try:
+            os.setpgid(pid, pid)
+        except OSError:
+            pass
+        if has_tty:
+            try:
+                os.tcsetpgrp(tty_fd, pid)
+                foreground_transferred = True
+            except OSError:
+                # Non-interactive/unsupported terminals still run, but module
+                # prompts retain their own TTY checks and confirmations.
+                foreground_transferred = False
+
+        def wait_child(timeout=None):
+            deadline = None if timeout is None else time.monotonic() + timeout
+            while True:
+                try:
+                    waited, status = os.waitpid(pid, os.WNOHANG)
+                except InterruptedError:
+                    continue
+                if waited == pid:
+                    return status
+                if deadline is not None and time.monotonic() >= deadline:
+                    return None
+                time.sleep(0.1)
+
+        def status_code(status):
+            if os.WIFEXITED(status):
+                return os.WEXITSTATUS(status)
+            if os.WIFSIGNALED(status):
+                return 128 + os.WTERMSIG(status)
+            return 1
+
+        def interrupt_group():
+            try:
+                os.killpg(pid, signal.SIGINT)
+            except ProcessLookupError:
+                pass
+            status = wait_child(5)
+            if status is None:
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                status = wait_child(2)
+            if status is None:
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                status = wait_child()
+            return status_code(status)
+
         while True:
             try:
                 waited, status = os.waitpid(pid, os.WNOHANG)
@@ -134,8 +154,20 @@ def run_with_stop(command, env):
                 return code if code else 130
             time.sleep(0.2)
     except KeyboardInterrupt:
-        interrupt_group()
+        try:
+            os.killpg(pid, signal.SIGINT)
+        except ProcessLookupError:
+            pass
         raise
+    finally:
+        if foreground_transferred:
+            old_handler = signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+            try:
+                os.tcsetpgrp(tty_fd, parent_pgrp)
+            except OSError:
+                pass
+            finally:
+                signal.signal(signal.SIGTTOU, old_handler)
 
 
 def filter_target_urls(source_file, approved_host, require_https=False):
