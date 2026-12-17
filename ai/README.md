@@ -9,6 +9,11 @@ agent and does not expose a shell tool to the model.
 - recon: dispatches modules/recon.sh <domain> <label> [--auth].
 - xsstrike: dispatches modules/xsstrike.sh <label> [--auth], only when
   the existing gf_xss.txt candidate file is non-empty.
+- dalfox: dispatches modules/dalfox.sh <label> [--auth] as a second XSS opinion,
+  only when gf_xss.txt is non-empty and Dalfox is installed.
+- sstimap: dispatches modules/sstimap.sh <label> [--auth] in detection-only
+  mode against recon/urls.txt when SSTImap is installed. The wrapper does not
+  enable interactive or OS-shell exploitation.
 
 The controller validates target scope before planning and again before
 execution. Authenticated actions require an explicit --auth planning
