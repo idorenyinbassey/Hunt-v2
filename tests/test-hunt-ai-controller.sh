@@ -9,7 +9,7 @@ export HUNT_SCOPE_FILE="$TMP/scope.txt"
 printf '%s\n' 'app.example.com' '*.wild.example.net' > "$HUNT_SCOPE_FILE"
 
 python3 - "$ROOT/ai/hunt-ai.py" "$TMP" <<'PY'
-import importlib.util, pathlib, sys, urllib.error, os, time, pty, select
+import importlib.util, pathlib, sys, urllib.error, os, time, pty, select, json
 script, tmp = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("hunt_ai", script)
 module = importlib.util.module_from_spec(spec)
@@ -115,13 +115,24 @@ workspace = pathlib.Path(tmp) / "targets" / "private-workspace" / "recon"
 workspace.mkdir(parents=True)
 (workspace / "gf_xss.txt").write_text("https://app.example.com/search?q=x\n", encoding="utf-8")
 (workspace / "urls.txt").write_text("https://app.example.com/page\n", encoding="utf-8")
+test_home = pathlib.Path(tmp) / "home"
+os.environ["HOME"] = str(test_home)
+os.environ.pop("XSSTRIKE_PATH", None)
 provider_context = module.context_for("private-workspace", "app.example.com", False)
 assert provider_context["target_hostname"] == "app.example.com"
 assert set(provider_context) == {"target_hostname", "recon_file_line_counts", "available_actions"}
 assert "private-workspace" not in str(provider_context)
 assert "authenticated_testing_requested" not in provider_context
 assert "saved_session_present" not in provider_context
-assert "https://app.example.com/search" not in str(provider_context)
+assert "https://app.example.com/search?q=x" not in str(provider_context)
+assert "https://app.example.com/page" not in str(provider_context)
+assert not any(x["module"] == "xsstrike" for x in provider_context["available_actions"]), "XSStrike offered without an installed script"
+xs_script = test_home / "XSStrike" / "xsstrike.py"
+xs_script.parent.mkdir(parents=True)
+xs_script.write_text("# XSStrike test stub\\n", encoding="utf-8")
+provider_context = module.context_for("private-workspace", "app.example.com", False)
+assert any(x["module"] == "xsstrike" for x in provider_context["available_actions"]), "installed XSStrike was not offered"
+os.environ["XSSTRIKE_PATH"] = str(xs_script)
 
 data = pathlib.Path(tmp) / "private" / "sessions" / "data" / "app.age"
 meta = pathlib.Path(tmp) / "private" / "sessions" / "metadata" / "app.meta"
@@ -177,14 +188,21 @@ child_env = module.module_environment()
 assert "BASH_ENV" not in child_env and "PYTHONPATH" not in child_env
 assert child_env["PATH"] == os.environ["PATH"]
 assert child_env["HUNT_STOP_FILE"] == str(custom_stop)
+assert child_env["XSSTRIKE_PATH"] == str(xs_script)
 assert module.configured_stop_file() == custom_stop
-assert module.run_with_stop([sys.executable, "-c", "pass"], os.environ.copy()) == 0
+env_probe = pathlib.Path(tmp) / "child-environment.json"
+probe_code = "import json,os,sys; json.dump(sorted(os.environ), open(sys.argv[1], 'w'))"
+assert module.run_with_stop([sys.executable, "-c", probe_code, str(env_probe)], child_env) == 0
+child_keys = json.loads(env_probe.read_text(encoding="utf-8"))
+assert "BASH_ENV" not in child_keys and "PYTHONPATH" not in child_keys
+assert "XSSTRIKE_PATH" in child_keys and "HUNT_STOP_FILE" in child_keys
+assert module.run_with_stop([sys.executable, "-c", "pass"], child_env) == 0
 stopper = os.fork()
 if stopper == 0:
     time.sleep(0.4)
     custom_stop.write_text("STOP", encoding="utf-8")
     os._exit(0)
-stop_code = module.run_with_stop([sys.executable, "-c", "import time; time.sleep(15)"], os.environ.copy())
+stop_code = module.run_with_stop([sys.executable, "-c", "import time; time.sleep(15)"], child_env)
 os.waitpid(stopper, 0)
 assert stop_code != 0, "configured STOP file did not interrupt a running child process"
 custom_stop.unlink()
@@ -194,7 +212,7 @@ if pty_pid == 0:
     try:
         rc = module.run_with_stop(
             [sys.executable, "-c", "print('HUNT_PROMPT_READY', flush=True); input(); print('HUNT_PROMPT_DONE', flush=True)"],
-            os.environ.copy(),
+            child_env,
         )
         os._exit(rc)
     except BaseException as exc:
