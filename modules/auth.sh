@@ -114,7 +114,7 @@ case "$ACTION" in
     TEST_TMP="$(mktemp -d)"
     chmod 700 "$TEST_TMP"
     trap 'rm -rf "$TEST_TMP"' EXIT
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
+    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$TEST_HOST")" || hunt_fatal "Failed to decrypt session for '$T'"
     printf '%s\n' "$COOKIE_LINE" > "$TEST_TMP/cookie.header"
     chmod 600 "$TEST_TMP/cookie.header"
     unset COOKIE_LINE
