@@ -68,6 +68,39 @@ hunt_scope_require() {
 # Print a normalized hostname only after strict parsing. Reject user-info,
 # malformed ports, missing hosts and non-HTTP schemes so strings such as
 # https://in-scope.example:443@outside.invalid cannot pass scope checks.
+# Return a normalized host only for authenticated HTTPS URLs on the
+# standard port. Cookie-bearing requests must never use cleartext or a
+# different service port on the same hostname.
+hunt_url_auth_host() {
+  python3 - "$1" <<'PYEOF'
+import re, sys
+from urllib.parse import urlsplit
+raw = sys.argv[1]
+if any(ord(ch) < 0x21 or ord(ch) == 0x7f for ch in raw):
+    raise SystemExit(1)
+try:
+    parsed = urlsplit(raw)
+    port = parsed.port
+except ValueError:
+    raise SystemExit(1)
+if parsed.scheme.lower() != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+    raise SystemExit(1)
+if port not in (None, 443):
+    raise SystemExit(1)
+host = parsed.hostname.lower().rstrip(".")
+if not host or ":" in host:
+    raise SystemExit(1)
+try:
+    host = host.encode("idna").decode("ascii").lower()
+except UnicodeError:
+    raise SystemExit(1)
+label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+if len(host) > 253 or not all(re.fullmatch(label, part) for part in host.split(".")):
+    raise SystemExit(1)
+print(host)
+PYEOF
+}
+
 hunt_url_host() {
   python3 - "$1" <<'PYEOF'
 import sys
