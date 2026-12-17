@@ -79,7 +79,7 @@ done
 if [ -n "$header_file" ]; then
   [ -f "$header_file" ] || { echo "missing cookie header file" >&2; exit 96; }
   [ "$(stat -c '%a' "$header_file")" = "600" ] || { echo "unsafe cookie header file permissions" >&2; exit 97; }
-  [ "$(cat "$header_file")" = "$FAKE_EXPECT_COOKIE" ] || { echo "cookie header content mismatch" >&2; exit 98; }
+  [ "$(cat "$header_file")" = "$FAKE_EXPECT_COOKIE" ] || { echo "cookie header content mismatch (expected=[$FAKE_EXPECT_COOKIE] actual=[$(cat "$header_file")])" >&2; exit 98; }
   printf 'private_file=%s\n' "$header_file" >> "$FAKE_CURL_AUDIT"
 fi
 
