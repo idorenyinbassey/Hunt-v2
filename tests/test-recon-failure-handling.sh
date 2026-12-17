@@ -34,17 +34,31 @@ cat "$LF"; exit 0
 EOF
 cat > "$FAKEBIN/httpx" << 'EOF'
 #!/bin/bash
+[ "${1:-}" = "-h" ] && { echo "-sf -nfs"; exit 0; }
 LF=""; OF=""
 while [ $# -gt 0 ]; do case "$1" in -l) LF="$2"; shift;; -o) OF="$2"; shift;; esac; shift; done
 if [ "${FAKE_HTTPX_FAIL:-0}" = "1" ]; then echo "fake crash" >&2; exit 1; fi
+[ -z "${FAKE_HTTPX_INPUT_CAPTURE:-}" ] || cp "$LF" "$FAKE_HTTPX_INPUT_CAPTURE"
 : > "$OF"
 if [ "${FAKE_HTTPX_EMPTY:-0}" = "1" ]; then exit 0; fi
-while IFS= read -r h; do echo "http://$h [200]" >> "$OF"; done < "$LF"
+while IFS= read -r h; do
+  case "$h" in http://*|https://*) url="$h" ;; *) url="http://$h" ;; esac
+  echo "$url [200]" >> "$OF"
+done < "$LF"
 exit 0
 EOF
 cat > "$FAKEBIN/gau" << 'EOF'
 #!/bin/bash
 echo "http://sub1.${@: -1}/page"; echo "https://outside.invalid/archive"; exit 0
+EOF
+cat > "$FAKEBIN/age" << 'EOF'
+#!/bin/bash
+if [ "${1:-}" = "-d" ]; then
+  cat "$FAKE_AGE_PAYLOAD"
+  exit 0
+fi
+echo "unexpected fake age invocation" >&2
+exit 2
 EOF
 cat > "$FAKEBIN/katana" << 'EOF'
 #!/bin/bash
@@ -81,13 +95,15 @@ OUT_CONCURRENT_FIRST="$(mktemp)"
 OUT_CONCURRENT_SECOND="$(mktemp)"
 FAKE_KATANA_SCOPE_CAPTURE="$(mktemp)"
 FAKE_DNSX_INPUT_CAPTURE="$(mktemp)"
+FAKE_HTTPX_INPUT_CAPTURE="$(mktemp)"
+FAKE_AGE_PAYLOAD="$(mktemp)"
 SCOPE_FILE="$(mktemp)"
 printf 'fakecorp.test\n*.fakecorp.test\n' > "$SCOPE_FILE"
 export HUNT_SCOPE_FILE="$SCOPE_FILE"
-export FAKE_KATANA_SCOPE_CAPTURE FAKE_DNSX_INPUT_CAPTURE
+export FAKE_KATANA_SCOPE_CAPTURE FAKE_DNSX_INPUT_CAPTURE FAKE_HTTPX_INPUT_CAPTURE FAKE_AGE_PAYLOAD
 cleanup() {
   rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL" "$FAKEBIN"
-  rm -f "$ROOT/private/locks/recon-$LABEL.lock" "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL" "$OUT_CONCURRENT_FIRST" "$OUT_CONCURRENT_SECOND" "$FAKE_KATANA_SCOPE_CAPTURE" "$FAKE_DNSX_INPUT_CAPTURE" "$SCOPE_FILE"
+  rm -f "$ROOT/private/locks/recon-$LABEL.lock" "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL" "$OUT_CONCURRENT_FIRST" "$OUT_CONCURRENT_SECOND" "$FAKE_KATANA_SCOPE_CAPTURE" "$FAKE_DNSX_INPUT_CAPTURE" "$FAKE_HTTPX_INPUT_CAPTURE" "$FAKE_AGE_PAYLOAD" "$SCOPE_FILE"
 }
 trap cleanup EXIT
 
@@ -146,6 +162,27 @@ PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OU
 wait "$FIRST_PID" || FIRST_CODE=$?
 check $([ "$FIRST_CODE" -eq 0 ] && echo 0 || echo 1) "workspace lock: first recon run completes"
 check $([ "$SECOND_CODE" -ne 0 ] && grep -q "Another recon run is active" "$OUT_CONCURRENT_SECOND" && echo 0 || echo 1) "workspace lock: concurrent recon run is rejected"
+
+# Authenticated HTTPX targets must be built from the resolved hosts produced
+# by this run, not from a missing or stale resolved.txt snapshot.
+mkdir -p "$ROOT/private/sessions/data" "$ROOT/private/sessions/metadata"
+printf 'encrypted-placeholder' > "$ROOT/private/sessions/data/$LABEL.age"
+chmod 600 "$ROOT/private/sessions/data/$LABEL.age"
+printf 'label=%s\\nhost=fakecorp.test\\npayload_version=1\\n' "$LABEL" > "$ROOT/private/sessions/metadata/$LABEL.meta"
+chmod 600 "$ROOT/private/sessions/metadata/$LABEL.meta"
+python3 - "$FAKE_AGE_PAYLOAD" "$LABEL" <<'PYEOF'
+import json, sys
+with open(sys.argv[1], "w", encoding="utf-8") as stream:
+    json.dump({"version": 1, "label": sys.argv[2], "host": "fakecorp.test",
+               "cookie": "Cookie: sessionid=fake-test"}, stream)
+PYEOF
+CODE=0
+PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" --auth >"$OUT_NORMAL" 2>&1 || CODE=$?
+check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "authenticated recon: runs after creating a fresh resolved.txt"
+check $(grep -qx 'https://fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains the root host"
+check $(grep -qx 'https://sub1.fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains newly resolved subdomains"
+check $(! grep -q 'outside.invalid' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input excludes out-of-scope hosts"
+rm -f "$ROOT/private/sessions/data/$LABEL.age" "$ROOT/private/sessions/metadata/$LABEL.meta"
 
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 
