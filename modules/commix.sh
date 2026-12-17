@@ -69,14 +69,24 @@ COOKIEFLAG=()
 COOKIE_FILE=""
 COOKIE_TMP=""
 if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    umask 077
-    COOKIE_TMP="$(mktemp -d)"
-    chmod 700 "$COOKIE_TMP"
-    trap 'rm -rf "$COOKIE_TMP"' EXIT
-    COOKIE_FILE="$COOKIE_TMP/live-cookies.txt"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
+  SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
+  SESSION_DATA="$ROOT/private/sessions/data/$T.age"
+  [ ! -L "$SESSION_META" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated commix requires a complete host-bound session. Run modules/auth.sh $T login again."
+  SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
+  [ -n "$SESSION_HOST" ] || hunt_fatal "Saved session has no host binding. Re-authenticate."
+  while IFS= read -r URL; do
+    [ -z "$URL" ] && continue
+    H="$(hunt_url_host "$URL")" || hunt_fatal "Invalid authenticated URL."
+    URL_SCHEME="${URL%%:*}"
+    [ "${URL_SCHEME,,}" = "https" ] && [ "$H" = "$SESSION_HOST" ] || hunt_fatal "Authenticated commix URLs must use HTTPS on the exact session host '$SESSION_HOST'."
+  done < "$URLFILE"
+  hunt_log "Auth enabled: decrypting saved session for '$T'"
+  umask 077
+  COOKIE_TMP="$(mktemp -d)"
+  chmod 700 "$COOKIE_TMP"
+  trap 'rm -rf "$COOKIE_TMP"' EXIT
+  COOKIE_FILE="$COOKIE_TMP/live-cookies.txt"
+  COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$SESSION_HOST")" || hunt_fatal "Failed to decrypt host-bound session for '$T'"
     printf '%s\n' "${COOKIE_LINE#Cookie: }" > "$COOKIE_FILE"
     chmod 600 "$COOKIE_FILE"
     unset COOKIE_LINE
