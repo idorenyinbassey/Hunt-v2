@@ -72,6 +72,7 @@ cd "$D" || exit 1
 termux-wake-lock 2>/dev/null || true
 
 HTTPX_AUTH=()
+HTTPX_INPUT="resolved.txt"
 HTTPX_HTTPS=()
 AUTH_TMP=""
 AUTH_HEADER_FILE=""
@@ -123,13 +124,19 @@ with open(output_path, "w", encoding="utf-8") as target:
 PYEOF
     chmod 600 "$AUTH_SECRET_FILE"
     HTTPX_AUTH=(-sf "$AUTH_SECRET_FILE")
-    HTTPX_HTTPS=(-https)
+    HTTPX_HTTPS=(-nfs)
     if ! httpx -h 2>&1 | grep -q -- '-sf'; then
       hunt_fatal "This httpx build lacks -sf secret-file support. Update httpx before running authenticated recon; HUNT will not put the cookie in command arguments."
     fi
-    if ! httpx -h 2>&1 | grep -q -- '-https'; then
-      hunt_fatal "This httpx build lacks -https mode. Update httpx before authenticated recon so the saved session cannot be sent over cleartext HTTP."
+    if ! httpx -h 2>&1 | grep -q -- '-nfs'; then
+      hunt_fatal "This httpx build lacks -nfs (no-fallback-scheme). Update httpx before authenticated recon so the saved session cannot be sent over cleartext HTTP."
     fi
+    HTTPX_INPUT="$AUTH_TMP/https-targets.txt"
+    : > "$HTTPX_INPUT"
+    while IFS= read -r host || [ -n "$host" ]; do
+      [ -z "$host" ] || printf 'https://%s\\n' "$host" >> "$HTTPX_INPUT"
+    done < resolved.txt
+    chmod 600 "$HTTPX_INPUT"
     unset COOKIE_LINE
   else
     hunt_fatal "--auth requested but no stored session for '$T'. Authenticate again; refusing unauthenticated fallback."
@@ -236,7 +243,7 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   hunt_stop_check   # re-checked immediately before each active operation
   rm -f httpx_full.txt   # explicit fresh start, not relying on -o to truncate
   run_step "Probing live hosts (httpx)" 1 -- \
-    httpx -l resolved.txt -silent -rl "$RL" -threads 25 "${HTTPX_HTTPS[@]}" "${HTTPX_AUTH[@]}" \
+    httpx -l "$HTTPX_INPUT" -silent -rl "$RL" -threads 25 "${HTTPX_HTTPS[@]}" "${HTTPX_AUTH[@]}" \
       -status-code -title -tech-detect -o httpx_full.txt
 fi
 
