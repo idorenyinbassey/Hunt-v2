@@ -50,10 +50,18 @@ session_menu() {
   echo "1) set  2) list  3) show  4) get  5) delete"
   read -r -p "Choice: " c
   case "$c" in
-    1) read -r -p "Label: " l; bash "$ROOT/core/session.sh" set "$l" ;;
+    1)
+      read -r -p "Label: " l
+      read -r -p "Host binding (required for authenticated use; blank for generic secrets): " h
+      bash "$ROOT/core/session.sh" set "$l" "$h"
+      ;;
     2) bash "$ROOT/core/session.sh" list ;;
     3) read -r -p "Label: " l; bash "$ROOT/core/session.sh" show "$l" ;;
-    4) read -r -p "Label: " l; bash "$ROOT/core/session.sh" get "$l" ;;
+    4)
+      read -r -p "Label: " l
+      read -r -p "Expected host (optional verification): " h
+      bash "$ROOT/core/session.sh" get "$l" "$h"
+      ;;
     5) read -r -p "Label: " l; bash "$ROOT/core/session.sh" delete "$l" ;;
     *) echo "Invalid choice." ;;
   esac
