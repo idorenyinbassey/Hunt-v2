@@ -213,6 +213,7 @@ if stopper == 0:
 stop_code = module.run_with_stop([sys.executable, "-c", "import time; time.sleep(15)"], child_env)
 os.waitpid(stopper, 0)
 assert stop_code != 0, "configured STOP file did not interrupt a running child process"
+custom_stop.unlink()
 
 # Ctrl+C must also reap a child that deliberately ignores SIGINT.
 interrupt_pid_file = pathlib.Path(tmp) / "interrupt-child.pid"
@@ -249,7 +250,6 @@ except ProcessLookupError:
     pass
 else:
     raise AssertionError("Ctrl+C left a child scanner running after controller exit")
-custom_stop.unlink()
 
 pty_pid, pty_fd = pty.fork()
 if pty_pid == 0:
