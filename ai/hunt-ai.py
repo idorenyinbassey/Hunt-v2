@@ -104,7 +104,7 @@ def load_config():
         raise SystemExit("Provider URL must use HTTPS (or localhost HTTP) and contain no credentials, query, or fragment.")
     if not cfg.get("model"):
         raise SystemExit("Provider model is missing. Reconfigure the provider.")
-    if "api_key" not in cfg and KEY_FILE.exists():
+    if CONFIG.is_symlink() or "api_key" not in cfg and KEY_FILE.exists():
         raise SystemExit("Legacy split provider credentials detected. Reconfigure HUNT AI before using it.")
     return cfg, str(cfg.get("api_key", ""))
 
