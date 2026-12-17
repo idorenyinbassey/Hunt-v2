@@ -225,13 +225,15 @@ history_menu() {
 }
 
 stop_menu() {
-  if [ -f "$ROOT/STOP" ]; then
-    read -r -p "STOP is currently ACTIVE. Remove it and resume? (y/n): " a
-    [ "$a" = "y" ] && rm -f "$ROOT/STOP" && echo "Resumed." || echo "Still stopped."
+  local stop_file="${HUNT_STOP_FILE:-$ROOT/STOP}"
+  if [ -f "$stop_file" ]; then
+    read -r -p "STOP is currently ACTIVE at $stop_file. Remove it and resume? (y/n): " a
+    [ "$a" = "y" ] && rm -f "$stop_file" && echo "Resumed." || echo "Still stopped."
   else
-    touch "$ROOT/STOP"
-    echo "EMERGENCY HALT engaged. Every module will refuse to run or continue until this is removed."
-    echo "Remove with: rm $ROOT/STOP  (or choose this menu option again)"
+    mkdir -p "$(dirname -- "$stop_file")"
+    touch "$stop_file"
+    echo "EMERGENCY HALT engaged at $stop_file. Every module will refuse to run or continue until this is removed."
+    echo "Remove with: rm -- '$stop_file'  (or choose this menu option again)"
   fi
 }
 
