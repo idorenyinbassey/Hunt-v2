@@ -26,6 +26,21 @@ for a in "$@"; do
 done
 DOM="${ARGS[0]:-}"; T="${ARGS[1]:-$DOM}"
 [ -z "$DOM" ] && { echo "Usage: recon.sh <domain> [target-name] [--auth]"; exit 1; }
+DOM="$(python3 - "$DOM" <<'PYEOF'
+import re, sys
+raw = sys.argv[1]
+if any(ch in raw for ch in "/\\?#@") or "://" in raw:
+    raise SystemExit(1)
+try:
+    host = raw.rstrip(".").encode("idna").decode("ascii").lower()
+except UnicodeError:
+    raise SystemExit(1)
+label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+if len(host) > 253 or not all(re.fullmatch(label, part) for part in host.split(".")):
+    raise SystemExit(1)
+print(host)
+PYEOF
+)" || hunt_fatal "Recon target must be a valid hostname only (no scheme, path, query, or port)."
 
 hunt_validate_label "$T"
 # The module validates scope on its own -- it does not trust that
@@ -56,7 +71,6 @@ hunt_log "recon starting: domain=$DOM target=$T run=$RUN_ID"
 cd "$D" || exit 1
 termux-wake-lock 2>/dev/null || true
 
-AUTHHDR=()
 HTTPX_AUTH=()
 AUTH_TMP=""
 AUTH_HEADER_FILE=""
@@ -107,7 +121,6 @@ with open(output_path, "w", encoding="utf-8") as target:
     json.dump(secret, target)
 PYEOF
     chmod 600 "$AUTH_SECRET_FILE"
-    AUTHHDR=(-H "$AUTH_HEADER_FILE")
     HTTPX_AUTH=(-sf "$AUTH_SECRET_FILE")
     if ! httpx -h 2>&1 | grep -q -- '-sf'; then
       hunt_fatal "This httpx build lacks -sf secret-file support. Update httpx before running authenticated recon; HUNT will not put the cookie in command arguments."
@@ -179,11 +192,32 @@ run_piped_step() {
 run_piped_step "Subdomains (subfinder)" 0 -- 'subfinder -d "$DOM" -silent | anew subs.txt'
 run_piped_step "Subdomains (assetfinder)" 0 -- 'assetfinder --subs-only "$DOM" | anew subs.txt'
 echo "$DOM" | anew subs.txt >/dev/null
+
+# Cumulative workspaces can contain hosts from earlier runs. Filter every
+# discovered hostname against the current allowlist before DNS or HTTP traffic.
+filter_scoped_hosts() {
+  local file="$1" tmp host
+  [ -f "$file" ] || return 0
+  tmp="$(mktemp "${file}.scope.XXXXXX")"
+  chmod 600 "$tmp"
+  while IFS= read -r host || [ -n "$host" ]; do
+    host="${host%%[[:space:]]*}"
+    [ -z "$host" ] && continue
+    if hunt_scope_check "$host" >/dev/null 2>&1; then
+      printf '%s\\n' "$host" >> "$tmp"
+    else
+      hunt_warn "Skipping discovered host outside current scope: $host"
+    fi
+  done < "$file"
+  mv -f "$tmp" "$file"
+}
+filter_scoped_hosts subs.txt
 SUBCOUNT_RUN=$(wc -l < subs.txt 2>/dev/null || echo 0)
 echo "subs.txt: $SUBCOUNT_RUN total (cumulative across all runs)" >> "$STDOUT_LOG"
 
 if [ -z "$FAILED_STEP" ]; then
   run_piped_step "Resolving (dnsx)" 1 -- 'dnsx -l subs.txt -silent -rl 50 | anew resolved.txt'
+  filter_scoped_hosts resolved.txt
 fi
 
 RESOLVED_COUNT=$([ -f resolved.txt ] && wc -l < resolved.txt || echo 0)
@@ -221,7 +255,7 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   # live.txt -- a host from an earlier run that's no longer resolving/live
   # shouldn't still get crawled or nuclei'd today.
   run_piped_step "Crawling (katana)" 0 -- \
-    'katana -list live_this_run.txt -d 2 -jc -silent -rl "$RL" -c 10 "${AUTHHDR[@]}" | anew urls.txt'
+    'katana -list live_this_run.txt -d 2 -jc -silent -rl "$RL" -c 10 | anew urls.txt'
   sort -u urls.txt -o urls.txt 2>/dev/null || true
 
   hunt_info "Interesting params (gf)"
@@ -238,10 +272,10 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   nuclei_template_picker || true
   if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -gt 0 ]; then
     run_step "Nuclei (templates)" 0 -- \
-      nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" -rl "$NRL" -c 10 -silent "${AUTHHDR[@]}" -o nuclei.txt
+      nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
   else
     run_step "Nuclei ($SEV)" 0 -- \
-      nuclei -l live_this_run.txt -severity "$SEV" -rl "$NRL" -c 10 -silent "${AUTHHDR[@]}" -o nuclei.txt
+      nuclei -l live_this_run.txt -severity "$SEV" -rl "$NRL" -c 10 -silent -o nuclei.txt
   fi
 fi
 
