@@ -87,8 +87,10 @@ if parsed.scheme.lower() != "https" or not parsed.hostname or parsed.username or
     raise SystemExit(1)
 if port not in (None, 443):
     raise SystemExit(1)
-host = parsed.hostname.lower().rstrip(".")
-if not host or ":" in host:
+host = parsed.hostname.lower()
+if host.endswith("."):
+    host = host[:-1]
+if not host or host.endswith(".") or ":" in host:
     raise SystemExit(1)
 try:
     host = host.encode("idna").decode("ascii").lower()
