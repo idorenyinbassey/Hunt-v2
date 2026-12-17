@@ -222,6 +222,15 @@ def execute_plan(plan_id):
     scope_check(host)
     if not plan.get("scope_checked") or not isinstance(plan.get("actions"), list):
         raise SystemExit("Plan metadata is invalid.")
+    consumed = PLANS / (plan_id + ".executed")
+    if consumed.exists():
+        raise SystemExit("This plan has already been approved or attempted. Create a fresh plan instead.")
+    current_context = context_for(label, host, any(
+        isinstance(item, dict) and item.get("auth") is True for item in plan["actions"]))
+    currently_allowed = {(item["module"], item["auth"]) for item in current_context["available_actions"]}
+    for item in plan["actions"]:
+        if not isinstance(item, dict) or (item.get("module"), item.get("auth")) not in currently_allowed:
+            raise SystemExit("Plan action is no longer permitted by current scope/session/evidence. Create a fresh plan.")
     if (ROOT / "STOP").exists():
         raise SystemExit("HUNT STOP switch is active. Refusing execution.")
     if not plan["actions"]:
@@ -238,6 +247,13 @@ def execute_plan(plan_id):
         audit("plan_declined", plan_id=plan_id, label=label)
         print("Declined. Nothing was executed.")
         return
+    # Consume the plan atomically before dispatch to prevent replay/concurrency.
+    try:
+        fd = os.open(str(consumed), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\\n")
+    except FileExistsError:
+        raise SystemExit("This plan has already been consumed.")
     audit("plan_approved", plan_id=plan_id, label=label, target=host)
     for index, action in enumerate(plan["actions"], 1):
         if (ROOT / "STOP").exists():
