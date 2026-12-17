@@ -100,6 +100,7 @@ def run_with_stop(command, env):
             except OSError as exc:
                 try:
                     os.killpg(pid, signal.SIGINT)
+                    os.killpg(pid, signal.SIGCONT)
                 except ProcessLookupError:
                     pass
                 try:
