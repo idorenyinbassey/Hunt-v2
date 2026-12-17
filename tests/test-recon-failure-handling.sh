@@ -46,6 +46,10 @@ echo "http://sub1.${@: -1}/page"; exit 0
 EOF
 cat > "$FAKEBIN/katana" << 'EOF'
 #!/bin/bash
+if [ "${1:-}" = "-h" ]; then echo "-cs, -crawl-scope"; exit 0; fi
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-cs" ]; then cp "$2" "$FAKE_KATANA_SCOPE_CAPTURE"; shift 2; else shift; fi
+done
 echo "[katana ran]" >&2; exit 0
 EOF
 cat > "$FAKEBIN/gf" << 'EOF'
@@ -71,6 +75,8 @@ LABEL="recontest-$(date +%s)-$-${RANDOM}-$(od -An -N4 -tu4 /dev/urandom | tr -d 
 OUT_CRASH="$(mktemp)"
 OUT_EMPTY="$(mktemp)"
 OUT_NORMAL="$(mktemp)"
+FAKE_KATANA_SCOPE_CAPTURE="$(mktemp)"
+export FAKE_KATANA_SCOPE_CAPTURE
 # scope.txt is operator data and may be absent on a fresh checkout.
 # Serialize access so concurrent test processes cannot overwrite each
 # other's scope snapshots. mkdir is an atomic lock on Termux and Linux.
@@ -95,7 +101,7 @@ cleanup() {
   [ -z "$SCOPE_BACKUP" ] || rm -f "$SCOPE_BACKUP"
   rmdir "$LOCK_DIR" 2>/dev/null || true
   rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL" "$FAKEBIN"
-  rm -f "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL"
+  rm -f "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL" "$FAKE_KATANA_SCOPE_CAPTURE"
 }
 trap cleanup EXIT
 
@@ -126,6 +132,9 @@ check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "normal run: exits 0"
 LIVECOUNT=$([ -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && wc -l < "$ROOT/targets/$LABEL/recon/live_this_run.txt" || echo 0)
 check $([ "$LIVECOUNT" -eq 3 ] && echo 0 || echo 1) "normal run: live_this_run.txt has the 3 expected hosts (got $LIVECOUNT)"
 check $(! grep -q "outside.invalid" "$ROOT/targets/$LABEL/recon/resolved.txt" "$ROOT/targets/$LABEL/recon/live_this_run.txt" 2>/dev/null && echo 0 || echo 1) "normal run: out-of-scope discovered host is filtered before DNS/HTTP probes"
+check $(grep -Fq '^https?://fakecorp\\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives exact-host scope regex"
+check $(grep -Fq '^https?://(?:[a-z0-9-]+\\.)+fakecorp\\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives explicit wildcard subdomain scope"
+check $(! grep -q 'outside.invalid' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana scope excludes out-of-scope hosts"
 
 
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
