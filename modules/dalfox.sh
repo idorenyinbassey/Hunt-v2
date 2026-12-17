@@ -75,7 +75,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     trap 'rm -rf "$COOKIE_TMP"' EXIT
     COOKIE_HEADER_FILE="$COOKIE_TMP/cookie.header"
     RAW_REQUEST_FILE="$COOKIE_TMP/auth-request.txt"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
+    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$SESSION_HOST")" || hunt_fatal "Failed to decrypt session for '$T'"
     printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
     chmod 600 "$COOKIE_HEADER_FILE"
     python3 - "$SESSION_HOST" "$COOKIE_HEADER_FILE" "$RAW_REQUEST_FILE" <<'PYEOF'
