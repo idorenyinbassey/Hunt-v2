@@ -12,6 +12,11 @@ HUNT_ROOT="$ROOT"
 source "$ROOT/core/common.sh"
 source "$ROOT/core/scope.sh"
 source "$ROOT/core/safety.sh"
+case "$HUNT_SCOPE_FILE" in
+  /*) ;;
+  *) HUNT_SCOPE_FILE="$PWD/$HUNT_SCOPE_FILE" ;;
+esac
+export HUNT_SCOPE_FILE
 source "$ROOT/core/logging.sh"
 source "$ROOT/core/runner.sh"
 source "$ROOT/core/recommend.sh"
