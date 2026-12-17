@@ -66,8 +66,8 @@ while true; do
     continue
   fi
   if [ "$AUTHFLAG" = "1" ]; then
-    URL_SCHEME="${URL%%:*}"
-    [ "${URL_SCHEME,,}" = "https" ] && [ "$H" = "$SESSION_HOST" ] || hunt_fatal "Authenticated curl requests must use HTTPS on the exact session host '$SESSION_HOST'."
+    AUTH_URL_HOST="$(hunt_url_auth_host "$URL")" || hunt_fatal "Authenticated curl requests require HTTPS on the standard port."
+    [ "$AUTH_URL_HOST" = "$SESSION_HOST" ] || hunt_fatal "Authenticated curl requests must use the exact session host '$SESSION_HOST'."
   fi
   hunt_stop_check
 
