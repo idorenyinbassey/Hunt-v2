@@ -76,7 +76,7 @@ chmod 700 "$ROOT/private" "$LOCK_DIR"
 RECON_LOCK_FILE="$LOCK_DIR/recon-$T.lock"
 RECON_LOCK_STATUS="$(mktemp "$LOCK_DIR/recon-$T.status.XXXXXX")"
 chmod 600 "$RECON_LOCK_STATUS"
-python3 - "$RECON_LOCK_FILE" "$" "$RECON_LOCK_STATUS" <<'PYEOF' >/dev/null 2>&1 &
+python3 - "$RECON_LOCK_FILE" "$BASHPID" "$RECON_LOCK_STATUS" <<'PYEOF' >/dev/null 2>&1 &
 import fcntl, os, sys, time
 lock_path, parent_pid, status_path = sys.argv[1:]
 fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
