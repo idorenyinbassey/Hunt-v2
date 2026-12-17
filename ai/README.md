@@ -1,56 +1,78 @@
-# HUNT AI — approved execution preview
+# HUNT AI — constrained approved execution
 
-This optional component uses an OpenAI-compatible chat-completions provider
-to propose structured actions. It is deliberately not a general-purpose
-agent and does not expose a shell tool to the model.
+HUNT AI proposes structured actions through an OpenAI-compatible provider.
+It is not a general-purpose agent and has no shell tool.
 
-## Current supported actions
+## Supported actions
 
-- recon: dispatches modules/recon.sh <domain> <label> [--auth].
-- xsstrike: dispatches modules/xsstrike.sh <label> [--auth], only when
-  the existing gf_xss.txt candidate file is non-empty.
-- dalfox: dispatches modules/dalfox.sh <label> [--auth] as a second XSS opinion,
-  only when gf_xss.txt is non-empty and Dalfox is installed.
-- sstimap: dispatches modules/sstimap.sh <label> [--auth] in detection-only
-  mode against recon/urls.txt when SSTImap is installed. The wrapper does not
-  enable interactive or OS-shell exploitation.
+- **XSStrike**: uses the workspace's `gf_xss.txt` candidates.
+- **Dalfox**: second XSS opinion using the same candidate list, when installed.
+- **SSTImap**: detection-only checks using `recon/urls.txt`, when installed.
 
-The controller validates target scope before planning and again before
-execution. Authenticated actions require an explicit --auth planning
-request and an existing saved session for the same label. Session contents
-are never read by the AI controller.
+Reconnaissance remains a manual HUNT menu action. HUNT AI does not dispatch
+recon because the existing recon workflow discovers additional hosts and
+needs a separate, explicit scope-filtering design before it can be safely
+automated from a single-host approval.
 
-## Provider configuration
+Before dispatch, HUNT AI creates a private temporary URL list containing
+only URLs whose hostname exactly matches the approved target. It rejects
+user-info and malformed URLs. Authenticated plans further require HTTPS
+candidate URLs and a saved session cryptographically stored for the same
+workspace label and exact login hostname.
 
-Run bash ai/hunt-ai.sh configure. Remote provider URLs must use HTTPS;
-HTTP is allowed only for localhost. API keys are stored in
-private/ai/provider.key with mode 0600. Provider configuration, plans,
-and audit records are private and gitignored.
+## Configure provider
+
+Run:
+
+    bash ai/hunt-ai.sh configure
+
+Remote providers must use HTTPS; HTTP is accepted only for localhost.
+The provider URL must not contain embedded credentials, query parameters,
+or fragments. The provider configuration and API key are stored together
+in one mode-0600 JSON file under `private/ai/provider.json`, using an
+atomic replacement while a configuration lock is held. Existing legacy
+split-key configurations must be reconfigured before use.
+
+Provider redirects are rejected. Responses are limited to 1 MiB and the
+request has a bounded overall deadline. The provider receives only the
+normalized target hostname, counts of selected recon files, and the
+allowlisted module/auth choices needed to form a plan. It does not receive
+the workspace label, raw URLs, cookies, passwords, or decrypted session
+contents. The target hostname and module availability are still disclosed
+to the configured provider.
 
 ## Workflow
 
 1. Configure the provider.
-2. Run bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth].
-3. Inspect the displayed plan.
-4. Run bash ai/hunt-ai.sh execute <plan-id>.
-5. Type APPROVE to approve the exact plan.
+2. Create a plan:
 
-Plans are single-use. Each action is checked against the current scope,
-session state, evidence availability and STOP switch. Existing HUNT modules
-retain their own checks and active-operation prompts. A failed action stops
-the remaining plan.
+       bash ai/hunt-ai.sh plan <workspace-label> <in-scope-host> [--auth]
+
+3. Inspect the plan.
+4. Request execution:
+
+       bash ai/hunt-ai.sh execute <plan-id>
+
+5. Type `APPROVE` to approve the displayed plan.
+
+The operator must have written authorization. Each action is revalidated
+against current scope, evidence, and session state. Authenticated sessions
+created before host-binding support must be recreated through
+`modules/auth.sh <label> login`. A missing or mismatched session blocks
+authenticated planning and execution; it never silently falls back to
+unauthenticated mode.
+
+HUNT AI refuses concurrent executions for the same workspace. Plans are
+single-use. The configured `HUNT_STOP_FILE` path is passed consistently
+to dispatched modules. Each existing module retains its own active-operation
+confirmation and per-URL scope checks.
 
 ## Security boundary
 
-The model may return only a JSON proposal with a module name, auth boolean,
-and human-readable reason. The controller validates these against a fixed
-allowlist and constructs argument arrays itself. No model-generated shell
-text, command, URL, path, or flag is executed.
+The model may return only JSON containing a summary and up to three
+allowlisted module/auth pairs. The controller builds fixed argument arrays;
+model-generated commands, URLs, paths, and flags are never executed.
+Provider text is stripped of terminal control characters before display.
 
-The provider receives the target hostname, workspace label, session-presence
-boolean and selected reconnaissance file line counts. It does not receive
-cookies, passwords, decrypted session data, or raw URL lists. Treat provider
-prompts and target metadata as disclosed to the configured provider.
-
-This is an early execution-first preview, not a substitute for operator
-review, written authorization, or manual validation of findings.
+SQLmap, Commix, and recon remain manual-only. HUNT AI is experimental:
+inspect every plan and manually validate scanner alerts.
