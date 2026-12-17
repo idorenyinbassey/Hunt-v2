@@ -134,7 +134,7 @@ PYEOF
     HTTPX_INPUT="$AUTH_TMP/https-targets.txt"
     : > "$HTTPX_INPUT"
     while IFS= read -r host || [ -n "$host" ]; do
-      [ -z "$host" ] || printf 'https://%s\\n' "$host" >> "$HTTPX_INPUT"
+      [ -z "$host" ] || printf 'https://%s\n' "$host" >> "$HTTPX_INPUT"
     done < resolved.txt
     chmod 600 "$HTTPX_INPUT"
     unset COOKIE_LINE
