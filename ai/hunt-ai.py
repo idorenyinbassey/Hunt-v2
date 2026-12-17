@@ -97,7 +97,6 @@ def run_with_stop(command, env):
             try:
                 os.tcsetpgrp(tty_fd, pid)
                 foreground_transferred = True
-                os.killpg(pid, signal.SIGCONT)
             except OSError as exc:
                 try:
                     os.killpg(pid, signal.SIGINT)
@@ -108,6 +107,10 @@ def run_with_stop(command, env):
                 except ChildProcessError:
                     pass
                 raise SystemExit("Could not safely foreground the approved module for interactive confirmations.") from exc
+            try:
+                os.killpg(pid, signal.SIGCONT)
+            except ProcessLookupError:
+                pass
 
         def wait_child(timeout=None):
             deadline = None if timeout is None else time.monotonic() + timeout
