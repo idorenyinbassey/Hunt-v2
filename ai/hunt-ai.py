@@ -90,8 +90,10 @@ def audit(event, **fields):
 
 
 def load_config():
-    if not CONFIG.is_file():
-        raise SystemExit("Provider is not configured. Run: bash ai/hunt-ai.sh configure")
+    if AI_DIR.is_symlink() or CONFIG.is_symlink() or not CONFIG.is_file():
+        raise SystemExit("Provider configuration is missing or unsafe. Reconfigure HUNT AI.")
+    if CONFIG.stat().st_mode & 0o077:
+        raise SystemExit("Provider configuration permissions are too open; re-run configure.")
     try:
         cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -99,6 +101,10 @@ def load_config():
     base = cfg.get("base_url", "").rstrip("/")
     parsed = urlparse(base)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise SystemExit("Provider URL contains an invalid port.") from exc
     if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
             or parsed.path.endswith("/") or parsed.scheme != "https" and not (parsed.scheme == "http" and local)):
         raise SystemExit("Provider URL must use HTTPS (or localhost HTTP) and contain no credentials, query, or fragment.")
@@ -146,7 +152,7 @@ def configure():
 
 
 def validate_label(label):
-    if not LABEL_RE.fullmatch(label) or label in {".", ".."} or ".." in label:
+    if not isinstance(label, str) or not LABEL_RE.fullmatch(label) or label in {".", ".."} or ".." in label:
         raise SystemExit("Invalid target label.")
 
 
@@ -182,6 +188,8 @@ def session_exists(label, host):
     if data_file.is_symlink() or meta_file.is_symlink() or not data_file.is_file() or not meta_file.is_file():
         return False
     try:
+        if meta_file.stat().st_size > 4096 or data_file.stat().st_size > 10 * 1024 * 1024:
+            return False
         metadata = {}
         for line in meta_file.read_text(encoding="utf-8").splitlines():
             key, sep, value = line.partition("=")
@@ -295,7 +303,7 @@ def validate_plan(proposal, context):
         if not isinstance(action, dict):
             raise SystemExit("AI returned a malformed action.")
         module, auth = action.get("module"), action.get("auth")
-        if module not in ALLOWED_MODULES or not isinstance(auth, bool) or (module, auth) not in available:
+        if not isinstance(module, str) or module not in ALLOWED_MODULES or not isinstance(auth, bool) or (module, auth) not in available:
             raise SystemExit("AI proposed an action not permitted by the controller. Nothing was executed.")
         reason = action.get("reason", "")
         if not isinstance(reason, str):
@@ -346,7 +354,14 @@ def execute_plan(plan_id):
     path = PLANS / (plan_id + ".json")
     if path.is_symlink() or not path.is_file():
         raise SystemExit("Plan not found or unsafe.")
-    plan = json.loads(path.read_text(encoding="utf-8"))
+    if path.stat().st_size > 1024 * 1024:
+        raise SystemExit("Plan file exceeds the 1 MiB safety limit.")
+    try:
+        plan = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit("Plan file is unreadable or invalid.") from exc
+    if not isinstance(plan, dict):
+        raise SystemExit("Plan file must contain a JSON object.")
     label, host = plan.get("label"), plan.get("target")
     validate_label(label)
     host = normalize_target_host(host)
@@ -360,7 +375,10 @@ def execute_plan(plan_id):
     current_context = context_for(label, host, auth_requested)
     currently_allowed = {(item["module"], item["auth"]) for item in current_context["available_actions"]}
     for item in plan["actions"]:
-        if not isinstance(item, dict) or (item.get("module"), item.get("auth")) not in currently_allowed:
+        if (not isinstance(item, dict) or not isinstance(item.get("module"), str)
+                or not isinstance(item.get("auth"), bool)
+                or (item.get("module"), item.get("auth")) not in currently_allowed
+                or not isinstance(item.get("reason", ""), str)):
             raise SystemExit("Plan action is no longer permitted by current scope/session/evidence. Create a fresh plan.")
     stop_file = configured_stop_file()
     if stop_file.exists():
