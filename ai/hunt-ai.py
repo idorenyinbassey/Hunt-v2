@@ -197,8 +197,10 @@ def validate_plan(proposal, context):
         reason = action.get("reason", "")
         if not isinstance(reason, str):
             raise SystemExit("AI action reason must be text.")
-        clean.append({"module": module, "auth": auth, "reason": reason[:500]})
-    return {"summary": proposal["summary"][:1500], "actions": clean}
+        reason = re.sub(r"[\\x00-\\x1f\\x7f]", " ", reason)[:500]
+        clean.append({"module": module, "auth": auth, "reason": reason})
+    safe_summary = re.sub(r"[\\x00-\\x1f\\x7f]", " ", proposal["summary"])[:1500]
+    return {"summary": safe_summary, "actions": clean}
 
 
 def make_plan(label, host, auth_requested):
@@ -255,8 +257,9 @@ def execute_plan(plan_id):
     for item in plan["actions"]:
         if not isinstance(item, dict) or (item.get("module"), item.get("auth")) not in currently_allowed:
             raise SystemExit("Plan action is no longer permitted by current scope/session/evidence. Create a fresh plan.")
-    if (ROOT / "STOP").exists():
-        raise SystemExit("HUNT STOP switch is active. Refusing execution.")
+    stop_file = Path(os.environ.get("HUNT_STOP_FILE", str(ROOT / "STOP")))
+    if stop_file.exists():
+        raise SystemExit(f"HUNT STOP switch is active ({stop_file}). Refusing execution.")
     if not plan["actions"]:
         raise SystemExit("This plan contains no executable actions.")
     print("EXACT PLAN TO EXECUTE")
@@ -280,7 +283,7 @@ def execute_plan(plan_id):
         raise SystemExit("This plan has already been consumed.")
     audit("plan_approved", plan_id=plan_id, label=label, target=host)
     for index, action in enumerate(plan["actions"], 1):
-        if (ROOT / "STOP").exists():
+        if stop_file.exists():
             audit("execution_stopped", plan_id=plan_id, action_index=index)
             raise SystemExit("STOP switch activated. Remaining actions cancelled.")
         scope_check(host)
