@@ -72,6 +72,7 @@ cd "$D" || exit 1
 termux-wake-lock 2>/dev/null || true
 
 HTTPX_AUTH=()
+HTTPX_HTTPS=()
 AUTH_TMP=""
 AUTH_HEADER_FILE=""
 AUTH_SECRET_FILE=""
@@ -122,8 +123,12 @@ with open(output_path, "w", encoding="utf-8") as target:
 PYEOF
     chmod 600 "$AUTH_SECRET_FILE"
     HTTPX_AUTH=(-sf "$AUTH_SECRET_FILE")
+    HTTPX_HTTPS=(-https)
     if ! httpx -h 2>&1 | grep -q -- '-sf'; then
       hunt_fatal "This httpx build lacks -sf secret-file support. Update httpx before running authenticated recon; HUNT will not put the cookie in command arguments."
+    fi
+    if ! httpx -h 2>&1 | grep -q -- '-https'; then
+      hunt_fatal "This httpx build lacks -https mode. Update httpx before authenticated recon so the saved session cannot be sent over cleartext HTTP."
     fi
     unset COOKIE_LINE
   else
@@ -231,7 +236,7 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   hunt_stop_check   # re-checked immediately before each active operation
   rm -f httpx_full.txt   # explicit fresh start, not relying on -o to truncate
   run_step "Probing live hosts (httpx)" 1 -- \
-    httpx -l resolved.txt -silent -rl "$RL" -threads 25 "${HTTPX_AUTH[@]}" \
+    httpx -l resolved.txt -silent -rl "$RL" -threads 25 "${HTTPX_HTTPS[@]}" "${HTTPX_AUTH[@]}" \
       -status-code -title -tech-detect -o httpx_full.txt
 fi
 
