@@ -76,7 +76,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
     printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
     chmod 600 "$COOKIE_HEADER_FILE"
-    python3 - "$T" "$COOKIE_HEADER_FILE" "$RAW_REQUEST_FILE" <<'PYEOF'
+    python3 - "$SESSION_HOST" "$COOKIE_HEADER_FILE" "$RAW_REQUEST_FILE" <<'PYEOF'
 import sys
 host, header_path, request_path = sys.argv[1:]
 with open(header_path, encoding="utf-8") as source:
