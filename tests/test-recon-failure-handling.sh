@@ -19,6 +19,7 @@ FAKEBIN="$(mktemp -d)"
 cat > "$FAKEBIN/subfinder" << 'EOF'
 #!/bin/bash
 for a in "$@"; do [ "$prev" = "-d" ] && DOM="$a"; prev="$a"; done
+sleep "${FAKE_RECON_DELAY:-0}"
 echo "sub1.$DOM"; echo "outside.invalid"; exit 0
 EOF
 cat > "$FAKEBIN/assetfinder" << 'EOF'
@@ -76,34 +77,17 @@ LABEL="recontest-$(date +%s)-$-${RANDOM}-$(od -An -N4 -tu4 /dev/urandom | tr -d 
 OUT_CRASH="$(mktemp)"
 OUT_EMPTY="$(mktemp)"
 OUT_NORMAL="$(mktemp)"
+OUT_CONCURRENT_FIRST="$(mktemp)"
+OUT_CONCURRENT_SECOND="$(mktemp)"
 FAKE_KATANA_SCOPE_CAPTURE="$(mktemp)"
 FAKE_DNSX_INPUT_CAPTURE="$(mktemp)"
+SCOPE_FILE="$(mktemp)"
+printf 'fakecorp.test\n*.fakecorp.test\n' > "$SCOPE_FILE"
+export HUNT_SCOPE_FILE="$SCOPE_FILE"
 export FAKE_KATANA_SCOPE_CAPTURE FAKE_DNSX_INPUT_CAPTURE
-# scope.txt is operator data and may be absent on a fresh checkout.
-# Serialize access so concurrent test processes cannot overwrite each
-# other's scope snapshots. mkdir is an atomic lock on Termux and Linux.
-LOCK_DIR="$ROOT/config/.scope-regression-test.lock"
-until mkdir "$LOCK_DIR" 2>/dev/null; do sleep 0.1; done
-SCOPE_EXISTED=0
-SCOPE_BACKUP=""
-if [ -f "$ROOT/config/scope.txt" ]; then
-  SCOPE_EXISTED=1
-  SCOPE_BACKUP="$(mktemp)"
-  cp "$ROOT/config/scope.txt" "$SCOPE_BACKUP"
-else
-  cp "$ROOT/config/scope.txt.example" "$ROOT/config/scope.txt"
-fi
-printf 'fakecorp.test\n*.fakecorp.test\n' >> "$ROOT/config/scope.txt"
 cleanup() {
-  if [ "$SCOPE_EXISTED" -eq 1 ]; then
-    cp "$SCOPE_BACKUP" "$ROOT/config/scope.txt"
-  else
-    rm -f "$ROOT/config/scope.txt"
-  fi
-  [ -z "$SCOPE_BACKUP" ] || rm -f "$SCOPE_BACKUP"
-  rmdir "$LOCK_DIR" 2>/dev/null || true
   rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL" "$FAKEBIN"
-  rm -f "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL" "$FAKE_KATANA_SCOPE_CAPTURE" "$FAKE_DNSX_INPUT_CAPTURE"
+  rm -f "$ROOT/private/locks/recon-$LABEL.lock" "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL" "$OUT_CONCURRENT_FIRST" "$OUT_CONCURRENT_SECOND" "$FAKE_KATANA_SCOPE_CAPTURE" "$FAKE_DNSX_INPUT_CAPTURE" "$SCOPE_FILE"
 }
 trap cleanup EXIT
 
@@ -143,6 +127,17 @@ check $(grep -Fq '^https?://fakecorp\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCO
 check $(grep -Fq '^https?://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+fakecorp\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives explicit wildcard subdomain scope"
 check $(! grep -q 'outside.invalid' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana scope excludes out-of-scope hosts"
 
+# Two recon runs for the same workspace must not mutate cumulative files
+# concurrently. The first run pauses in fake subfinder while holding its lock.
+FIRST_CODE=0
+FAKE_RECON_DELAY=2 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_CONCURRENT_FIRST" 2>&1 &
+FIRST_PID=$!
+sleep 0.3
+SECOND_CODE=0
+PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_CONCURRENT_SECOND" 2>&1 || SECOND_CODE=$?
+wait "$FIRST_PID" || FIRST_CODE=$?
+check $([ "$FIRST_CODE" -eq 0 ] && echo 0 || echo 1) "workspace lock: first recon run completes"
+check $([ "$SECOND_CODE" -ne 0 ] && grep -q "Another recon run is active" "$OUT_CONCURRENT_SECOND" && echo 0 || echo 1) "workspace lock: concurrent recon run is rejected"
 
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 
