@@ -82,7 +82,7 @@ expect -c '
   set timeout 15
   spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" get "$env(HUNT_TEST_LABEL)" other.test
   expect -re "(?i).*passphrase.*:"
-  send "$env(HUNT_TEST_PASSPHRASE)\\r"
+  send "$env(HUNT_TEST_PASSPHRASE)\r"
   expect eof
 ' >"$WRONG_HOST_OUT" 2>&1 || true
 check $(grep -qi "host binding" "$WRONG_HOST_OUT" && echo 0 || echo 1) "get: editing metadata cannot rebind the encrypted session"
