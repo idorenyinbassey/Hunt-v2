@@ -63,14 +63,24 @@ AUTH_STATUS="none"
 AUTH_TMP=""
 COOKIE_HEADER_FILE=""
 if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    umask 077
-    AUTH_TMP="$(mktemp -d)"
-    chmod 700 "$AUTH_TMP"
-    trap 'rm -rf "$AUTH_TMP"' EXIT
-    COOKIE_HEADER_FILE="$AUTH_TMP/cookie.header"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
+  SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
+  SESSION_DATA="$ROOT/private/sessions/data/$T.age"
+  [ ! -L "$SESSION_META" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated scan requires a complete host-bound session. Run modules/auth.sh $T login again."
+  SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
+  [ -n "$SESSION_HOST" ] || hunt_fatal "Saved session has no host binding. Re-authenticate."
+  while IFS= read -r URL; do
+    [ -z "$URL" ] && continue
+    HOSTONLY="$(hunt_url_host "$URL")" || hunt_fatal "Invalid URL in authenticated scan input."
+    URL_SCHEME="${URL%%:*}"
+    [ "${URL_SCHEME,,}" = "https" ] && [ "$HOSTONLY" = "$SESSION_HOST" ] || hunt_fatal "Authenticated scan input must use HTTPS on the exact session host '$SESSION_HOST'."
+  done < "$LIVE"
+  hunt_log "Auth enabled: decrypting saved session for '$T'"
+  umask 077
+  AUTH_TMP="$(mktemp -d)"
+  chmod 700 "$AUTH_TMP"
+  trap 'rm -rf "$AUTH_TMP"' EXIT
+  COOKIE_HEADER_FILE="$AUTH_TMP/cookie.header"
+  COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$SESSION_HOST")" || hunt_fatal "Failed to decrypt host-bound session for '$T'"
     printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
     chmod 600 "$COOKIE_HEADER_FILE"
     unset COOKIE_LINE
