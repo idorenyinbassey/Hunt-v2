@@ -68,7 +68,7 @@ expect -c '
   set timeout 15
   spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" get "$env(HUNT_TEST_LABEL)" example.test
   expect -re "(?i).*passphrase.*:"
-  send "$env(HUNT_TEST_PASSPHRASE)\\r"
+  send "$env(HUNT_TEST_PASSPHRASE)\r"
   expect -exact "$env(HUNT_TEST_SECRET)"
   expect eof
 ' >"$GET_OUT" 2>&1
@@ -79,7 +79,7 @@ if expect -c '
   set timeout 15
   spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" get "$env(HUNT_TEST_LABEL)" other.test
   expect -re "(?i).*passphrase.*:"
-  send "$env(HUNT_TEST_PASSPHRASE)\\r"
+  send "$env(HUNT_TEST_PASSPHRASE)\r"
   expect eof
   set result [wait]
   exit [lindex $result 3]
