@@ -49,6 +49,8 @@ if [ "$AUTHFLAG" = "1" ]; then
   while IFS= read -r URL; do
     [ -z "$URL" ] && continue
     URL_HOST="$(hunt_url_host "$URL")" || hunt_fatal "Invalid URL in authenticated candidate list."
+    URL_SCHEME="${URL%%:*}"
+    [ "${URL_SCHEME,,}" = "https" ] || hunt_fatal "Authenticated candidate URLs must use HTTPS; refusing cleartext session transfer."
     [ "$URL_HOST" = "$SESSION_HOST" ] || hunt_fatal "Authenticated URL host '$URL_HOST' does not match session host '$SESSION_HOST'."
   done < "$URLFILE"
 fi
