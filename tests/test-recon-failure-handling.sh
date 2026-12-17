@@ -178,6 +178,10 @@ with open(sys.argv[1], "w", encoding="utf-8") as stream:
 PYEOF
 CODE=0
 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" --auth >"$OUT_NORMAL" 2>&1 || CODE=$?
+if [ "$CODE" -ne 0 ]; then
+  echo "Authenticated recon transcript:"
+  cat "$OUT_NORMAL"
+fi
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "authenticated recon: runs after creating a fresh resolved.txt"
 check $(grep -qx 'https://fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains the root host"
 check $(grep -qx 'https://sub1.fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains newly resolved subdomains"
