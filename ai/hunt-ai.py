@@ -328,6 +328,22 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise urllib.error.HTTPError(req.full_url, code, "Provider redirects are disabled", headers, fp)
 
 
+def read_bounded_response(response, deadline, max_bytes=1024 * 1024):
+    chunks = []
+    total = 0
+    while True:
+        if time.monotonic() >= deadline:
+            raise TimeoutError("overall provider deadline exceeded")
+        chunk = response.read1(min(65536, max_bytes + 1 - total))
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise ValueError("provider response exceeds 1 MiB")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def call_model(context):
     cfg, key = load_config()
     system = (
@@ -354,19 +370,8 @@ def call_model(context):
     deadline = time.monotonic() + 30
     try:
         with opener.open(request, timeout=2) as response:
-            chunks = []
-            total = 0
-            while True:
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("overall provider deadline exceeded")
-                chunk = response.read1(min(65536, 1024 * 1024 + 1 - total))
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > 1024 * 1024:
-                    raise ValueError("provider response exceeds 1 MiB")
-                chunks.append(chunk)
-        result = json.loads(b"".join(chunks).decode("utf-8"))
+            response_body = read_bounded_response(response, deadline)
+        result = json.loads(response_body.decode("utf-8"))
         content = result["choices"][0]["message"]["content"]
         return json.loads(content)
     except (urllib.error.URLError, KeyError, IndexError, ValueError, TypeError, TimeoutError) as exc:
