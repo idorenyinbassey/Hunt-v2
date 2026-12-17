@@ -704,41 +704,33 @@ Built by Idorenyin Bassey.
 [github.com/idorenyinbassey/mobile-pentest-toolkit](https://github.com/idorenyinbassey/mobile-pentest-toolkit)
 
 
-## HUNT AI (approved execution preview)
+## HUNT AI (approved execution)
 
-HUNT AI is an optional execution assistant. It proposes a small, structured
-plan and can dispatch only explicitly allowlisted existing HUNT modules.
-The model never receives arbitrary shell access and cannot supply command
-strings, URLs, flags, or executable paths.
+HUNT AI proposes structured plans and can dispatch only XSStrike, Dalfox,
+and SSTImap through existing HUNT wrappers. Reconnaissance, SQLmap, and
+Commix remain manual menu actions.
 
-### Configure a provider
+Run `bash ai/hunt-ai.sh configure`, then create a plan with:
 
-    bash ai/hunt-ai.sh configure
+    bash ai/hunt-ai.sh plan <workspace-label> <in-scope-host> [--auth]
 
-The controller accepts an OpenAI-compatible chat-completions endpoint.
-Use HTTPS for remote providers; plain HTTP is accepted only for localhost
-(e.g. a local Ollama-compatible service). The API key is stored separately
-under private/ai/ with restrictive permissions. That directory is
-gitignored. Do not commit provider credentials.
+Inspect the plan and explicitly approve it with:
 
-### Propose and approve a plan
-
-    bash ai/hunt-ai.sh plan example.com example.com
     bash ai/hunt-ai.sh execute <plan-id>
 
-Add --auth to the plan command only when authenticated testing is
-authorized and a saved session exists for the same target label. The
-controller sends the provider the target hostname, workspace label,
-session-presence boolean, and counts of selected recon files; it does not
-send cookies, passwords, raw session contents, or URL lists.
+The AI provider receives the normalized target hostname, selected recon
+file counts, and available module/auth choices—not cookies, passwords,
+workspace labels, raw URLs, or decrypted sessions. Remote provider URLs
+must use HTTPS; redirects are rejected and responses are size/time limited.
+Provider credentials are stored together in one private configuration file.
 
-The first execution slice supports only the existing recon and XSStrike
-modules. XSStrike is offered only when the workspace has a non-empty
-gf_xss.txt. The model cannot add modules or arguments. Review the exact
-plan and type APPROVE to dispatch it. Existing module-level scope, STOP,
-and confirmation checks remain in force. Plans are one-use; failed or
-interrupted plans must be recreated rather than replayed.
+Before an approved scan, HUNT AI filters candidates to the exact approved
+hostname. Authenticated execution requires an HTTPS URL list and an
+encrypted session bound to that exact login hostname. Sessions created
+before host binding must be recreated through the login menu. Missing or
+mismatched sessions are refused; they never trigger an unauthenticated
+fallback. Concurrent AI runs for the same workspace are serialized.
 
-Plans and an append-only local audit log are stored under the gitignored
-private/ai/ directory. HUNT AI is experimental: inspect every plan,
-follow written program rules, and manually validate scanner results.
+See [`ai/README.md`](ai/README.md) for the full security boundary and
+limitations. HUNT AI remains experimental; review every plan and manually
+validate scanner findings.
