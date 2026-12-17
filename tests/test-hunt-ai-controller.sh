@@ -109,8 +109,9 @@ meta.write_text("label=app\n", encoding="utf-8")
 assert not module.session_exists("app", "app.example.com")
 meta.unlink()
 meta.write_text("label=app\nhost=app.example.com\n", encoding="utf-8")
-data.unlink()
+data.write_bytes(b"")
 assert not module.session_exists("app", "app.example.com")
+data.unlink()
 
 try:
     module.NoRedirect().redirect_request(type("Request", (), {"full_url": "https://provider.test/v1/chat/completions"})(), None, 302, "Found", {}, "https://evil.test/")
