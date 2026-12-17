@@ -195,20 +195,6 @@ session_show() {
   cat "$SESSION_META"
 }
 
-# session_get <label>
-# Decrypts to stdout only. age itself prompts for the passphrase via the
-# controlling terminal and rejects a wrong one with a non-zero exit code
-# and no partial output.
-session_get() {
-  local label="$1"
-  _hunt_session_validate_label "$label"
-  _hunt_session_paths "$label"
-  [ -f "$SESSION_DATA" ] || hunt_fatal "No stored session for '$label'"
-  hunt_require_cmd age
-  hunt_warn "Decrypting '$label' to this terminal. Do not paste the result into a log, chat, or anywhere it could be recorded."
-  age -d -o - "$SESSION_DATA"
-}
-
 # session_delete <label>
 session_delete() {
   local label="$1"
