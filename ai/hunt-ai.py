@@ -4,6 +4,7 @@ import getpass
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -19,7 +20,7 @@ CONFIG = AI_DIR / "provider.json"
 KEY_FILE = AI_DIR / "provider.key"
 PLANS = AI_DIR / "plans"
 AUDIT = AI_DIR / "audit.jsonl"
-ALLOWED_MODULES = {"recon", "xsstrike"}
+ALLOWED_MODULES = {"recon", "xsstrike", "dalfox", "sstimap"}
 LABEL_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
@@ -114,6 +115,14 @@ def context_for(label, host, auth_requested):
             counts[name] = sum(1 for line in path.open(encoding="utf-8", errors="replace") if line.strip())
         except OSError:
             counts[name] = 0
+    sstimap_path = os.environ.get("SSTIMAP_PATH", "")
+    if not sstimap_path:
+        for candidate in (Path.home() / "SSTImap" / "sstimap.py",
+                          Path.home() / "tools" / "SSTImap" / "sstimap.py",
+                          ROOT / "third_party" / "SSTImap" / "sstimap.py"):
+            if candidate.is_file():
+                sstimap_path = str(candidate)
+                break
     return {
         "target": host,
         "workspace_label": label,
@@ -128,6 +137,14 @@ def context_for(label, host, auth_requested):
               if counts["gf_xss.txt"] > 0 else []),
             *([{"module": "xsstrike", "auth": True, "description": "Run XSStrike with the saved session against gf_xss.txt."}]
               if counts["gf_xss.txt"] > 0 and auth_requested and session_exists(label) else []),
+            *([{"module": "dalfox", "auth": False, "description": "Run Dalfox as a second XSS opinion against gf_xss.txt."}]
+              if counts["gf_xss.txt"] > 0 and shutil.which("dalfox") else []),
+            *([{"module": "dalfox", "auth": True, "description": "Run authenticated Dalfox against gf_xss.txt."}]
+              if counts["gf_xss.txt"] > 0 and auth_requested and session_exists(label) and shutil.which("dalfox") else []),
+            *([{"module": "sstimap", "auth": False, "description": "Run SSTImap detection-only checks against recon urls.txt."}]
+              if counts["urls.txt"] > 0 and sstimap_path and Path(sstimap_path).is_file() else []),
+            *([{"module": "sstimap", "auth": True, "description": "Run authenticated SSTImap detection-only checks against recon urls.txt."}]
+              if counts["urls.txt"] > 0 and auth_requested and session_exists(label) and sstimap_path and Path(sstimap_path).is_file() else []),
         ],
     }
 
@@ -275,11 +292,20 @@ def execute_plan(plan_id):
             command = ["bash", str(ROOT / "modules" / "recon.sh"), host, label]
             if auth:
                 command.append("--auth")
-        elif module == "xsstrike":
+        elif module in {"xsstrike", "dalfox"}:
             candidate_file = ROOT / "targets" / label / "recon" / "gf_xss.txt"
             if not candidate_file.is_file() or not candidate_file.stat().st_size:
-                raise SystemExit("XSStrike candidate file is missing or empty. Refusing execution.")
-            command = ["bash", str(ROOT / "modules" / "xsstrike.sh"), label]
+                raise SystemExit("XSS candidate file is missing or empty. Refusing execution.")
+            if module == "dalfox" and not shutil.which("dalfox"):
+                raise SystemExit("Dalfox is no longer installed. Remaining actions cancelled.")
+            command = ["bash", str(ROOT / "modules" / (module + ".sh")), label]
+            if auth:
+                command.append("--auth")
+        elif module == "sstimap":
+            candidate_file = ROOT / "targets" / label / "recon" / "urls.txt"
+            if not candidate_file.is_file() or not candidate_file.stat().st_size:
+                raise SystemExit("SSTI URL file is missing or empty. Refusing execution.")
+            command = ["bash", str(ROOT / "modules" / "sstimap.sh"), label]
             if auth:
                 command.append("--auth")
         else:
