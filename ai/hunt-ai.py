@@ -354,7 +354,7 @@ def scope_check(host):
                 if host == exact:
                     allowed = True
                     break
-        except UnicodeError:
+        except (UnicodeError, ValueError):
             continue
     if not allowed:
         raise SystemExit(f"Target host is not in the local scope allowlist: {host}")
