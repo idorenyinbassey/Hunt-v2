@@ -93,7 +93,7 @@ for item in raw.split(";"):
     cookies.append({"key": name, "value": value})
 if not cookies:
     raise SystemExit("Stored session contains no cookies.")
-pattern = r"(^|\.)" + re.escape(domain.rstrip(".")) + r"$"
+pattern = r"^" + re.escape(domain.rstrip(".")) + r"$"
 secret = {
     "id": "hunt-saved-session",
     "info": {"name": "HUNT encrypted session"},
