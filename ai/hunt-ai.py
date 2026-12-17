@@ -6,6 +6,7 @@ import tempfile
 import json
 import os
 import re
+import signal
 import shutil
 import subprocess
 import sys
@@ -48,6 +49,50 @@ def terminal_safe(value):
 def configured_stop_file():
     value = os.environ.get("HUNT_STOP_FILE")
     return Path(value).expanduser().resolve() if value else ROOT / "STOP"
+
+
+def run_with_stop(command, env):
+    """Run one fixed HUNT wrapper and actively enforce the configured STOP file."""
+    stop_path = configured_stop_file()
+    if stop_path.exists():
+        raise SystemExit(f"HUNT STOP switch is active ({stop_path}). Refusing to start.")
+    process = subprocess.Popen(
+        command, cwd=str(ROOT), env=env, start_new_session=True
+    )
+
+    def interrupt_group():
+        try:
+            os.killpg(process.pid, signal.SIGINT)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+
+    try:
+        while True:
+            code = process.poll()
+            if code is not None:
+                return code
+            if stop_path.exists():
+                interrupt_group()
+                return process.returncode if process.returncode else 130
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        interrupt_group()
+        raise
 
 
 def filter_target_urls(source_file, approved_host, require_https=False):
@@ -452,13 +497,19 @@ def execute_plan(plan_id):
                 if auth:
                     command.append("--auth")
                 audit("module_started", plan_id=plan_id, action_index=index, module=module, auth=auth)
-                result = subprocess.run(command, cwd=str(ROOT), env={**os.environ, "HUNT_ROOT": str(ROOT), "HUNT_STOP_FILE": str(configured_stop_file())})
+                exit_code = run_with_stop(
+                    command,
+                    {**os.environ, "HUNT_ROOT": str(ROOT), "HUNT_STOP_FILE": str(configured_stop_file())},
+                )
                 audit("module_finished", plan_id=plan_id, action_index=index, module=module,
-                      exit_code=result.returncode)
+                      exit_code=exit_code)
         else:
             raise SystemExit("Unsupported module. Refusing execution.")
-        if result.returncode:
-            raise SystemExit(f"{module} exited with status {result.returncode}; remaining actions cancelled.")
+        if exit_code:
+            if configured_stop_file().exists():
+                audit("execution_stopped", plan_id=plan_id, action_index=index, reason="stop_file")
+                raise SystemExit("STOP switch activated. The running module was interrupted and remaining actions cancelled.")
+            raise SystemExit(f"{module} exited with status {exit_code}; remaining actions cancelled.")
     print("Approved plan completed.")
     os.close(lock_fd)
 
