@@ -107,7 +107,9 @@ case "$ACTION" in
     [ -n "${TEST_URL:-}" ] || { echo "No TEST_URL saved; run login first."; exit 1; }
     TEST_HOST="$(auth_url_host "$TEST_URL")" || hunt_fatal "Invalid verification URL: use an absolute http(s) URL without user-info."
     hunt_scope_require "$TEST_HOST"
-    [ "$TEST_HOST" = "$LOGIN_HOST" ] || hunt_fatal "Verification URL must use the same host as the login session."
+    SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
+    SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META" 2>/dev/null || true)"
+    [ -n "$SESSION_HOST" ] && [ "$TEST_HOST" = "$SESSION_HOST" ] || hunt_fatal "Verification URL must match the host bound to this saved session."
     umask 077
     TEST_TMP="$(mktemp -d)"
     chmod 700 "$TEST_TMP"
