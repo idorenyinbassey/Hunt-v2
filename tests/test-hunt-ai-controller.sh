@@ -228,6 +228,14 @@ while pty_status is None and time.monotonic() < deadline:
 if pty_status is None:
     os.kill(pty_pid, 9)
     _, pty_status = os.waitpid(pty_pid, 0)
+while True:
+    readable, _, _ = select.select([pty_fd], [], [], 0)
+    if not readable:
+        break
+    try:
+        pty_output += os.read(pty_fd, 4096)
+    except OSError:
+        break
 assert os.WIFEXITED(pty_status) and os.WEXITSTATUS(pty_status) == 0, "interactive child did not exit cleanly"
 assert b"HUNT_PROMPT_DONE" in pty_output, "terminal foreground was not restored after module prompt"
 
