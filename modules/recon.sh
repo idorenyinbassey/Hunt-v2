@@ -31,6 +31,13 @@ hunt_validate_label "$T"
 # The module validates scope on its own -- it does not trust that
 # hunt.sh (or whatever launched it) already checked this.
 hunt_scope_require "$DOM"
+if [ "$AUTHFLAG" = "1" ]; then
+  SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
+  SESSION_DATA="$ROOT/private/sessions/data/$T.age"
+  [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated recon requires a complete saved session. Run modules/auth.sh $T login again."
+  SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
+  [ -n "$SESSION_HOST" ] && [ "$SESSION_HOST" = "$DOM" ] || hunt_fatal "Saved session is not bound to recon host '$DOM'. Re-authenticate this exact host."
+fi
 
 hunt_require_cmd subfinder assetfinder dnsx httpx gau katana gf nuclei
 
@@ -107,7 +114,7 @@ PYEOF
     fi
     unset COOKIE_LINE
   else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash core/session.sh set $T"
+    hunt_fatal "--auth requested but no stored session for '$T'. Authenticate again; refusing unauthenticated fallback."
   fi
 fi
 
