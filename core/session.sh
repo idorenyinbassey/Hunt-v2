@@ -67,7 +67,7 @@ EOF
   echo "Stored. Metadata: $SESSION_META"
 }
 
-# session_set_from_stdin <label>
+# session_set_from_stdin <label> [host]
 # Same as session_set, but the secret comes from stdin instead of an
 # interactive hidden prompt -- for a caller (like auth.sh) that just
 # obtained the secret programmatically and wants to hand it straight to
