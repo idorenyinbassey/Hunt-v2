@@ -21,6 +21,8 @@ SECRET_PATTERNS = [
 SEVERITY = {"critical": 5, "high": 4, "medium": 3, "low": 2, "info": 1, "informational": 1}
 MAX_ROWS = 5000
 MAX_FIELD = 2000
+MAX_FILE_BYTES = 5 * 1024 * 1024
+csv.field_size_limit(MAX_FIELD)
 
 
 def clean(value):
@@ -32,8 +34,15 @@ def clean(value):
 
 
 def read_csv(path, required):
+    if path.is_symlink():
+        return [], f"Refusing symlink input: {path.name}"
     if not path.is_file():
         return [], f"Missing {path.name}"
+    try:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            return [], f"{path.name} exceeds the 5 MiB analysis limit"
+    except OSError as exc:
+        return [], f"Could not inspect {path.name}: {clean(exc)}"
     rows = []
     try:
         with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as stream:
@@ -52,7 +61,10 @@ def read_csv(path, required):
 def analyze(label, root):
     if not LABEL_RE.fullmatch(label) or label in {".", ".."} or ".." in label:
         raise ValueError("Invalid target label")
-    report_dir = root / "reports" / label
+    reports_root = root / "reports"
+    report_dir = reports_root / label
+    if reports_root.is_symlink() or report_dir.is_symlink():
+        raise ValueError("Refusing symlink report directory")
     findings, finding_error = read_csv(
         report_dir / "findings.csv",
         {"finding_id", "title", "asset", "severity", "affected_endpoint", "evidence_ref", "reproduction", "status"},
@@ -140,10 +152,14 @@ def main(argv):
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    out_dir = root / "private" / "ai" / "analysis"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    os.chmod(root / "private" / "ai", 0o700)
-    os.chmod(out_dir, 0o700)
+    private_root = root / "private"
+    ai_root = private_root / "ai"
+    out_dir = ai_root / "analysis"
+    for directory in (private_root, ai_root, out_dir):
+        if directory.is_symlink():
+            raise SystemExit(f"Refusing symlink private directory: {directory}")
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(directory, 0o700)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     out = out_dir / f"{label}-{stamp}.json"
     fd = os.open(str(out), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
