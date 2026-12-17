@@ -46,6 +46,65 @@ hunt_validate_label "$T"
 # The module validates scope on its own -- it does not trust that
 # hunt.sh (or whatever launched it) already checked this.
 hunt_scope_require "$DOM"
+
+# Recon writes cumulative workspace files. Hold an OS-backed per-workspace
+# lock for the entire run so filtering/append operations cannot race another
+# recon process. The helper exits automatically if this shell is killed.
+RECON_LOCK_PID=""
+RECON_LOCK_STATUS=""
+AUTH_TMP=""
+recon_cleanup() {
+  if [ -n "$RECON_LOCK_PID" ]; then
+    kill "$RECON_LOCK_PID" 2>/dev/null || true
+    wait "$RECON_LOCK_PID" 2>/dev/null || true
+  fi
+  [ -z "$RECON_LOCK_STATUS" ] || rm -f "$RECON_LOCK_STATUS"
+  [ -z "$AUTH_TMP" ] || rm -rf "$AUTH_TMP"
+  termux-wake-unlock 2>/dev/null || true
+}
+trap recon_cleanup EXIT
+
+LOCK_DIR="$ROOT/private/locks"
+[ ! -L "$ROOT/private" ] && [ ! -L "$LOCK_DIR" ] || hunt_fatal "Unsafe symlink in private lock path."
+mkdir -p "$LOCK_DIR"
+chmod 700 "$ROOT/private" "$LOCK_DIR"
+RECON_LOCK_FILE="$LOCK_DIR/recon-$T.lock"
+RECON_LOCK_STATUS="$(mktemp "$LOCK_DIR/recon-$T.status.XXXXXX")"
+chmod 600 "$RECON_LOCK_STATUS"
+python3 - "$RECON_LOCK_FILE" "$" "$RECON_LOCK_STATUS" <<'PYEOF' >/dev/null 2>&1 &
+import fcntl, os, sys, time
+lock_path, parent_pid, status_path = sys.argv[1:]
+fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+os.fchmod(fd, 0o600)
+try:
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    with open(status_path, "w", encoding="ascii") as status:
+        status.write("BUSY")
+    raise SystemExit(73)
+with open(status_path, "w", encoding="ascii") as status:
+    status.write("LOCKED")
+parent = int(parent_pid)
+while True:
+    try:
+        os.kill(parent, 0)
+    except ProcessLookupError:
+        break
+    except PermissionError:
+        pass
+    time.sleep(0.25)
+PYEOF
+RECON_LOCK_PID=$!
+for attempt in {1..50}; do
+  [ -s "$RECON_LOCK_STATUS" ] && break
+  kill -0 "$RECON_LOCK_PID" 2>/dev/null || break
+  sleep 0.02
+done
+if ! grep -qx "LOCKED" "$RECON_LOCK_STATUS"; then
+  wait "$RECON_LOCK_PID" 2>/dev/null || true
+  RECON_LOCK_PID=""
+  hunt_fatal "Another recon run is active for workspace '$T', or the workspace lock could not be acquired."
+fi
 if [ "$AUTHFLAG" = "1" ]; then
   SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
   SESSION_DATA="$ROOT/private/sessions/data/$T.age"
@@ -74,7 +133,6 @@ termux-wake-lock 2>/dev/null || true
 HTTPX_AUTH=()
 HTTPX_INPUT="resolved.txt"
 HTTPX_HTTPS=()
-AUTH_TMP=""
 AUTH_HEADER_FILE=""
 AUTH_SECRET_FILE=""
 if [ "$AUTHFLAG" = "1" ]; then
@@ -83,7 +141,6 @@ if [ "$AUTHFLAG" = "1" ]; then
     umask 077
     AUTH_TMP="$(mktemp -d)"
     chmod 700 "$AUTH_TMP"
-    trap 'rm -rf "$AUTH_TMP"; termux-wake-unlock 2>/dev/null || true' EXIT
     COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$DOM")" || hunt_fatal "Failed to decrypt session for '$T'"
     AUTH_HEADER_FILE="$AUTH_TMP/cookie.header"
     AUTH_SECRET_FILE="$AUTH_TMP/httpx-secrets.yaml"
