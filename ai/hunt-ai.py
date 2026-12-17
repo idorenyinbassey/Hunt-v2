@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """HUNT AI: constrained plan -> validation -> explicit approval -> HUNT modules."""
 import getpass
+import ipaddress
 import fcntl
 import tempfile
 import json
@@ -26,6 +27,25 @@ ALLOWED_MODULES = {"xsstrike", "dalfox", "sstimap"}
 LABEL_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
+def normalize_hostname(raw):
+    if not isinstance(raw, str) or not raw:
+        raise ValueError("empty hostname")
+    host = raw.lower()
+    if host.endswith("."):
+        host = host[:-1]
+    if not host or host.endswith("."):
+        raise ValueError("invalid trailing dot")
+    try:
+        return ipaddress.ip_address(host).compressed.lower()
+    except ValueError:
+        pass
+    ascii_host = host.encode("idna").decode("ascii").lower()
+    label_re = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+    if len(ascii_host) > 253 or not all(label_re.fullmatch(part) for part in ascii_host.split(".")):
+        raise ValueError("invalid DNS hostname")
+    return ascii_host
+
+
 def normalize_target_host(target):
     try:
         parsed = urlparse(target if "://" in target else "https://" + target)
@@ -33,12 +53,9 @@ def normalize_target_host(target):
             raise ValueError("invalid target")
         if parsed.path not in {"", "/"} or parsed.query or parsed.fragment or (parsed.port is not None and parsed.port != (443 if parsed.scheme == "https" else 80)):
             raise ValueError("target must be a hostname without path, query, fragment, or custom port")
-        host = parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".")
-        if not host or ":" in host:
-            raise ValueError("invalid hostname")
-        return host
+        return normalize_hostname(parsed.hostname)
     except Exception as exc:
-        raise SystemExit("Target must be a hostname or origin only, without credentials, paths, queries, fragments, or custom ports.") from exc
+        raise SystemExit("Target must be a valid hostname or origin only, without credentials, paths, queries, fragments, or custom ports.") from exc
 
 
 def terminal_safe(value):
@@ -56,7 +73,7 @@ def module_environment():
         "PATH", "HOME", "PREFIX", "TERM", "LANG", "LANGUAGE", "LC_ALL", "TZ",
         "TMPDIR", "LD_LIBRARY_PATH", "ANDROID_DATA", "ANDROID_ROOT", "TERMUX_VERSION",
         "HUNT_STOP_FILE", "HUNT_SCOPE_FILE", "MAX_HTTP_RATE", "MAX_NUCLEI_RATE",
-        "NUCLEI_TEMPLATES_DIR", "SSTIMAP_PATH", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
+        "NUCLEI_TEMPLATES_DIR", "SSTIMAP_PATH", "XSSTRIKE_PATH", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
         "http_proxy", "https_proxy", "no_proxy", "SSL_CERT_FILE", "CURL_CA_BUNDLE",
         "REQUESTS_CA_BUNDLE",
     }
@@ -212,7 +229,7 @@ def filter_target_urls(source_file, approved_host, require_https=False):
                     continue
                 if parsed.username is not None or parsed.password is not None:
                     continue
-                if parsed.hostname.endswith(".") or parsed.hostname.encode("idna").decode("ascii").lower() != approved_host:
+                if parsed.hostname.endswith(".") or normalize_hostname(parsed.hostname) != approved_host:
                     continue
                 port = parsed.port
                 if port is not None and port != (443 if parsed.scheme == "https" else 80):
@@ -328,12 +345,12 @@ def scope_check(host):
             continue
         try:
             if pattern.startswith("*."):
-                base = pattern[2:].encode("idna").decode("ascii")
+                base = normalize_hostname(pattern[2:])
                 if host != base and host.endswith("." + base):
                     allowed = True
                     break
             else:
-                exact = pattern.encode("idna").decode("ascii")
+                exact = normalize_hostname(pattern)
                 if host == exact:
                     allowed = True
                     break
@@ -361,6 +378,25 @@ def session_exists(label, host):
         return False
 
 
+def xsstrike_script_path():
+    configured = os.environ.get("XSSTRIKE_PATH", "").strip()
+    if configured:
+        candidate = Path(configured).expanduser()
+        if not candidate.is_absolute():
+            candidate = ROOT / candidate
+        candidates = [candidate]
+    else:
+        candidates = [
+            Path.home() / "XSStrike" / "xsstrike.py",
+            Path.home() / "tools" / "XSStrike" / "xsstrike.py",
+            ROOT / "third_party" / "XSStrike" / "xsstrike.py",
+        ]
+    for candidate in candidates:
+        if candidate.is_file() and not candidate.is_symlink():
+            return str(candidate.resolve())
+    return ""
+
+
 def context_for(label, host, auth_requested):
     targets_root = ROOT / "targets"
     workspace_dir = targets_root / label
@@ -386,14 +422,15 @@ def context_for(label, host, auth_requested):
                 sstimap_path = str(candidate)
                 break
     bound_session = session_exists(label, host)
+    xsstrike_path = xsstrike_script_path()
     return {
         "target_hostname": host,
         "recon_file_line_counts": counts,
         "available_actions": [
             *([{"module": "xsstrike", "auth": False}]
-              if counts["gf_xss.txt"] > 0 else []),
+              if counts["gf_xss.txt"] > 0 and xsstrike_path else []),
             *([{"module": "xsstrike", "auth": True}]
-              if counts["gf_xss.txt"] > 0 and auth_requested and bound_session else []),
+              if counts["gf_xss.txt"] > 0 and xsstrike_path and auth_requested and bound_session else []),
             *([{"module": "dalfox", "auth": False}]
               if counts["gf_xss.txt"] > 0 and shutil.which("dalfox") else []),
             *([{"module": "dalfox", "auth": True}]
@@ -401,7 +438,7 @@ def context_for(label, host, auth_requested):
             *([{"module": "sstimap", "auth": False}]
               if counts["urls.txt"] > 0 and sstimap_path and Path(sstimap_path).is_file() and not Path(sstimap_path).is_symlink() else []),
             *([{"module": "sstimap", "auth": True}]
-              if counts["urls.txt"] > 0 and auth_requested and bound_session and sstimap_path and Path(sstimap_path).is_file() else []),
+              if counts["urls.txt"] > 0 and auth_requested and bound_session and sstimap_path and Path(sstimap_path).is_file() and not Path(sstimap_path).is_symlink() else []),
         ],
     }
 
