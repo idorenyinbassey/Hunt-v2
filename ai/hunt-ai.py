@@ -77,7 +77,7 @@ def run_with_stop(command, env):
             os.execvpe(command[0], command, env)
         except BaseException as exc:
             try:
-                os.write(2, ("HUNT AI could not start approved module: " + str(exc) + "\\n").encode())
+                os.write(2, ("HUNT AI could not start approved module: " + str(exc) + "\n").encode())
             finally:
                 os._exit(127)
 
