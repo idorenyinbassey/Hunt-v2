@@ -64,11 +64,15 @@ def configure():
     AI_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
     tmp = CONFIG.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"base_url": base, "model": model}, indent=2) + "\n", encoding="utf-8")
-    os.chmod(tmp, 0o600)
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        json.dump({"base_url": base, "model": model}, stream, indent=2)
+        stream.write("\n")
     os.replace(tmp, CONFIG)
     if key:
         fd = os.open(str(KEY_FILE), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             stream.write(key + "\n")
     elif KEY_FILE.exists():
