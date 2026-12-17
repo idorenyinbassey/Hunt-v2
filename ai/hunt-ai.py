@@ -149,16 +149,29 @@ def validate_label(label):
 
 
 def scope_check(host):
-    script = (
-        'source "$HUNT_ROOT/core/common.sh"; '
-        'source "$HUNT_ROOT/core/scope.sh"; '
-        'hunt_scope_require "$1"'
-    )
-    result = subprocess.run(["bash", "-c", script, "hunt-ai-scope", host],
-                            cwd=str(ROOT), env={**os.environ, "HUNT_ROOT": str(ROOT)},
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    if result.returncode:
-        raise SystemExit(result.stderr.strip() or "Target is not in the local scope allowlist.")
+    scope_file = Path(os.environ.get("HUNT_SCOPE_FILE", str(ROOT / "config" / "scope.txt")))
+    if not scope_file.is_file() or scope_file.is_symlink():
+        raise SystemExit("Scope allowlist is missing or unsafe; refusing to continue.")
+    allowed = False
+    for raw in scope_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        pattern = raw.split("#", 1)[0].strip().lower()
+        if not pattern:
+            continue
+        try:
+            if pattern.startswith("*."):
+                base = pattern[2:].encode("idna").decode("ascii")
+                if host != base and host.endswith("." + base):
+                    allowed = True
+                    break
+            else:
+                exact = pattern.encode("idna").decode("ascii")
+                if host == exact:
+                    allowed = True
+                    break
+        except UnicodeError:
+            continue
+    if not allowed:
+        raise SystemExit(f"Target host is not in the local scope allowlist: {host}")
 
 
 def session_exists(label, host):
@@ -183,7 +196,10 @@ def context_for(label, host, auth_requested):
     for name in ("subs.txt", "live.txt", "urls.txt", "gf_xss.txt", "gf_sqli.txt", "nuclei.txt"):
         path = recon / name
         try:
-            counts[name] = sum(1 for line in path.open(encoding="utf-8", errors="replace") if line.strip())
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 5 * 1024 * 1024:
+                counts[name] = 0
+            else:
+                counts[name] = sum(1 for line in path.open(encoding="utf-8", errors="replace") if line.strip())
         except OSError:
             counts[name] = 0
     sstimap_path = os.environ.get("SSTIMAP_PATH", "")
@@ -191,7 +207,7 @@ def context_for(label, host, auth_requested):
         for candidate in (Path.home() / "SSTImap" / "sstimap.py",
                           Path.home() / "tools" / "SSTImap" / "sstimap.py",
                           ROOT / "third_party" / "SSTImap" / "sstimap.py"):
-            if candidate.is_file():
+            if candidate.is_file() and not candidate.is_symlink():
                 sstimap_path = str(candidate)
                 break
     bound_session = session_exists(label, host)
@@ -361,12 +377,25 @@ def execute_plan(plan_id):
         audit("plan_declined", plan_id=plan_id, label=label)
         print("Declined. Nothing was executed.")
         return
+    lock_dir = AI_DIR / "workspace-locks"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(AI_DIR, 0o700)
+    os.chmod(lock_dir, 0o700)
+    lock_path = lock_dir / (label + ".lock")
+    lock_flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    lock_fd = os.open(str(lock_path), lock_flags, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock_fd)
+        raise SystemExit("Another HUNT AI execution is already active for this workspace.")
     # Consume the plan atomically before dispatch to prevent replay/concurrency.
     try:
         fd = os.open(str(consumed), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             stream.write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\\n")
     except FileExistsError:
+        os.close(lock_fd)
         raise SystemExit("This plan has already been consumed.")
     audit("plan_approved", plan_id=plan_id, label=label, target=host)
     for index, action in enumerate(plan["actions"], 1):
@@ -402,32 +431,8 @@ def execute_plan(plan_id):
             raise SystemExit("Unsupported module. Refusing execution.")
         if result.returncode:
             raise SystemExit(f"{module} exited with status {result.returncode}; remaining actions cancelled.")
-        continue
-        if module in {"xsstrike", "dalfox"}:
-            candidate_file = ROOT / "targets" / label / "recon" / "gf_xss.txt"
-            if not candidate_file.is_file() or not candidate_file.stat().st_size:
-                raise SystemExit("XSS candidate file is missing or empty. Refusing execution.")
-            if module == "dalfox" and not shutil.which("dalfox"):
-                raise SystemExit("Dalfox is no longer installed. Remaining actions cancelled.")
-            command = ["bash", str(ROOT / "modules" / (module + ".sh")), label]
-            if auth:
-                command.append("--auth")
-        elif module == "sstimap":
-            candidate_file = ROOT / "targets" / label / "recon" / "urls.txt"
-            if not candidate_file.is_file() or not candidate_file.stat().st_size:
-                raise SystemExit("SSTI URL file is missing or empty. Refusing execution.")
-            command = ["bash", str(ROOT / "modules" / "sstimap.sh"), label]
-            if auth:
-                command.append("--auth")
-        else:
-            raise SystemExit("Unsupported module. Refusing execution.")
-        audit("module_started", plan_id=plan_id, action_index=index, module=module, auth=auth)
-        result = subprocess.run(command, cwd=str(ROOT), env={**os.environ, "HUNT_ROOT": str(ROOT), "HUNT_STOP_FILE": str(configured_stop_file())})
-        audit("module_finished", plan_id=plan_id, action_index=index, module=module,
-              exit_code=result.returncode)
-        if result.returncode:
-            raise SystemExit(f"{module} exited with status {result.returncode}; remaining actions cancelled.")
     print("Approved plan completed.")
+    os.close(lock_fd)
 
 
 def main():
