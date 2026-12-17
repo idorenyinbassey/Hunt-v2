@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """HUNT AI: constrained plan -> validation -> explicit approval -> HUNT modules."""
 import getpass
+import fcntl
+import tempfile
 import json
 import os
 import re
@@ -17,11 +19,62 @@ from urllib.parse import urlparse
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
 CONFIG = AI_DIR / "provider.json"
-KEY_FILE = AI_DIR / "provider.key"
+KEY_FILE = AI_DIR / "provider.key"  # legacy key file; never used with new config
 PLANS = AI_DIR / "plans"
 AUDIT = AI_DIR / "audit.jsonl"
-ALLOWED_MODULES = {"recon", "xsstrike", "dalfox", "sstimap"}
+ALLOWED_MODULES = {"xsstrike", "dalfox", "sstimap"}
 LABEL_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def normalize_target_host(target):
+    try:
+        parsed = urlparse(target if "://" in target else "https://" + target)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("invalid target")
+        if parsed.path not in {"", "/"} or parsed.query or parsed.fragment or parsed.port not in {None, 80, 443}:
+            raise ValueError("target must be a hostname without path, query, fragment, or custom port")
+        host = parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".")
+        if not host or ":" in host:
+            raise ValueError("invalid hostname")
+        return host
+    except Exception as exc:
+        raise SystemExit("Target must be a hostname or origin only, without credentials, paths, queries, fragments, or custom ports.") from exc
+
+
+def terminal_safe(value):
+    return re.sub(r"[\x00-\x1f\x7f\x1b]", " ", str(value))[:1500]
+
+
+def configured_stop_file():
+    value = os.environ.get("HUNT_STOP_FILE")
+    return Path(value).expanduser().resolve() if value else ROOT / "STOP"
+
+
+def filter_target_urls(source_file, approved_host):
+    from urllib.parse import urlsplit, urlunsplit
+    selected = []
+    seen = set()
+    with source_file.open("r", encoding="utf-8", errors="replace") as stream:
+        for raw in stream:
+            value = raw.strip()
+            if not value or value.startswith("#"):
+                continue
+            try:
+                parsed = urlsplit(value)
+                if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                    continue
+                if parsed.username is not None or parsed.password is not None:
+                    continue
+                if parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".") != approved_host:
+                    continue
+                _ = parsed.port
+                normalized = urlunsplit(parsed)
+                if normalized not in seen:
+                    seen.add(normalized)
+                    selected.append(normalized)
+            except (ValueError, UnicodeError):
+                continue
+    return selected
 
 
 def audit(event, **fields):
@@ -37,18 +90,21 @@ def audit(event, **fields):
 def load_config():
     if not CONFIG.is_file():
         raise SystemExit("Provider is not configured. Run: bash ai/hunt-ai.sh configure")
-    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    try:
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit("Provider configuration is unreadable; reconfigure it.") from exc
     base = cfg.get("base_url", "").rstrip("/")
     parsed = urlparse(base)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
-    if parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise SystemExit("Provider URL must not contain credentials, query parameters, or fragments.")
-    if parsed.scheme != "https" and not (parsed.scheme == "http" and local):
-        raise SystemExit("Provider URL must use HTTPS; HTTP is permitted only for localhost.")
+    if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
+            or parsed.path.endswith("/") or parsed.scheme != "https" and not (parsed.scheme == "http" and local)):
+        raise SystemExit("Provider URL must use HTTPS (or localhost HTTP) and contain no credentials, query, or fragment.")
     if not cfg.get("model"):
         raise SystemExit("Provider model is missing. Reconfigure the provider.")
-    key = KEY_FILE.read_text(encoding="utf-8").strip() if KEY_FILE.exists() else ""
-    return cfg, key
+    if "api_key" not in cfg and KEY_FILE.exists():
+        raise SystemExit("Legacy split provider credentials detected. Reconfigure HUNT AI before using it.")
+    return cfg, str(cfg.get("api_key", ""))
 
 
 def configure():
@@ -64,20 +120,25 @@ def configure():
         raise SystemExit("Invalid provider configuration. Use HTTPS or localhost HTTP, no embedded credentials, and provide a model.")
     AI_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
-    tmp = CONFIG.with_suffix(".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    os.fchmod(fd, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-        json.dump({"base_url": base, "model": model}, stream, indent=2)
-        stream.write("\n")
-    os.replace(tmp, CONFIG)
-    if key:
-        fd = os.open(str(KEY_FILE), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(key + "\n")
-    elif KEY_FILE.exists():
-        KEY_FILE.unlink()
+    lock_path = AI_DIR / "provider-config.lock"
+    lock_fd = os.open(str(lock_path), os.O_WRONLY | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        fd, tmp_name = tempfile.mkstemp(prefix="provider.", suffix=".tmp", dir=str(AI_DIR))
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump({"base_url": base, "model": model, "api_key": key}, stream, indent=2)
+                stream.write("\n")
+            os.replace(tmp_name, CONFIG)
+            if KEY_FILE.exists():
+                KEY_FILE.unlink()
+        finally:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
     print("Provider saved locally with private file permissions.")
     audit("provider_configured", provider_host=parsed.hostname, model=model)
 
@@ -100,10 +161,20 @@ def scope_check(host):
         raise SystemExit(result.stderr.strip() or "Target is not in the local scope allowlist.")
 
 
-def session_exists(label):
-    result = subprocess.run(["bash", str(ROOT / "core/session.sh"), "list"],
-                            cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-    return result.returncode == 0 and label in result.stdout.splitlines()
+def session_exists(label, host):
+    data_file = ROOT / "private" / "sessions" / "data" / (label + ".age")
+    meta_file = ROOT / "private" / "sessions" / "metadata" / (label + ".meta")
+    if data_file.is_symlink() or meta_file.is_symlink() or not data_file.is_file() or not meta_file.is_file():
+        return False
+    try:
+        metadata = {}
+        for line in meta_file.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep:
+                metadata[key] = value
+        return metadata.get("label") == label and metadata.get("host") == host
+    except OSError:
+        return False
 
 
 def context_for(label, host, auth_requested):
@@ -123,30 +194,30 @@ def context_for(label, host, auth_requested):
             if candidate.is_file():
                 sstimap_path = str(candidate)
                 break
+    bound_session = session_exists(label, host)
     return {
-        "target": host,
-        "workspace_label": label,
-        "authenticated_testing_requested": bool(auth_requested),
-        "saved_session_present": session_exists(label),
+        "target_hostname": host,
         "recon_file_line_counts": counts,
         "available_actions": [
-            {"module": "recon", "auth": False, "description": "Run HUNT's existing scoped reconnaissance module."},
-            *([{"module": "recon", "auth": True, "description": "Run recon using the saved encrypted session."}]
-              if auth_requested and session_exists(label) else []),
-            *([{"module": "xsstrike", "auth": False, "description": "Run XSStrike against the existing non-empty gf_xss.txt candidate list."}]
+            *([{"module": "xsstrike", "auth": False}]
               if counts["gf_xss.txt"] > 0 else []),
-            *([{"module": "xsstrike", "auth": True, "description": "Run XSStrike with the saved session against gf_xss.txt."}]
-              if counts["gf_xss.txt"] > 0 and auth_requested and session_exists(label) else []),
-            *([{"module": "dalfox", "auth": False, "description": "Run Dalfox as a second XSS opinion against gf_xss.txt."}]
+            *([{"module": "xsstrike", "auth": True}]
+              if counts["gf_xss.txt"] > 0 and auth_requested and bound_session else []),
+            *([{"module": "dalfox", "auth": False}]
               if counts["gf_xss.txt"] > 0 and shutil.which("dalfox") else []),
-            *([{"module": "dalfox", "auth": True, "description": "Run authenticated Dalfox against gf_xss.txt."}]
-              if counts["gf_xss.txt"] > 0 and auth_requested and session_exists(label) and shutil.which("dalfox") else []),
-            *([{"module": "sstimap", "auth": False, "description": "Run SSTImap detection-only checks against recon urls.txt."}]
+            *([{"module": "dalfox", "auth": True}]
+              if counts["gf_xss.txt"] > 0 and auth_requested and bound_session and shutil.which("dalfox") else []),
+            *([{"module": "sstimap", "auth": False}]
               if counts["urls.txt"] > 0 and sstimap_path and Path(sstimap_path).is_file() else []),
-            *([{"module": "sstimap", "auth": True, "description": "Run authenticated SSTImap detection-only checks against recon urls.txt."}]
-              if counts["urls.txt"] > 0 and auth_requested and session_exists(label) and sstimap_path and Path(sstimap_path).is_file() else []),
+            *([{"module": "sstimap", "auth": True}]
+              if counts["urls.txt"] > 0 and auth_requested and bound_session and sstimap_path and Path(sstimap_path).is_file() else []),
         ],
     }
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "Provider redirects are disabled", headers, fp)
 
 
 def call_model(context):
@@ -171,9 +242,23 @@ def call_model(context):
         headers["Authorization"] = "Bearer " + key
     request = urllib.request.Request(cfg["base_url"] + "/chat/completions",
                                      data=data, headers=headers, method="POST")
+    opener = urllib.request.build_opener(NoRedirect())
+    deadline = time.monotonic() + 30
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            result = json.loads(response.read().decode("utf-8"))
+        with opener.open(request, timeout=2) as response:
+            chunks = []
+            total = 0
+            while True:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("overall provider deadline exceeded")
+                chunk = response.read(min(65536, 1024 * 1024 + 1 - total))
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > 1024 * 1024:
+                    raise ValueError("provider response exceeds 1 MiB")
+                chunks.append(chunk)
+        result = json.loads(b"".join(chunks).decode("utf-8"))
         content = result["choices"][0]["message"]["content"]
         return json.loads(content)
     except (urllib.error.URLError, KeyError, IndexError, ValueError, TypeError, TimeoutError) as exc:
@@ -197,17 +282,18 @@ def validate_plan(proposal, context):
         reason = action.get("reason", "")
         if not isinstance(reason, str):
             raise SystemExit("AI action reason must be text.")
-        reason = re.sub(r"[\\x00-\\x1f\\x7f]", " ", reason)[:500]
+        reason = re.sub(r"[\x00-\x1f\x7f]", " ", reason)[:500]
         clean.append({"module": module, "auth": auth, "reason": reason})
-    safe_summary = re.sub(r"[\\x00-\\x1f\\x7f]", " ", proposal["summary"])[:1500]
+    safe_summary = re.sub(r"[\x00-\x1f\x7f]", " ", proposal["summary"])[:1500]
     return {"summary": safe_summary, "actions": clean}
 
 
 def make_plan(label, host, auth_requested):
     validate_label(label)
+    host = normalize_target_host(host)
     scope_check(host)
-    if auth_requested and not session_exists(label):
-        raise SystemExit("No saved session exists for this label. Authenticate and verify it first.")
+    if auth_requested and not session_exists(label, host):
+        raise SystemExit("No usable session bound to this exact host exists. Re-authenticate this workspace before authenticated testing.")
     context = context_for(label, host, auth_requested)
     proposal = validate_plan(call_model(context), context)
     plan_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:8]
@@ -227,9 +313,9 @@ def make_plan(label, host, auth_requested):
     print("\nHUNT AI proposed plan")
     print("Plan ID:", plan_id)
     print("Target:", host, "| Workspace:", label)
-    print("Summary:", proposal["summary"])
+    print("Summary:", terminal_safe(proposal["summary"]))
     for i, action in enumerate(proposal["actions"], 1):
-        print(f"{i}. {action['module']} | auth={str(action['auth']).lower()} | {action['reason']}")
+        print(f"{i}. {action['module']} | auth={str(action['auth']).lower()} | {terminal_safe(action['reason'])}")
     if not proposal["actions"]:
         print("No executable actions proposed.")
     print("\nReview the plan. Nothing has been executed.")
@@ -245,6 +331,7 @@ def execute_plan(plan_id):
     plan = json.loads(path.read_text(encoding="utf-8"))
     label, host = plan.get("label"), plan.get("target")
     validate_label(label)
+    host = normalize_target_host(host)
     scope_check(host)
     if not plan.get("scope_checked") or not isinstance(plan.get("actions"), list):
         raise SystemExit("Plan metadata is invalid.")
@@ -257,7 +344,7 @@ def execute_plan(plan_id):
     for item in plan["actions"]:
         if not isinstance(item, dict) or (item.get("module"), item.get("auth")) not in currently_allowed:
             raise SystemExit("Plan action is no longer permitted by current scope/session/evidence. Create a fresh plan.")
-    stop_file = Path(os.environ.get("HUNT_STOP_FILE", str(ROOT / "STOP")))
+    stop_file = configured_stop_file()
     if stop_file.exists():
         raise SystemExit(f"HUNT STOP switch is active ({stop_file}). Refusing execution.")
     if not plan["actions"]:
@@ -267,7 +354,7 @@ def execute_plan(plan_id):
     for i, action in enumerate(plan["actions"], 1):
         if action.get("module") not in ALLOWED_MODULES or not isinstance(action.get("auth"), bool):
             raise SystemExit("Plan contains an unsupported action.")
-        print(f"{i}. {action['module']} (authenticated={action['auth']}) — {action.get('reason', '')}")
+        print(f"{i}. {action['module']} (authenticated={action['auth']}) — {terminal_safe(action.get('reason', ''))}")
     print("\nExecution invokes existing HUNT modules; their own safety checks remain active.")
     approval = input("Type APPROVE to execute this exact plan: ").strip()
     if approval != "APPROVE":
@@ -283,19 +370,40 @@ def execute_plan(plan_id):
         raise SystemExit("This plan has already been consumed.")
     audit("plan_approved", plan_id=plan_id, label=label, target=host)
     for index, action in enumerate(plan["actions"], 1):
-        if stop_file.exists():
+        if configured_stop_file().exists():
             audit("execution_stopped", plan_id=plan_id, action_index=index)
             raise SystemExit("STOP switch activated. Remaining actions cancelled.")
         scope_check(host)
         module, auth = action["module"], action["auth"]
-        if auth and not session_exists(label):
+        if auth and not session_exists(label, host):
             audit("execution_blocked", plan_id=plan_id, action_index=index, reason="session_missing")
             raise SystemExit("Saved session no longer exists. Remaining actions cancelled.")
-        if module == "recon":
-            command = ["bash", str(ROOT / "modules" / "recon.sh"), host, label]
-            if auth:
-                command.append("--auth")
-        elif module in {"xsstrike", "dalfox"}:
+        if module in {"xsstrike", "dalfox", "sstimap"}:
+            source_file = ROOT / "targets" / label / "recon" / ("urls.txt" if module == "sstimap" else "gf_xss.txt")
+            if not source_file.is_file() or not source_file.stat().st_size:
+                raise SystemExit("Candidate URL file is missing or empty. Refusing execution.")
+            with tempfile.TemporaryDirectory(prefix="hunt-ai-", dir=str(AI_DIR)) as private_tmp:
+                os.chmod(private_tmp, 0o700)
+                filtered_file = Path(private_tmp) / "target-urls.txt"
+                urls = filter_target_urls(source_file, host)
+                if not urls:
+                    raise SystemExit("No candidate URLs match the exact approved target host.")
+                fd = os.open(str(filtered_file), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    stream.write("\n".join(urls) + "\n")
+                command = ["bash", str(ROOT / "modules" / (module + ".sh")), label, str(filtered_file)]
+                if auth:
+                    command.append("--auth")
+                audit("module_started", plan_id=plan_id, action_index=index, module=module, auth=auth)
+                result = subprocess.run(command, cwd=str(ROOT), env={**os.environ, "HUNT_ROOT": str(ROOT), "HUNT_STOP_FILE": str(configured_stop_file())})
+                audit("module_finished", plan_id=plan_id, action_index=index, module=module,
+                      exit_code=result.returncode)
+        else:
+            raise SystemExit("Unsupported module. Refusing execution.")
+        if result.returncode:
+            raise SystemExit(f"{module} exited with status {result.returncode}; remaining actions cancelled.")
+        continue
+        if module in {"xsstrike", "dalfox"}:
             candidate_file = ROOT / "targets" / label / "recon" / "gf_xss.txt"
             if not candidate_file.is_file() or not candidate_file.stat().st_size:
                 raise SystemExit("XSS candidate file is missing or empty. Refusing execution.")
@@ -314,7 +422,7 @@ def execute_plan(plan_id):
         else:
             raise SystemExit("Unsupported module. Refusing execution.")
         audit("module_started", plan_id=plan_id, action_index=index, module=module, auth=auth)
-        result = subprocess.run(command, cwd=str(ROOT), env={**os.environ, "HUNT_ROOT": str(ROOT)})
+        result = subprocess.run(command, cwd=str(ROOT), env={**os.environ, "HUNT_ROOT": str(ROOT), "HUNT_STOP_FILE": str(configured_stop_file())})
         audit("module_finished", plan_id=plan_id, action_index=index, module=module,
               exit_code=result.returncode)
         if result.returncode:
