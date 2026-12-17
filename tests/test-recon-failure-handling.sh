@@ -129,8 +129,8 @@ check $([ "$STATUS" = "SUCCESS" ] && echo 0 || echo 1) "httpx clean zero-results
 # --- Normal success path still works end to end ---
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
 mkdir -p "$ROOT/targets/$LABEL/recon"
-printf 'https://sub1.fakecorp.test/old\\nhttps://outside.invalid/old\\n' > "$ROOT/targets/$LABEL/recon/urls.txt"
-printf 'https://sub1.fakecorp.test/xss\\nhttps://outside.invalid/xss\\n' > "$ROOT/targets/$LABEL/recon/gf_xss.txt"
+printf 'https://sub1.fakecorp.test/old\nhttps://outside.invalid/old\n' > "$ROOT/targets/$LABEL/recon/urls.txt"
+printf 'https://sub1.fakecorp.test/xss\nhttps://outside.invalid/xss\n' > "$ROOT/targets/$LABEL/recon/gf_xss.txt"
 CODE=0
 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_NORMAL" 2>&1 || CODE=$?
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "normal run: exits 0"
