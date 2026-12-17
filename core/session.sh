@@ -101,7 +101,7 @@ _hunt_session_normalize_host() {
   python3 - "$1" <<'PYEOF'
 import ipaddress, re, sys
 raw = sys.argv[1].strip().lower()
-if not raw or raw != sys.argv[1] or any(ch in raw for ch in "/\\?#@") or ":" in raw:
+if not raw or any(ch in raw for ch in "/\\?#@") or ":" in raw:
     raise SystemExit(1)
 if raw.endswith("."):
     raw = raw[:-1]
@@ -157,7 +157,10 @@ except json.JSONDecodeError:
     sys.stdout.write(raw)
     raise SystemExit(0)
 if not isinstance(payload, dict) or payload.get("version") != 1:
-    raise SystemExit("Encrypted session payload schema is invalid.")
+    if expected_host:
+        raise SystemExit("Legacy session has no encrypted host binding; log in again.")
+    sys.stdout.write(raw)
+    raise SystemExit(0)
 if payload.get("label") != expected_label:
     raise SystemExit("Encrypted session label binding does not match.")
 host = payload.get("host")
