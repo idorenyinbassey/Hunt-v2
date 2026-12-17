@@ -132,7 +132,15 @@ check $(! grep -q 'outside.invalid' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || ec
 FIRST_CODE=0
 FAKE_RECON_DELAY=2 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_CONCURRENT_FIRST" 2>&1 &
 FIRST_PID=$!
-sleep 0.3
+LOCK_ACQUIRED=0
+for attempt in {1..100}; do
+  for status_file in "$ROOT/private/locks/recon-$LABEL.status."*; do
+    [ -f "$status_file" ] && grep -qx "LOCKED" "$status_file" && LOCK_ACQUIRED=1
+  done
+  [ "$LOCK_ACQUIRED" -eq 1 ] && break
+  sleep 0.02
+done
+check "$((1-LOCK_ACQUIRED))" "workspace lock: first run acquired its lock before second launch"
 SECOND_CODE=0
 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_CONCURRENT_SECOND" 2>&1 || SECOND_CODE=$?
 wait "$FIRST_PID" || FIRST_CODE=$?
