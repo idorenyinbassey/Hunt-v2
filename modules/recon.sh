@@ -236,7 +236,7 @@ filter_scoped_urls() {
     [ -z "$url" ] && continue
     host="$(hunt_url_host "$url" 2>/dev/null)" || { skipped=$((skipped+1)); continue; }
     if hunt_scope_check "$host" >/dev/null 2>&1; then
-      printf '%s\\n' "$url" >> "$tmp"
+      printf '%s\n' "$url" >> "$tmp"
       kept=$((kept+1))
     else
       skipped=$((skipped+1))
