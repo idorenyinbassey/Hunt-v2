@@ -375,7 +375,8 @@ def session_exists(label, host):
             key, sep, value = line.partition("=")
             if sep:
                 metadata[key] = value
-        return metadata.get("label") == label and metadata.get("host") == host
+        return (metadata.get("label") == label and metadata.get("host") == host
+                and metadata.get("payload_version") == "1")
     except OSError:
         return False
 
