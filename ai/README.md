@@ -5,7 +5,7 @@ It is not a general-purpose agent and has no shell tool.
 
 ## Supported actions
 
-- **XSStrike**: uses the workspace's `gf_xss.txt` candidates.
+- **XSStrike**: uses the workspace's `gf_xss.txt` candidates, and is offered only when its script exists at the configured `XSSTRIKE_PATH` or one of the wrapper's documented default locations.
 - **Dalfox**: second XSS opinion using the same candidate list, when installed.
 - **SSTImap**: detection-only checks using `recon/urls.txt`, when installed.
 
@@ -33,8 +33,9 @@ in one mode-0600 JSON file under `private/ai/provider.json`, using an
 atomic replacement while a configuration lock is held. Existing legacy
 split-key configurations must be reconfigured before use.
 
-Provider redirects are rejected. Responses are limited to 1 MiB and the
-request has a bounded overall deadline. The provider receives only the
+Provider redirects are rejected. Responses are limited to 1 MiB; the same
+30-second overall deadline is applied to connection setup and each socket
+read, rather than restarting a short timeout for every response chunk. The provider receives only the
 normalized target hostname, counts of selected recon files, and the
 allowlisted module/auth choices needed to form a plan. It does not receive
 the workspace label, raw URLs, cookies, passwords, or decrypted session
