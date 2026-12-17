@@ -84,7 +84,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     AUTH_TMP="$(mktemp -d)"
     chmod 700 "$AUTH_TMP"
     trap 'rm -rf "$AUTH_TMP"; termux-wake-unlock 2>/dev/null || true' EXIT
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
+    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$DOM")" || hunt_fatal "Failed to decrypt session for '$T'"
     AUTH_HEADER_FILE="$AUTH_TMP/cookie.header"
     AUTH_SECRET_FILE="$AUTH_TMP/httpx-secrets.yaml"
     printf '%s\n' "$COOKIE_LINE" > "$AUTH_HEADER_FILE"
