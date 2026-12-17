@@ -243,7 +243,7 @@ def session_exists(label, host):
     if data_file.is_symlink() or meta_file.is_symlink() or not data_file.is_file() or not meta_file.is_file():
         return False
     try:
-        if meta_file.stat().st_size > 4096 or data_file.stat().st_size > 10 * 1024 * 1024:
+        if meta_file.stat().st_size > 4096 or data_file.stat().st_size <= 0 or data_file.stat().st_size > 10 * 1024 * 1024:
             return False
         metadata = {}
         for line in meta_file.read_text(encoding="utf-8").splitlines():
