@@ -120,6 +120,29 @@ except urllib.error.HTTPError:
 else:
     raise AssertionError("provider redirect was not rejected")
 
+class FakeResponse:
+    def __init__(self, chunks):
+        self.chunks = iter(chunks)
+    def read1(self, size):
+        return next(self.chunks, b"")
+assert module.read_bounded_response(FakeResponse([b"one", b"two"]), time.monotonic() + 1) == b"onetwo"
+try:
+    module.read_bounded_response(FakeResponse([b"1234"]), time.monotonic() + 1, max_bytes=3)
+except ValueError:
+    pass
+else:
+    raise AssertionError("oversized provider response was accepted")
+class SlowResponse:
+    def read1(self, size):
+        time.sleep(0.03)
+        return b"x"
+try:
+    module.read_bounded_response(SlowResponse(), time.monotonic() + 0.05, max_bytes=1000)
+except TimeoutError:
+    pass
+else:
+    raise AssertionError("provider overall deadline was not enforced")
+
 custom_stop = pathlib.Path(tmp) / "custom-stop"
 os.environ["HUNT_STOP_FILE"] = str(custom_stop)
 os.environ["BASH_ENV"] = "/tmp/should-not-be-forwarded"
