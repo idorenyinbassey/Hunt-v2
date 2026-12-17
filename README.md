@@ -296,6 +296,7 @@ module directly (`bash modules/recon.sh example.com acme`) is just as safe.
 20. Command injection testing (commix)
 21. SSTI testing (SSTImap)
 22. Login / authenticate target (auth.sh)
+23. HUNT AI (approved execution)
 0.  Exit
 ```
 
