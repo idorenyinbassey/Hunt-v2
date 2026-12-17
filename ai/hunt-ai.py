@@ -82,6 +82,8 @@ def filter_target_urls(source_file, approved_host, require_https=False):
 
 
 def audit(event, **fields):
+    if AI_DIR.is_symlink():
+        raise SystemExit("Private HUNT AI directory must not be a symlink.")
     AI_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
     record = {"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -128,6 +130,8 @@ def configure():
     if (not model or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment
             or not (parsed.scheme == "https" or (parsed.scheme == "http" and local))):
         raise SystemExit("Invalid provider configuration. Use HTTPS or localhost HTTP, no embedded credentials, and provide a model.")
+    if AI_DIR.is_symlink():
+        raise SystemExit("Private HUNT AI directory must not be a symlink.")
     AI_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
     lock_path = AI_DIR / "provider-config.lock"
@@ -351,6 +355,8 @@ def make_plan(label, host, auth_requested):
 
 
 def execute_plan(plan_id):
+    if AI_DIR.is_symlink() or PLANS.is_symlink():
+        raise SystemExit("Private HUNT AI plan directory must not be a symlink.")
     if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}", plan_id):
         raise SystemExit("Invalid plan ID.")
     path = PLANS / (plan_id + ".json")
