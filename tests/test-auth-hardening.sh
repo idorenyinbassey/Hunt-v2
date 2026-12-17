@@ -145,8 +145,16 @@ fi
 
 # Exercise session verification too: cookie data must be read from a private
 # header file, not interpolated into curl's command-line arguments.
-PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/auth.sh" "$LABEL" test >"$TEST_TMP/auth-test-output" 2>&1
-grep -q 'Session looks valid' "$TEST_TMP/auth-test-output" || { echo "FAIL: saved-session verification did not succeed"; exit 1; }
+if ! PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/auth.sh" "$LABEL" test >"$TEST_TMP/auth-test-output" 2>&1; then
+  echo "FAIL: saved-session verification command failed; transcript follows:"
+  cat "$TEST_TMP/auth-test-output"
+  exit 1
+fi
+grep -q 'Session looks valid' "$TEST_TMP/auth-test-output" || {
+  echo "FAIL: saved-session verification did not succeed; transcript follows:"
+  cat "$TEST_TMP/auth-test-output"
+  exit 1
+}
 
 [ "$(grep -c '^argv_clean=1$' "$FAKE_CURL_AUDIT")" -eq 4 ] || { echo "FAIL: a curl invocation exposed a credential or cookie in argv"; exit 1; }
 
