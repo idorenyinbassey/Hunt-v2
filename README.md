@@ -211,7 +211,10 @@ The session manager asks for the encryption passphrase when decrypting.
 Never paste passwords, cookies, authorization headers, or decrypted
 session contents into chat, screenshots, shell history, or reports.
 Sessions can expire or be revoked; verify again before an authenticated
-run. To remove a saved session when it is no longer needed, use menu
+run. The manual Session Manager's **set** action asks for an optional host
+binding; leave it blank only for a generic secret that will not be accepted
+by authenticated modules. Prefer the login workflow above for browser
+sessions. To remove a saved session when it is no longer needed, use menu
 option **2. Session manager** or:
 
 ```bash
