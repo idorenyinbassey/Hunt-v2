@@ -18,6 +18,32 @@ module.ROOT = pathlib.Path(tmp)
 module.AI_DIR = pathlib.Path(tmp) / "private" / "ai"
 module.PLANS = module.AI_DIR / "plans"
 module.AUDIT = module.AI_DIR / "audit.jsonl"
+module.CONFIG = module.AI_DIR / "provider.json"
+module.KEY_FILE = module.AI_DIR / "provider.key"
+module.AI_DIR.mkdir(parents=True)
+module.CONFIG.write_text('{"base_url":"https://api.example.test/v1","model":"test-model","api_key":"test-key"}', encoding="utf-8")
+module.CONFIG.chmod(0o600)
+assert module.load_config() == (
+    {"base_url": "https://api.example.test/v1", "model": "test-model", "api_key": "test-key"},
+    "test-key",
+)
+module.CONFIG.write_text('{"base_url":[],"model":"test-model","api_key":"test-key"}', encoding="utf-8")
+module.CONFIG.chmod(0o600)
+try:
+    module.load_config()
+except SystemExit:
+    pass
+else:
+    raise AssertionError("invalid provider config schema was accepted")
+module.CONFIG.write_text('{"base_url":"https://api.example.test/v1","model":"test-model"}', encoding="utf-8")
+module.CONFIG.chmod(0o600)
+module.KEY_FILE.write_text("stale-key", encoding="utf-8")
+try:
+    module.load_config()
+except SystemExit:
+    pass
+else:
+    raise AssertionError("legacy split provider key was accepted")
 
 module.scope_check("app.example.com")
 module.scope_check("child.wild.example.net")
