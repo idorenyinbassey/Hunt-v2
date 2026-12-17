@@ -198,7 +198,7 @@ if pty_pid == 0:
         )
         os._exit(rc)
     except BaseException as exc:
-        os.write(2, (str(exc) + "\\n").encode())
+        os.write(2, (str(exc) + "\n").encode())
         os._exit(1)
 
 pty_output = b""
@@ -211,7 +211,7 @@ while b"HUNT_PROMPT_READY" not in pty_output and time.monotonic() < deadline:
         except OSError:
             break
 assert b"HUNT_PROMPT_READY" in pty_output, "approved module did not reach its interactive prompt"
-os.write(pty_fd, b"approve\\n")
+os.write(pty_fd, b"approve\n")
 pty_status = None
 deadline = time.monotonic() + 8
 while pty_status is None and time.monotonic() < deadline:
