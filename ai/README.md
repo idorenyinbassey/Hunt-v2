@@ -57,8 +57,11 @@ to the configured provider.
 5. Type `APPROVE` to approve the displayed plan.
 
 The operator must have written authorization. Each action is revalidated
-against current scope, evidence, and session state. Authenticated sessions
-created before host-binding support must be recreated through
+against current scope, evidence, and session state. The age-encrypted session
+payload contains both the workspace label and host binding; editable metadata
+cannot change that binding. Authenticated URLs must use HTTPS on the standard
+port and match the exact encrypted host. Sessions created before encrypted
+host-binding support must be recreated through
 `modules/auth.sh <label> login`. A missing or mismatched session blocks
 authenticated planning and execution; it never silently falls back to
 unauthenticated mode.
