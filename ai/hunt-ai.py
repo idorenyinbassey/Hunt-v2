@@ -35,6 +35,8 @@ def normalize_hostname(raw):
         host = host[:-1]
     if not host or host.endswith("."):
         raise ValueError("invalid trailing dot")
+    if ":" in host:
+        raise ValueError("IPv6 literals are not supported by the current HUNT URL scope parser")
     try:
         return ipaddress.ip_address(host).compressed.lower()
     except ValueError:
