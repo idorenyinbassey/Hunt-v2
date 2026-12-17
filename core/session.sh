@@ -254,6 +254,6 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
     show)   session_show "$label" ;;
     get)    session_get "$label" "${3:-}" ;;
     delete) session_delete "$label" ;;
-    *) echo "Usage: session.sh <set|list|show|get|delete> [label] [host for set/get]"; exit 1 ;;
+    *) echo "Usage: session.sh <set|set-stdin|list|show|get|delete> [label] [host for set/set-stdin/get]"; exit 1 ;;
   esac
 fi
