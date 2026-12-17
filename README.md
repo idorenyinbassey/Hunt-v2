@@ -177,6 +177,13 @@ reconnaissance or scans:
   and passes them to the session manager.
 - Set an encryption passphrase when prompted by `age`. This passphrase
   protects the saved session and is not the website password.
+- Login, POST, and verification URLs must use HTTPS on the standard
+  port and the same hostname. Authenticated modules refuse cleartext or
+  alternate-port cookie transfer.
+- The session label and host are stored inside the age-encrypted payload.
+  The plaintext metadata file is only an index/display aid; editing its
+  host field cannot rebind the encrypted cookie. Older sessions created
+  before this binding must be recreated by logging in again.
 
 The equivalent command is:
 
