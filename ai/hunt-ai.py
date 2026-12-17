@@ -121,8 +121,10 @@ def filter_target_urls(source_file, approved_host, require_https=False):
     with source_file.open("r", encoding="utf-8", errors="replace") as stream:
         for raw in stream:
             value = raw.strip()
-            if not value or value.startswith("#") or re.search(r"[\x00-\x20\x7f]", value):
+            if not value or value.startswith("#") or len(value) > 8192 or re.search(r"[\x00-\x20\x7f]", value):
                 continue
+            if len(selected) >= 5000:
+                raise SystemExit("Candidate URL list exceeds the 5,000 URL analysis limit.")
             try:
                 parsed = urlsplit(value)
                 if parsed.scheme not in ({"https"} if require_https else {"http", "https"}) or not parsed.hostname:
@@ -148,6 +150,8 @@ def audit(event, **fields):
         raise SystemExit("Private HUNT AI directory must not be a symlink.")
     AI_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
+    if AUDIT.is_symlink():
+        raise SystemExit("HUNT AI audit log must not be a symlink.")
     record = {"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "event": event, **fields}
     fd = os.open(str(AUDIT), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
@@ -189,6 +193,10 @@ def configure():
     key = getpass.getpass("API key (leave blank for local/no-key provider): ").strip()
     parsed = urlparse(base)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    try:
+        _ = parsed.port
+    except ValueError:
+        raise SystemExit("Invalid provider port.")
     if (not model or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment
             or not (parsed.scheme == "https" or (parsed.scheme == "http" and local))):
         raise SystemExit("Invalid provider configuration. Use HTTPS or localhost HTTP, no embedded credentials, and provide a model.")
@@ -197,7 +205,7 @@ def configure():
     AI_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
     lock_path = AI_DIR / "provider-config.lock"
-    lock_fd = os.open(str(lock_path), os.O_WRONLY | os.O_CREAT, 0o600)
+    lock_fd = os.open(str(lock_path), os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
         fd, tmp_name = tempfile.mkstemp(prefix="provider.", suffix=".tmp", dir=str(AI_DIR))
@@ -394,6 +402,8 @@ def make_plan(label, host, auth_requested):
     envelope = {"plan_id": plan_id, "created_at": time.time(), "target": host,
                 "label": label, "scope_checked": True, "auth_requested": bool(auth_requested), "actions": proposal["actions"],
                 "summary": proposal["summary"]}
+    if AI_DIR.is_symlink() or PLANS.is_symlink():
+        raise SystemExit("Private HUNT AI plan directory must not be a symlink.")
     PLANS.mkdir(parents=True, exist_ok=True)
     os.chmod(PLANS.parent, 0o700)
     os.chmod(PLANS, 0o700)
@@ -436,7 +446,7 @@ def execute_plan(plan_id):
     validate_label(label)
     host = normalize_target_host(host)
     scope_check(host)
-    if not plan.get("scope_checked") or not isinstance(plan.get("actions"), list) or len(plan["actions"]) > 3:
+    if plan.get("scope_checked") is not True or not isinstance(plan.get("actions"), list) or len(plan["actions"]) > 3:
         raise SystemExit("Plan metadata is invalid.")
     consumed = PLANS / (plan_id + ".executed")
     if consumed.exists():
@@ -468,6 +478,8 @@ def execute_plan(plan_id):
         print("Declined. Nothing was executed.")
         return
     lock_dir = AI_DIR / "workspace-locks"
+    if lock_dir.is_symlink():
+        raise SystemExit("Workspace lock directory must not be a symlink.")
     lock_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
     os.chmod(lock_dir, 0o700)
