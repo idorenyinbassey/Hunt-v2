@@ -87,7 +87,7 @@ fi
 if [ "$AUTHFLAG" = "1" ]; then
   SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
   SESSION_DATA="$ROOT/private/sessions/data/$T.age"
-  [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated testing requires a complete saved session. Run modules/auth.sh $T login again."
+  [ ! -L "$SESSION_META" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated testing requires a complete saved session. Run modules/auth.sh $T login again."
   SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
   [ -n "$SESSION_HOST" ] || hunt_fatal "Saved session has no host binding. Re-authenticate this target."
   while IFS= read -r URL; do
