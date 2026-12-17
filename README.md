@@ -725,11 +725,13 @@ must use HTTPS; redirects are rejected and responses are size/time limited.
 Provider credentials are stored together in one private configuration file.
 
 Before an approved scan, HUNT AI filters candidates to the exact approved
-hostname. Authenticated execution requires an HTTPS URL list and an
+hostname. Authenticated execution requires HTTPS candidate URLs and an
 encrypted session bound to that exact login hostname. Sessions created
 before host binding must be recreated through the login menu. Missing or
 mismatched sessions are refused; they never trigger an unauthenticated
 fallback. Concurrent AI runs for the same workspace are serialized.
+The emergency STOP menu also honors `HUNT_STOP_FILE` and interrupts an
+active AI child process when that file appears.
 
 See [`ai/README.md`](ai/README.md) for the full security boundary and
 limitations. HUNT AI remains experimental; review every plan and manually
