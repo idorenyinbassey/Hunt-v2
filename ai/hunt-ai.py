@@ -209,7 +209,7 @@ def session_exists(label, host):
 def context_for(label, host, auth_requested):
     recon = ROOT / "targets" / label / "recon"
     counts = {}
-    for name in ("subs.txt", "live.txt", "urls.txt", "gf_xss.txt", "gf_sqli.txt", "nuclei.txt"):
+    for name in ("urls.txt", "gf_xss.txt"):
         path = recon / name
         try:
             if path.is_symlink() or not path.is_file() or path.stat().st_size > 5 * 1024 * 1024:
@@ -240,7 +240,7 @@ def context_for(label, host, auth_requested):
             *([{"module": "dalfox", "auth": True}]
               if counts["gf_xss.txt"] > 0 and auth_requested and bound_session and shutil.which("dalfox") else []),
             *([{"module": "sstimap", "auth": False}]
-              if counts["urls.txt"] > 0 and sstimap_path and Path(sstimap_path).is_file() else []),
+              if counts["urls.txt"] > 0 and sstimap_path and Path(sstimap_path).is_file() and not Path(sstimap_path).is_symlink() else []),
             *([{"module": "sstimap", "auth": True}]
               if counts["urls.txt"] > 0 and auth_requested and bound_session and sstimap_path and Path(sstimap_path).is_file() else []),
         ],
