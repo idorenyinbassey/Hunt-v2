@@ -9,7 +9,7 @@ export HUNT_SCOPE_FILE="$TMP/scope.txt"
 printf '%s\n' 'app.example.com' '*.wild.example.net' > "$HUNT_SCOPE_FILE"
 
 python3 - "$ROOT/ai/hunt-ai.py" "$TMP" <<'PY'
-import importlib.util, pathlib, sys, urllib.error, os, threading, time
+import importlib.util, pathlib, sys, urllib.error, os, time
 script, tmp = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("hunt_ai", script)
 module = importlib.util.module_from_spec(spec)
@@ -179,13 +179,13 @@ assert child_env["PATH"] == os.environ["PATH"]
 assert child_env["HUNT_STOP_FILE"] == str(custom_stop)
 assert module.configured_stop_file() == custom_stop
 assert module.run_with_stop([sys.executable, "-c", "pass"], os.environ.copy()) == 0
-def activate_stop():
+stopper = os.fork()
+if stopper == 0:
     time.sleep(0.4)
     custom_stop.write_text("STOP", encoding="utf-8")
-thread = threading.Thread(target=activate_stop)
-thread.start()
+    os._exit(0)
 stop_code = module.run_with_stop([sys.executable, "-c", "import time; time.sleep(15)"], os.environ.copy())
-thread.join()
+os.waitpid(stopper, 0)
 assert stop_code != 0, "configured STOP file did not interrupt a running child process"
 custom_stop.unlink()
 
