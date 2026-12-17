@@ -87,9 +87,6 @@ PYEOF
     unset COOKIE_LINE
     chmod 600 "$COOKIE_JAR"
     AUTH_STATUS="enabled"
-  else
-    hunt_fatal "--auth requested but no host-bound session exists for '$T'. Run modules/auth.sh $T login; refusing unauthenticated fallback."
-  fi
 fi
 
 echo "=============================================="
