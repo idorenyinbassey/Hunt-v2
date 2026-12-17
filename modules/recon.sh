@@ -266,8 +266,37 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   # Crawl/scan what THIS run actually verified live, not the cumulative
   # live.txt -- a host from an earlier run that's no longer resolving/live
   # shouldn't still get crawled or nuclei'd today.
-  run_piped_step "Crawling (katana)" 0 -- \
-    'katana -list live_this_run.txt -d 2 -jc -silent -rl "$RL" -c 10 | anew urls.txt'
+  KATANA_SCOPE_FILE="$STAGE_DIR/scope.regex"
+  python3 - "$ROOT/config/scope.txt" "$KATANA_SCOPE_FILE" <<'PYEOF'
+import re, sys
+source, destination = sys.argv[1:]
+patterns = []
+with open(source, encoding="utf-8", errors="replace") as stream:
+    for raw in stream:
+        entry = raw.split("#", 1)[0].strip().lower()
+        if not entry:
+            continue
+        wildcard = entry.startswith("*.")
+        host = entry[2:] if wildcard else entry
+        try:
+            host = host.encode("idna").decode("ascii")
+        except UnicodeError:
+            continue
+        labels = host.split(".")
+        if not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part) for part in labels):
+            continue
+        host_re = (r"(?:[a-z0-9-]+\\.)+" if wildcard else "") + re.escape(host)
+        patterns.append(r"^https?://" + host_re + r"(?::[0-9]+)?(?:/|$)")
+with open(destination, "w", encoding="utf-8") as output:
+    output.write("\\n".join(patterns) + ("\\n" if patterns else ""))
+PYEOF
+  chmod 600 "$KATANA_SCOPE_FILE"
+  if [ -s "$KATANA_SCOPE_FILE" ] && katana -h scope 2>&1 | grep -q -- '-cs'; then
+    run_piped_step "Crawling (katana)" 0 -- \
+      'katana -list live_this_run.txt -d 2 -jc -silent -rl "$RL" -c 10 -cs "$KATANA_SCOPE_FILE" | anew urls.txt'
+  else
+    hunt_warn "Katana lacks usable explicit scope support; skipping crawler rather than risking out-of-scope requests."
+  fi
   sort -u urls.txt -o urls.txt 2>/dev/null || true
 
   hunt_info "Interesting params (gf)"
