@@ -107,6 +107,7 @@ case "$ACTION" in
     [ -n "${TEST_URL:-}" ] || { echo "No TEST_URL saved; run login first."; exit 1; }
     TEST_HOST="$(auth_url_host "$TEST_URL")" || hunt_fatal "Invalid verification URL: use an absolute http(s) URL without user-info."
     hunt_scope_require "$TEST_HOST"
+    [ "$TEST_HOST" = "$LOGIN_HOST" ] || hunt_fatal "Verification URL must use the same host as the login session."
     umask 077
     TEST_TMP="$(mktemp -d)"
     chmod 700 "$TEST_TMP"
@@ -171,6 +172,7 @@ POST_HOST="$(auth_url_host "$LOGIN_POST")" || hunt_fatal "Invalid login POST URL
 # Independent scope check, before a single byte is sent anywhere.
 hunt_scope_require "$LOGIN_HOST"
 hunt_scope_require "$POST_HOST"
+[ "$LOGIN_HOST" = "$POST_HOST" ] || hunt_fatal "Login page and POST URL must use the same host so the saved session can be host-bound safely."
 
 read -r -p "Username field name [${USER_FIELD:-username}]: " IN
 USER_FIELD="${IN:-${USER_FIELD:-username}}"
@@ -266,7 +268,7 @@ COOKIE_LINE="Cookie: $COOKIE_STR"
 unset COOKIE_STR
 
 hunt_info "Encrypting session for storage (you'll be asked for an encryption passphrase)"
-printf '%s\n' "$COOKIE_LINE" | bash "$ROOT/core/session.sh" set-stdin "$T"
+printf '%s\n' "$COOKIE_LINE" | bash "$ROOT/core/session.sh" set-stdin "$T" "$LOGIN_HOST"
 unset COOKIE_LINE
 # trap above wipes the plaintext jar/html files on exit.
 
