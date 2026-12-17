@@ -29,7 +29,7 @@ export HUNT_TEST_SECRET="$SECRET_VALUE" HUNT_TEST_PASSPHRASE="$PASSPHRASE"
 
 expect -c '
   set timeout 15
-  spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" set "$env(HUNT_TEST_LABEL)"
+  spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" set "$env(HUNT_TEST_LABEL)" example.test
   expect "Secret: "
   send "$env(HUNT_TEST_SECRET)\r"
   expect -re "(?i).*passphrase.*:"
@@ -56,6 +56,46 @@ check $([ "$PERM" = "600" ] && echo 0 || echo 1) "set: ciphertext file has 600 p
 
 SHOW_OUT="$(HUNT_TEST_ROOT="$TEST_ROOT" bash -c 'source "$HUNT_TEST_ROOT/core/common.sh"; source "$HUNT_TEST_ROOT/core/logging.sh"; HUNT_ROOT="$HUNT_TEST_ROOT"; source "$HUNT_TEST_ROOT/core/session.sh"; session_show "$HUNT_TEST_LABEL"')"
 check $(printf '%s' "$SHOW_OUT" | grep -q "^label=$LABEL$" && echo 0 || echo 1) "show: metadata contains the label"
+check $(printf '%s' "$SHOW_OUT" | grep -q '^host=example.test
+LIST_OUT="$(HUNT_TEST_ROOT="$TEST_ROOT" bash -c 'HUNT_ROOT="$HUNT_TEST_ROOT"; source "$HUNT_TEST_ROOT/core/common.sh"; source "$HUNT_TEST_ROOT/core/logging.sh"; source "$HUNT_TEST_ROOT/core/session.sh"; session_list')"
+check $(printf '%s' "$LIST_OUT" | grep -qx "$LABEL" && echo 0 || echo 1) "list: shows the stored label"
+
+# Decrypt with the expected host and verify that changing editable metadata
+# cannot change the host stored inside the encrypted payload.
+GET_OUT="$(mktemp)"
+WRONG_HOST_OUT="$(mktemp)"
+expect -c '
+  set timeout 15
+  spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" get "$env(HUNT_TEST_LABEL)" example.test
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_TEST_PASSPHRASE)\\r"
+  expect -exact "$env(HUNT_TEST_SECRET)"
+  expect eof
+' >"$GET_OUT" 2>&1
+check $(grep -q "$SECRET_VALUE" "$GET_OUT" && echo 0 || echo 1) "get: encrypted payload decrypts for its bound host"
+
+sed -i 's/^host=.*/host=other.test/' "$METAFILE"
+if expect -c '
+  set timeout 15
+  spawn bash "$env(HUNT_TEST_ROOT)/core/session.sh" get "$env(HUNT_TEST_LABEL)" other.test
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_TEST_PASSPHRASE)\\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$WRONG_HOST_OUT" 2>&1; then
+  check 1 "get: editing metadata cannot rebind the encrypted session"
+else
+  check 0 "get: editing metadata cannot rebind the encrypted session"
+fi
+
+rm -f "$GET_OUT" "$WRONG_HOST_OUT"
+
+rm -f "$SET_OUT" "$DELETE_OUT"
+echo
+echo "session tests: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]
+ && echo 0 || echo 1) "show: metadata displays the host binding"
 LIST_OUT="$(HUNT_TEST_ROOT="$TEST_ROOT" bash -c 'HUNT_ROOT="$HUNT_TEST_ROOT"; source "$HUNT_TEST_ROOT/core/common.sh"; source "$HUNT_TEST_ROOT/core/logging.sh"; source "$HUNT_TEST_ROOT/core/session.sh"; session_list')"
 check $(printf '%s' "$LIST_OUT" | grep -qx "$LABEL" && echo 0 || echo 1) "list: shows the stored label"
 
