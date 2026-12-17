@@ -84,6 +84,19 @@ if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
   hunt_fatal "Refusing to run: $URLFILE contains host(s) not in scope: ${BAD_HOSTS[*]}"
 fi
 
+if [ "$AUTHFLAG" = "1" ]; then
+  SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
+  SESSION_DATA="$ROOT/private/sessions/data/$T.age"
+  [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated testing requires a complete saved session. Run modules/auth.sh $T login again."
+  SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
+  [ -n "$SESSION_HOST" ] || hunt_fatal "Saved session has no host binding. Re-authenticate this target."
+  while IFS= read -r URL; do
+    [ -z "$URL" ] && continue
+    URL_HOST="$(hunt_url_host "$URL")" || hunt_fatal "Invalid URL in authenticated candidate list."
+    [ "$URL_HOST" = "$SESSION_HOST" ] || hunt_fatal "Authenticated URL host '$URL_HOST' does not match session host '$SESSION_HOST'."
+  done < "$URLFILE"
+fi
+
 # SSTImap has no documented cookie-file flag. Keep the cookie in a
 # mode-600 private file, then inject it into Python's in-memory sys.argv
 # through runpy. The OS process command line contains only file paths.
