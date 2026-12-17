@@ -134,6 +134,7 @@ META="$ROOT/private/sessions/metadata/$LABEL.meta"
 [ -f "$CONFIG" ] || { echo "FAIL: auth config was not created"; exit 1; }
 [ -f "$SESSION" ] || { echo "FAIL: encrypted session file was not created"; exit 1; }
 [ -f "$META" ] || { echo "FAIL: session metadata was not created"; exit 1; }
+grep -qx "host=example.test" "$META" || { echo "FAIL: session metadata is not bound to the login host"; exit 1; }
 [ "$(stat -c '%a' "$CONFIG")" = "600" ] || { echo "FAIL: auth config permissions are not 600"; exit 1; }
 [ "$(stat -c '%a' "$SESSION")" = "600" ] || { echo "FAIL: session permissions are not 600"; exit 1; }
 
