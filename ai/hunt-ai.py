@@ -116,7 +116,9 @@ def filter_target_urls(source_file, approved_host, require_https=False):
     from urllib.parse import urlsplit, urlunsplit
     selected = []
     seen = set()
-    if source_file.is_symlink() or not source_file.is_file() or source_file.stat().st_size > 5 * 1024 * 1024:
+    if (source_file.is_symlink() or source_file.parent.is_symlink()
+            or source_file.parent.parent.is_symlink() or source_file.parent.parent.parent.is_symlink()
+            or not source_file.is_file() or source_file.stat().st_size > 5 * 1024 * 1024):
         raise SystemExit("Candidate URL file is unsafe or exceeds the 5 MiB limit.")
     with source_file.open("r", encoding="utf-8", errors="replace") as stream:
         for raw in stream:
@@ -277,7 +279,11 @@ def session_exists(label, host):
 
 
 def context_for(label, host, auth_requested):
-    recon = ROOT / "targets" / label / "recon"
+    targets_root = ROOT / "targets"
+    workspace_dir = targets_root / label
+    recon = workspace_dir / "recon"
+    if targets_root.is_symlink() or workspace_dir.is_symlink() or recon.is_symlink():
+        raise SystemExit("Target workspace path must not contain symlinked directories.")
     counts = {}
     for name in ("urls.txt", "gf_xss.txt"):
         path = recon / name
