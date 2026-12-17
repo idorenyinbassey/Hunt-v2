@@ -701,3 +701,43 @@ keeping, the path moved from `~/hunt/targets/<label>/` to
 
 Built by Idorenyin Bassey.
 [github.com/idorenyinbassey/mobile-pentest-toolkit](https://github.com/idorenyinbassey/mobile-pentest-toolkit)
+
+
+## HUNT AI (approved execution preview)
+
+HUNT AI is an optional execution assistant. It proposes a small, structured
+plan and can dispatch only explicitly allowlisted existing HUNT modules.
+The model never receives arbitrary shell access and cannot supply command
+strings, URLs, flags, or executable paths.
+
+### Configure a provider
+
+    bash ai/hunt-ai.sh configure
+
+The controller accepts an OpenAI-compatible chat-completions endpoint.
+Use HTTPS for remote providers; plain HTTP is accepted only for localhost
+(e.g. a local Ollama-compatible service). The API key is stored separately
+under private/ai/ with restrictive permissions. That directory is
+gitignored. Do not commit provider credentials.
+
+### Propose and approve a plan
+
+    bash ai/hunt-ai.sh plan example.com example.com
+    bash ai/hunt-ai.sh execute <plan-id>
+
+Add --auth to the plan command only when authenticated testing is
+authorized and a saved session exists for the same target label. The
+controller sends the provider the target hostname, workspace label,
+session-presence boolean, and counts of selected recon files; it does not
+send cookies, passwords, raw session contents, or URL lists.
+
+The first execution slice supports only the existing recon and XSStrike
+modules. XSStrike is offered only when the workspace has a non-empty
+gf_xss.txt. The model cannot add modules or arguments. Review the exact
+plan and type APPROVE to dispatch it. Existing module-level scope, STOP,
+and confirmation checks remain in force. Plans are one-use; failed or
+interrupted plans must be recreated rather than replayed.
+
+Plans and an append-only local audit log are stored under the gitignored
+private/ai/ directory. HUNT AI is experimental: inspect every plan,
+follow written program rules, and manually validate scanner results.
