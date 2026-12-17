@@ -56,7 +56,7 @@ for host in ("outside.example.net", "wild.example.net", "app.example.com.evil.te
         raise AssertionError(f"out-of-scope host passed: {host}")
 
 assert module.normalize_target_host("https://APP.example.com/") == "app.example.com"
-for target in ("https://app.example.com/path", "https://u:p@app.example.com", "app.example.com?q=x"):
+for target in ("https://app.example.com/path", "https://u:p@app.example.com", "app.example.com?q=x", "https://bad..example.com", "https://-bad.example.com", "https://example.com..", "https://[::1]/"):
     try:
         module.normalize_target_host(target)
     except SystemExit:
