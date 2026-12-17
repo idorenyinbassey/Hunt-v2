@@ -31,7 +31,7 @@ def normalize_target_host(target):
         parsed = urlparse(target if "://" in target else "https://" + target)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
             raise ValueError("invalid target")
-        if parsed.path not in {"", "/"} or parsed.query or parsed.fragment or parsed.port not in {None, 80, 443}:
+        if parsed.path not in {"", "/"} or parsed.query or parsed.fragment or (parsed.port is not None and parsed.port != (443 if parsed.scheme == "https" else 80)):
             raise ValueError("target must be a hostname without path, query, fragment, or custom port")
         host = parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".")
         if not host or ":" in host:
@@ -42,7 +42,7 @@ def normalize_target_host(target):
 
 
 def terminal_safe(value):
-    return re.sub(r"[\x00-\x1f\x7f\x1b]", " ", str(value))[:1500]
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", str(value))[:1500]
 
 
 def configured_stop_file():
@@ -67,9 +67,11 @@ def filter_target_urls(source_file, approved_host, require_https=False):
                     continue
                 if parsed.username is not None or parsed.password is not None:
                     continue
-                if parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".") != approved_host:
+                if parsed.hostname.endswith(".") or parsed.hostname.encode("idna").decode("ascii").lower() != approved_host:
                     continue
-                _ = parsed.port
+                port = parsed.port
+                if port is not None and port != (443 if parsed.scheme == "https" else 80):
+                    continue
                 normalized = urlunsplit(parsed)
                 if normalized not in seen:
                     seen.add(normalized)
@@ -308,9 +310,9 @@ def validate_plan(proposal, context):
         reason = action.get("reason", "")
         if not isinstance(reason, str):
             raise SystemExit("AI action reason must be text.")
-        reason = re.sub(r"[\x00-\x1f\x7f]", " ", reason)[:500]
+        reason = re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", reason)[:500]
         clean.append({"module": module, "auth": auth, "reason": reason})
-    safe_summary = re.sub(r"[\x00-\x1f\x7f]", " ", proposal["summary"])[:1500]
+    safe_summary = re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", proposal["summary"])[:1500]
     return {"summary": safe_summary, "actions": clean}
 
 
