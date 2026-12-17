@@ -9,7 +9,7 @@ export HUNT_SCOPE_FILE="$TMP/scope.txt"
 printf '%s\n' 'app.example.com' '*.wild.example.net' > "$HUNT_SCOPE_FILE"
 
 python3 - "$ROOT/ai/hunt-ai.py" "$TMP" <<'PY'
-import importlib.util, pathlib, sys, urllib.error
+import importlib.util, pathlib, sys, urllib.error, os, threading, time
 script, tmp = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("hunt_ai", script)
 module = importlib.util.module_from_spec(spec)
@@ -118,6 +118,20 @@ except urllib.error.HTTPError:
     pass
 else:
     raise AssertionError("provider redirect was not rejected")
+
+custom_stop = pathlib.Path(tmp) / "custom-stop"
+os.environ["HUNT_STOP_FILE"] = str(custom_stop)
+assert module.configured_stop_file() == custom_stop
+assert module.run_with_stop([sys.executable, "-c", "pass"], os.environ.copy()) == 0
+def activate_stop():
+    time.sleep(0.4)
+    custom_stop.write_text("STOP", encoding="utf-8")
+thread = threading.Thread(target=activate_stop)
+thread.start()
+stop_code = module.run_with_stop([sys.executable, "-c", "import time; time.sleep(15)"], os.environ.copy())
+thread.join()
+assert stop_code != 0, "configured STOP file did not interrupt a running child process"
+custom_stop.unlink()
 
 module.validate_label("app.example.com")
 for label in ("../escape", "/tmp/x", "bad label"):
