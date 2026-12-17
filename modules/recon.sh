@@ -289,7 +289,7 @@ if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
   # live.txt -- a host from an earlier run that's no longer resolving/live
   # shouldn't still get crawled or nuclei'd today.
   KATANA_SCOPE_FILE="$STAGE_DIR/scope.regex"
-  python3 - "$ROOT/config/scope.txt" "$KATANA_SCOPE_FILE" <<'PYEOF'
+  python3 - "$HUNT_SCOPE_FILE" "$KATANA_SCOPE_FILE" <<'PYEOF'
 import re, sys
 source, destination = sys.argv[1:]
 patterns = []
