@@ -170,7 +170,9 @@ def load_config():
         cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise SystemExit("Provider configuration is unreadable; reconfigure it.") from exc
-    base = cfg.get("base_url", "").rstrip("/")
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("base_url"), str):
+        raise SystemExit("Provider configuration schema is invalid; reconfigure it.")
+    base = cfg["base_url"].rstrip("/")
     parsed = urlparse(base)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
     try:
@@ -180,11 +182,13 @@ def load_config():
     if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
             or parsed.path.endswith("/") or parsed.scheme != "https" and not (parsed.scheme == "http" and local)):
         raise SystemExit("Provider URL must use HTTPS (or localhost HTTP) and contain no credentials, query, or fragment.")
-    if not cfg.get("model"):
-        raise SystemExit("Provider model is missing. Reconfigure the provider.")
-    if CONFIG.is_symlink() or "api_key" not in cfg and KEY_FILE.exists():
+    if not isinstance(cfg.get("model"), str) or not cfg["model"].strip():
+        raise SystemExit("Provider model is missing or invalid. Reconfigure the provider.")
+    if "api_key" in cfg and not isinstance(cfg["api_key"], str):
+        raise SystemExit("Provider API key has an invalid type. Reconfigure the provider.")
+    if "api_key" not in cfg and KEY_FILE.exists():
         raise SystemExit("Legacy split provider credentials detected. Reconfigure HUNT AI before using it.")
-    return cfg, str(cfg.get("api_key", ""))
+    return cfg, cfg.get("api_key", "")
 
 
 def configure():
@@ -199,7 +203,7 @@ def configure():
         _ = parsed.port
     except ValueError:
         raise SystemExit("Invalid provider port.")
-    if (not model or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment
+    if (not model or not parsed.hostname or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment
             or not (parsed.scheme == "https" or (parsed.scheme == "http" and local))):
         raise SystemExit("Invalid provider configuration. Use HTTPS or localhost HTTP, no embedded credentials, and provide a model.")
     if AI_DIR.is_symlink():
