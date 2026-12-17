@@ -28,6 +28,7 @@ EOF
 cat > "$FAKEBIN/dnsx" << 'EOF'
 #!/bin/bash
 LF=""; while [ $# -gt 0 ]; do [ "$1" = "-l" ] && LF="$2"; shift; done
+cp "$LF" "$FAKE_DNSX_INPUT_CAPTURE"
 cat "$LF"; exit 0
 EOF
 cat > "$FAKEBIN/httpx" << 'EOF'
@@ -42,7 +43,7 @@ exit 0
 EOF
 cat > "$FAKEBIN/gau" << 'EOF'
 #!/bin/bash
-echo "http://sub1.${@: -1}/page"; exit 0
+echo "http://sub1.${@: -1}/page"; echo "https://outside.invalid/archive"; exit 0
 EOF
 cat > "$FAKEBIN/katana" << 'EOF'
 #!/bin/bash
@@ -76,7 +77,8 @@ OUT_CRASH="$(mktemp)"
 OUT_EMPTY="$(mktemp)"
 OUT_NORMAL="$(mktemp)"
 FAKE_KATANA_SCOPE_CAPTURE="$(mktemp)"
-export FAKE_KATANA_SCOPE_CAPTURE
+FAKE_DNSX_INPUT_CAPTURE="$(mktemp)"
+export FAKE_KATANA_SCOPE_CAPTURE FAKE_DNSX_INPUT_CAPTURE
 # scope.txt is operator data and may be absent on a fresh checkout.
 # Serialize access so concurrent test processes cannot overwrite each
 # other's scope snapshots. mkdir is an atomic lock on Termux and Linux.
@@ -101,7 +103,7 @@ cleanup() {
   [ -z "$SCOPE_BACKUP" ] || rm -f "$SCOPE_BACKUP"
   rmdir "$LOCK_DIR" 2>/dev/null || true
   rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL" "$FAKEBIN"
-  rm -f "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL" "$FAKE_KATANA_SCOPE_CAPTURE"
+  rm -f "$OUT_CRASH" "$OUT_EMPTY" "$OUT_NORMAL" "$FAKE_KATANA_SCOPE_CAPTURE" "$FAKE_DNSX_INPUT_CAPTURE"
 }
 trap cleanup EXIT
 
@@ -126,12 +128,17 @@ check $([ "$STATUS" = "SUCCESS" ] && echo 0 || echo 1) "httpx clean zero-results
 
 # --- Normal success path still works end to end ---
 rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL"
+mkdir -p "$ROOT/targets/$LABEL/recon"
+printf 'https://sub1.fakecorp.test/old\\nhttps://outside.invalid/old\\n' > "$ROOT/targets/$LABEL/recon/urls.txt"
+printf 'https://sub1.fakecorp.test/xss\\nhttps://outside.invalid/xss\\n' > "$ROOT/targets/$LABEL/recon/gf_xss.txt"
 CODE=0
 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" >"$OUT_NORMAL" 2>&1 || CODE=$?
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "normal run: exits 0"
 LIVECOUNT=$([ -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && wc -l < "$ROOT/targets/$LABEL/recon/live_this_run.txt" || echo 0)
 check $([ "$LIVECOUNT" -eq 3 ] && echo 0 || echo 1) "normal run: live_this_run.txt has the 3 expected hosts (got $LIVECOUNT)"
 check $(! grep -q "outside.invalid" "$ROOT/targets/$LABEL/recon/resolved.txt" "$ROOT/targets/$LABEL/recon/live_this_run.txt" 2>/dev/null && echo 0 || echo 1) "normal run: out-of-scope discovered host is filtered before DNS/HTTP probes"
+check $(! grep -q "outside.invalid" "$FAKE_DNSX_INPUT_CAPTURE" && echo 0 || echo 1) "normal run: DNS resolver never receives out-of-scope discovered host"
+check $(! grep -q "outside.invalid" "$ROOT/targets/$LABEL/recon/urls.txt" "$ROOT/targets/$LABEL/recon/gf_xss.txt" 2>/dev/null && echo 0 || echo 1) "normal run: archived and cumulative GF URLs are filtered to current scope"
 check $(grep -Fq '^https?://fakecorp\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives exact-host scope regex"
 check $(grep -Fq '^https?://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+fakecorp\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives explicit wildcard subdomain scope"
 check $(! grep -q 'outside.invalid' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana scope excludes out-of-scope hosts"
