@@ -213,6 +213,42 @@ if stopper == 0:
 stop_code = module.run_with_stop([sys.executable, "-c", "import time; time.sleep(15)"], child_env)
 os.waitpid(stopper, 0)
 assert stop_code != 0, "configured STOP file did not interrupt a running child process"
+
+# Ctrl+C must also reap a child that deliberately ignores SIGINT.
+interrupt_pid_file = pathlib.Path(tmp) / "interrupt-child.pid"
+original_sleep = time.sleep
+interrupt_triggered = [False]
+def trigger_keyboard_interrupt(seconds):
+    if not interrupt_pid_file.exists():
+        original_sleep(0.02)
+        return
+    if not interrupt_triggered[0]:
+        interrupt_triggered[0] = True
+        raise KeyboardInterrupt
+    original_sleep(seconds)
+time.sleep = trigger_keyboard_interrupt
+try:
+    try:
+        module.run_with_stop([
+            sys.executable, "-c",
+            "import os,signal,sys,time; signal.signal(signal.SIGINT, signal.SIG_IGN); "
+            "open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(30)",
+            str(interrupt_pid_file),
+        ], child_env)
+    except KeyboardInterrupt:
+        pass
+    else:
+        raise AssertionError("Ctrl+C was not propagated to the caller")
+finally:
+    time.sleep = original_sleep
+assert interrupt_triggered[0] and interrupt_pid_file.exists()
+interrupt_child_pid = int(interrupt_pid_file.read_text(encoding="utf-8"))
+try:
+    os.kill(interrupt_child_pid, 0)
+except ProcessLookupError:
+    pass
+else:
+    raise AssertionError("Ctrl+C left a child scanner running after controller exit")
 custom_stop.unlink()
 
 pty_pid, pty_fd = pty.fork()
