@@ -162,7 +162,15 @@ class FakeResponse:
         self.chunks = iter(chunks)
     def read1(self, size):
         return next(self.chunks, b"")
-assert module.read_bounded_response(FakeResponse([b"one", b"two"]), time.monotonic() + 1) == b"onetwo"
+class FakeSocket:
+    def __init__(self):
+        self.timeouts = []
+    def settimeout(self, value):
+        self.timeouts.append(value)
+fake_socket = FakeSocket()
+assert module.read_bounded_response(FakeResponse([b"one", b"two"]), time.monotonic() + 1, socket_obj=fake_socket) == b"onetwo"
+assert len(fake_socket.timeouts) == 3 and all(0 < value <= 1 for value in fake_socket.timeouts)
+assert fake_socket.timeouts[0] >= fake_socket.timeouts[-1]
 try:
     module.read_bounded_response(FakeResponse([b"1234"]), time.monotonic() + 1, max_bytes=3)
 except ValueError:
