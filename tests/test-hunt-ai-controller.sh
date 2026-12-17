@@ -98,7 +98,7 @@ data.unlink()
 assert not module.session_exists("app", "app.example.com")
 
 try:
-    module.NoRedirect().redirect_request(None, None, 302, "Found", {}, "https://evil.test/")
+    module.NoRedirect().redirect_request(type("Request", (), {"full_url": "https://provider.test/v1/chat/completions"})(), None, 302, "Found", {}, "https://evil.test/")
 except urllib.error.HTTPError:
     pass
 else:
