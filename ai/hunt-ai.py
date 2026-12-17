@@ -99,6 +99,16 @@ def run_with_stop(command, env):
                 foreground_transferred = True
             except OSError as exc:
                 try:
+                    waited, status = os.waitpid(pid, os.WNOHANG)
+                except ChildProcessError:
+                    waited = 0
+                    status = 0
+                if waited == pid:
+                    if os.WIFEXITED(status):
+                        return os.WEXITSTATUS(status)
+                    if os.WIFSIGNALED(status):
+                        return 128 + os.WTERMSIG(status)
+                try:
                     os.killpg(pid, signal.SIGINT)
                     os.killpg(pid, signal.SIGCONT)
                 except ProcessLookupError:
