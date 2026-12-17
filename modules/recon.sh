@@ -223,6 +223,163 @@ filter_scoped_hosts() {
   done < "$file"
   mv -f "$tmp" "$file"
 }
+
+# Archive and crawl URL lists are cumulative too. Remove stale or out-of-scope
+# records before they can poison gf candidate files or cause whole-file rejects.
+filter_scoped_urls() {
+  local file="$1" tmp url host kept=0 skipped=0
+  [ -f "$file" ] || return 0
+  tmp="$(mktemp "${file}.url-scope.XXXXXX")"
+  chmod 600 "$tmp"
+  while IFS= read -r url || [ -n "$url" ]; do
+    url="${url%filter_scoped_hosts subs.txt
+SUBCOUNT_RUN=$(wc -l < subs.txt 2>/dev/null || echo 0)
+echo "subs.txt: $SUBCOUNT_RUN total (cumulative across all runs)" >> "$STDOUT_LOG"
+
+if [ -z "$FAILED_STEP" ]; then
+  run_piped_step "Resolving (dnsx)" 1 -- 'dnsx -l subs.txt -silent -rl 50 | anew resolved.txt'
+  filter_scoped_hosts resolved.txt
+fi
+
+RESOLVED_COUNT=$([ -f resolved.txt ] && wc -l < resolved.txt || echo 0)
+if [ -z "$FAILED_STEP" ] && [ "$RESOLVED_COUNT" -eq 0 ]; then
+  hunt_warn "resolved.txt is empty -- nothing for httpx to probe. This is a legitimate zero-results case (not a crash), but everything downstream will be skipped."
+  FAILED_STEP=""   # not a failure, just nothing to do
+  SKIP_REST=1
+fi
+
+if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
+  hunt_stop_check   # re-checked immediately before each active operation
+  rm -f httpx_full.txt   # explicit fresh start, not relying on -o to truncate
+  run_step "Probing live hosts (httpx)" 1 -- \
+    httpx -l "$HTTPX_INPUT" -silent -rl "$RL" -threads 25 "${HTTPX_HTTPS[@]}" "${HTTPX_AUTH[@]}" \
+      -status-code -title -tech-detect -o httpx_full.txt
+fi
+
+HTTPX_THIS_RUN=$([ -f httpx_full.txt ] && wc -l < httpx_full.txt || echo 0)
+echo "httpx_full.txt: $HTTPX_THIS_RUN result(s) THIS run (probed $RESOLVED_COUNT resolved host(s))" >> "$STDOUT_LOG"
+if [ -z "$FAILED_STEP" ] && [ -n "${SKIP_REST:-}" ]; then
+  : # already warned above
+elif [ -z "$FAILED_STEP" ] && [ "$HTTPX_THIS_RUN" -eq 0 ]; then
+  hunt_warn "httpx ran cleanly but found 0 live hosts out of $RESOLVED_COUNT probed this run. (live.txt below may still show older results from a previous run -- that's historical, not from this run.)"
+  SKIP_REST=1
+fi
+
+if [ -z "${SKIP_REST:-}" ] && [ -z "$FAILED_STEP" ]; then
+  awk '{print $1}' httpx_full.txt > live_this_run.txt
+  anew live.txt < live_this_run.txt >/dev/null
+
+  run_piped_step "URL collection (archives, gau)" 0 -- 'gau --threads 3 --subs "$DOM" 2>/dev/null | anew urls.txt'
+  filter_scoped_urls urls.txt
+
+  hunt_stop_check
+  # Crawl/scan what THIS run actually verified live, not the cumulative
+  # live.txt -- a host from an earlier run that's no longer resolving/live
+  # shouldn't still get crawled or nuclei'd today.
+  KATANA_SCOPE_FILE="$STAGE_DIR/scope.regex"
+  python3 - "$ROOT/config/scope.txt" "$KATANA_SCOPE_FILE" <<'PYEOF'
+import re, sys
+source, destination = sys.argv[1:]
+patterns = []
+with open(source, encoding="utf-8", errors="replace") as stream:
+    for raw in stream:
+        entry = raw.split("#", 1)[0].strip().lower()
+        if not entry:
+            continue
+        wildcard = entry.startswith("*.")
+        host = entry[2:] if wildcard else entry
+        try:
+            host = host.encode("idna").decode("ascii")
+        except UnicodeError:
+            continue
+        labels = host.split(".")
+        if not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part) for part in labels):
+            continue
+        host_re = (r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+" if wildcard else "") + re.escape(host)
+        patterns.append(r"^https?://" + host_re + r"(?::[0-9]+)?(?:/|$)")
+with open(destination, "w", encoding="utf-8") as output:
+    output.write("\n".join(patterns) + ("\n" if patterns else ""))
+PYEOF
+  chmod 600 "$KATANA_SCOPE_FILE"
+  if [ -s "$KATANA_SCOPE_FILE" ] && katana -h scope 2>&1 | grep -q -- '-cs'; then
+    run_piped_step "Crawling (katana)" 0 -- \
+      'katana -list live_this_run.txt -d 2 -jc -silent -rl "$RL" -c 10 -cs "$KATANA_SCOPE_FILE" | anew urls.txt'
+  else
+    hunt_warn "Katana lacks usable explicit scope support; skipping crawler rather than risking out-of-scope requests."
+  fi
+  filter_scoped_urls urls.txt
+  sort -u urls.txt -o urls.txt 2>/dev/null || true
+
+  hunt_info "Interesting params (gf)"
+  for p in xss sqli ssrf redirect lfi idor rce; do
+    gf "$p" < urls.txt 2>/dev/null | anew "gf_$p.txt" >/dev/null
+    filter_scoped_urls "gf_$p.txt"
+  done
+
+  hunt_stop_check
+  # Optional: interactively pick template categories (fzf) instead of the
+  # fixed severity filter below. Never required -- no fzf, no tty, no
+  # templates dir, ESC, or an empty pick all fall straight back to the
+  # exact -severity behavior this module always had.
+  NUCLEI_TEMPLATE_ARGS=()
+  nuclei_template_picker || true
+  if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -gt 0 ]; then
+    run_step "Nuclei (templates)" 0 -- \
+      nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
+  else
+    run_step "Nuclei ($SEV)" 0 -- \
+      nuclei -l live_this_run.txt -severity "$SEV" -rl "$NRL" -c 10 -silent -o nuclei.txt
+  fi
+fi
+
+if [ -n "$FAILED_STEP" ]; then
+  runner_mark_done "$STAGE_DIR" "$EXIT_CODE"
+  hunt_err "recon FAILED at: $FAILED_STEP (exit $EXIT_CODE) -- see $STDOUT_LOG"
+else
+  runner_mark_done "$STAGE_DIR" 0
+  EXIT_CODE=0
+  hunt_log "recon complete: $D (run $RUN_ID)"
+fi
+cat "$STDOUT_LOG"
+echo
+echo "This run: $RESOLVED_COUNT resolved -> $HTTPX_THIS_RUN live (see live_this_run.txt)"
+echo "Cumulative across all runs:"
+wc -l "$D"/*.txt 2>/dev/null || true
+
+# --- Fallback suggestions, based on how this run actually went ---
+SUBCOUNT=$([ -f "$D/subs.txt" ] && wc -l < "$D/subs.txt" || echo 0)
+if [ "$SUBCOUNT" -le 2 ]; then
+  hunt_recommend_offer \
+    "subfinder+assetfinder found only $SUBCOUNT subdomain(s) for $DOM -- that's thin for most domains." \
+    "amass (passive/active enum, digs into certificate transparency + more sources)" \
+    -- "$ROOT/modules/amass.sh" "$DOM" "$T"
+fi
+
+if [ -f "$D/httpx_full.txt" ] && command -v awk >/dev/null 2>&1; then
+  TOTAL=$(wc -l < "$D/httpx_full.txt")
+  BLOCKED=$(awk '{print $2}' "$D/httpx_full.txt" | grep -cE '^\[?(403|406)\]?$' || true)
+  if [ "$TOTAL" -gt 0 ] && [ "$BLOCKED" -gt 0 ] && [ "$((BLOCKED * 2))" -ge "$TOTAL" ]; then
+    SAMPLE_URL=$(head -n1 "$D/live.txt" 2>/dev/null || true)
+    hunt_recommend "Over half of probed hosts ($BLOCKED/$TOTAL) came back 403/406 -- this may be a WAF, not a dead endpoint." \
+      "wafw00f (identifies which WAF, if any)" \
+      "bash modules/wafw00f.sh ${SAMPLE_URL:-<url>} $T"
+  fi
+fi
+
+exit "$EXIT_CODE"
+\\r'}"
+    [ -z "$url" ] && continue
+    host="$(hunt_url_host "$url" 2>/dev/null)" || { skipped=$((skipped+1)); continue; }
+    if hunt_scope_check "$host" >/dev/null 2>&1; then
+      printf '%s\n' "$url" >> "$tmp"
+      kept=$((kept+1))
+    else
+      skipped=$((skipped+1))
+    fi
+  done < "$file"
+  mv -f "$tmp" "$file"
+  [ "$skipped" -eq 0 ] || hunt_warn "Removed $skipped invalid/out-of-scope URL(s) from $file; retained $kept in-scope URL(s)."
+}
 filter_scoped_hosts subs.txt
 SUBCOUNT_RUN=$(wc -l < subs.txt 2>/dev/null || echo 0)
 echo "subs.txt: $SUBCOUNT_RUN total (cumulative across all runs)" >> "$STDOUT_LOG"
