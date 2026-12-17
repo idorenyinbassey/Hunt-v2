@@ -56,6 +56,10 @@ def run_with_stop(command, env):
     stop_path = configured_stop_file()
     if stop_path.exists():
         raise SystemExit(f"HUNT STOP switch is active ({stop_path}). Refusing to start.")
+    # This is the sole process boundary: command is a list (never shell=True),
+    # its module name is selected from ALLOWED_MODULES, the wrapper path is
+    # constructed under ROOT, the label is validated, and URL input is a
+    # private filtered file. No model-provided command text is passed here.
     process = subprocess.Popen(
         command, cwd=str(ROOT), env=env, start_new_session=True
     )
