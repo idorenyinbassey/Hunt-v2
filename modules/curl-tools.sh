@@ -36,21 +36,23 @@ mkdir -p "$OUT"
 
 COOKIE_HEADER_FILE=""
 COOKIE_TMP=""
+SESSION_HOST=""
 if [ "$AUTHFLAG" = "1" ]; then
-  if bash "$ROOT/core/session.sh" show "$T" >/dev/null 2>&1; then
-    hunt_log "Auth enabled: decrypting saved session for '$T'"
-    umask 077
-    COOKIE_TMP="$(mktemp -d)"
-    chmod 700 "$COOKIE_TMP"
-    trap 'rm -rf "$COOKIE_TMP"' EXIT
-    COOKIE_HEADER_FILE="$COOKIE_TMP/cookie.header"
-    COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T")" || hunt_fatal "Failed to decrypt session for '$T'"
-    printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
-    chmod 600 "$COOKIE_HEADER_FILE"
-    unset COOKIE_LINE
-  else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
-  fi
+  SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
+  SESSION_DATA="$ROOT/private/sessions/data/$T.age"
+  [ ! -L "$SESSION_META" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated curl requires a complete host-bound session. Run modules/auth.sh $T login again."
+  SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
+  [ -n "$SESSION_HOST" ] || hunt_fatal "Saved session has no host binding. Re-authenticate."
+  hunt_log "Auth enabled: decrypting saved session for '$T'"
+  umask 077
+  COOKIE_TMP="$(mktemp -d)"
+  chmod 700 "$COOKIE_TMP"
+  trap 'rm -rf "$COOKIE_TMP"' EXIT
+  COOKIE_HEADER_FILE="$COOKIE_TMP/cookie.header"
+  COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$SESSION_HOST")" || hunt_fatal "Failed to decrypt host-bound session for '$T'"
+  printf '%s\n' "$COOKIE_LINE" > "$COOKIE_HEADER_FILE"
+  chmod 600 "$COOKIE_HEADER_FILE"
+  unset COOKIE_LINE
 fi
 
 n=0
@@ -62,6 +64,10 @@ while true; do
   if ! hunt_scope_check "$H" >/dev/null 2>&1; then
     hunt_err "'$H' is not in the scope allowlist -- request refused."
     continue
+  fi
+  if [ "$AUTHFLAG" = "1" ]; then
+    URL_SCHEME="${URL%%:*}"
+    [ "${URL_SCHEME,,}" = "https" ] && [ "$H" = "$SESSION_HOST" ] || hunt_fatal "Authenticated curl requests must use HTTPS on the exact session host '$SESSION_HOST'."
   fi
   hunt_stop_check
 
