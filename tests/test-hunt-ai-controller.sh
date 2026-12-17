@@ -87,15 +87,15 @@ assert module.filter_target_urls(urls, "app.example.com", require_https=True) ==
 
 workspace = pathlib.Path(tmp) / "targets" / "private-workspace" / "recon"
 workspace.mkdir(parents=True)
-(workspace / "gf_xss.txt").write_text("https://app.example.com/search?q=x\\n", encoding="utf-8")
-(workspace / "urls.txt").write_text("https://app.example.com/page\\n", encoding="utf-8")
+(workspace / "gf_xss.txt").write_text("https://app.example.com/search?q=x\n", encoding="utf-8")
+(workspace / "urls.txt").write_text("https://app.example.com/page\n", encoding="utf-8")
 provider_context = module.context_for("private-workspace", "app.example.com", False)
 assert provider_context["target_hostname"] == "app.example.com"
 assert set(provider_context) == {"target_hostname", "recon_file_line_counts", "available_actions"}
 assert "private-workspace" not in str(provider_context)
 assert "authenticated_testing_requested" not in provider_context
 assert "saved_session_present" not in provider_context
-assert all("\\n" not in str(value) for value in provider_context["available_actions"])
+assert "https://app.example.com/search" not in str(provider_context)
 
 data = pathlib.Path(tmp) / "private" / "sessions" / "data" / "app.age"
 meta = pathlib.Path(tmp) / "private" / "sessions" / "metadata" / "app.meta"
@@ -105,7 +105,7 @@ data.write_bytes(b"encrypted-placeholder")
 meta.write_text("label=app\nhost=app.example.com\n", encoding="utf-8")
 assert module.session_exists("app", "app.example.com")
 assert not module.session_exists("app", "other.example.com")
-meta.write_text("label=app\\n", encoding="utf-8")
+meta.write_text("label=app\n", encoding="utf-8")
 assert not module.session_exists("app", "app.example.com")
 meta.unlink()
 meta.write_text("label=app\nhost=app.example.com\n", encoding="utf-8")
