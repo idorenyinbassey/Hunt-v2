@@ -193,12 +193,6 @@ PYEOF
     if ! httpx -h 2>&1 | grep -q -- '-nfs'; then
       hunt_fatal "This httpx build lacks -nfs (no-fallback-scheme). Update httpx before authenticated recon so the saved session cannot be sent over cleartext HTTP."
     fi
-    HTTPX_INPUT="$AUTH_TMP/https-targets.txt"
-    : > "$HTTPX_INPUT"
-    while IFS= read -r host || [ -n "$host" ]; do
-      [ -z "$host" ] || printf 'https://%s\n' "$host" >> "$HTTPX_INPUT"
-    done < resolved.txt
-    chmod 600 "$HTTPX_INPUT"
     unset COOKIE_LINE
   else
     hunt_fatal "--auth requested but no stored session for '$T'. Authenticate again; refusing unauthenticated fallback."
@@ -313,6 +307,17 @@ echo "subs.txt: $SUBCOUNT_RUN total (cumulative across all runs)" >> "$STDOUT_LO
 if [ -z "$FAILED_STEP" ]; then
   run_piped_step "Resolving (dnsx)" 1 -- 'dnsx -l subs.txt -silent -rl 50 | anew resolved.txt'
   filter_scoped_hosts resolved.txt
+fi
+
+# Build authenticated HTTPX targets only after this run's DNS stage and
+# current-scope filtering. Never snapshot a missing or stale resolved.txt.
+if [ "$AUTHFLAG" = "1" ] && [ -z "$FAILED_STEP" ] && [ -s resolved.txt ]; then
+  HTTPX_INPUT="$AUTH_TMP/https-targets.txt"
+  : > "$HTTPX_INPUT"
+  while IFS= read -r host || [ -n "$host" ]; do
+    [ -z "$host" ] || printf 'https://%s\n' "$host" >> "$HTTPX_INPUT"
+  done < resolved.txt
+  chmod 600 "$HTTPX_INPUT"
 fi
 
 RESOLVED_COUNT=$([ -f resolved.txt ] && wc -l < resolved.txt || echo 0)
