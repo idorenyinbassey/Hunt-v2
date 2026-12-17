@@ -118,7 +118,8 @@ fi
 [ -n "$out" ] || exit 1
 cat > "$FAKE_AGE_STORE"
 printf 'fake-age-ciphertext' > "$out"
-AGEchmod 700 "$FAKEBIN/curl" "$FAKEBIN/age"
+AGE
+chmod 700 "$FAKEBIN/curl" "$FAKEBIN/age"
 
 OUTPUT="$TEST_TMP/auth-output"
 INPUT=$(printf 'YES\nhttps://example.test/login\n\nusername\npassword\n%s\n%s\ncsrf_token\nhttps://example.test/dashboard\nLogout\n' "$FAKE_EXPECT_USER" "$FAKE_EXPECT_PASSWORD")
@@ -156,6 +157,15 @@ grep -q 'Session looks valid' "$TEST_TMP/auth-test-output" || {
   cat "$TEST_TMP/auth-test-output"
   exit 1
 }
+python3 - "$FAKE_AGE_STORE" "$LABEL" "$FAKE_EXPECT_COOKIE" <<'PYEOF'
+import json, sys
+payload = json.load(open(sys.argv[1], encoding="utf-8"))
+assert payload["version"] == 1
+assert payload["label"] == sys.argv[2]
+assert payload["host"] == "example.test"
+assert payload["cookie"] == sys.argv[3]
+print("PASS: encrypted session plaintext contains immutable label and host binding")
+PYEOF
 
 [ "$(grep -c '^argv_clean=1$' "$FAKE_CURL_AUDIT")" -eq 4 ] || { echo "FAIL: a curl invocation exposed a credential or cookie in argv"; exit 1; }
 
