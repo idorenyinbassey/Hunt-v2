@@ -70,9 +70,8 @@ if [ "$AUTHFLAG" = "1" ]; then
   [ -n "$SESSION_HOST" ] || hunt_fatal "Saved session has no host binding. Re-authenticate."
   while IFS= read -r URL; do
     [ -z "$URL" ] && continue
-    HOSTONLY="$(hunt_url_host "$URL")" || hunt_fatal "Invalid URL in authenticated scan input."
-    URL_SCHEME="${URL%%:*}"
-    [ "${URL_SCHEME,,}" = "https" ] && [ "$HOSTONLY" = "$SESSION_HOST" ] || hunt_fatal "Authenticated scan input must use HTTPS on the exact session host '$SESSION_HOST'."
+    HOSTONLY="$(hunt_url_auth_host "$URL")" || hunt_fatal "Authenticated scan input must use HTTPS on the standard port."
+    [ "$HOSTONLY" = "$SESSION_HOST" ] || hunt_fatal "Authenticated scan input must use the exact session host '$SESSION_HOST'."
   done < "$LIVE"
   hunt_log "Auth enabled: decrypting saved session for '$T'"
   umask 077
