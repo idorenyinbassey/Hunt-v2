@@ -139,7 +139,7 @@ meta = pathlib.Path(tmp) / "private" / "sessions" / "metadata" / "app.meta"
 data.parent.mkdir(parents=True)
 meta.parent.mkdir(parents=True)
 data.write_bytes(b"encrypted-placeholder")
-meta.write_text("label=app\nhost=app.example.com\n", encoding="utf-8")
+meta.write_text("label=app\nhost=app.example.com\npayload_version=1\n", encoding="utf-8")
 assert module.session_exists("app", "app.example.com")
 assert not module.session_exists("app", "other.example.com")
 meta.write_text("label=app\n", encoding="utf-8")
