@@ -104,7 +104,7 @@ if [ "$AUTHFLAG" = "1" ]; then
     unset COOKIE_LINE
     AUTH_ENABLED=1
   else
-    hunt_warn "--auth given but no stored session for '$T'. Run: bash modules/auth.sh $T login"
+    hunt_fatal "--auth requested but no stored session for '$T'. Authenticate again; refusing unauthenticated fallback."
   fi
 fi
 
