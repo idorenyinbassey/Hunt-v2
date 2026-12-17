@@ -421,7 +421,7 @@ def execute_plan(plan_id):
     try:
         fd = os.open(str(consumed), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\\n")
+            stream.write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
     except FileExistsError:
         os.close(lock_fd)
         raise SystemExit("This plan has already been consumed.")
