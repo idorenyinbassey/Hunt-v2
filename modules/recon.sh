@@ -232,7 +232,6 @@ filter_scoped_urls() {
   tmp="$(mktemp "${file}.url-scope.XXXXXX")"
   chmod 600 "$tmp"
   while IFS= read -r url || [ -n "$url" ]; do
-    url="${url%$'\\r'}"
     [ -z "$url" ] && continue
     host="$(hunt_url_host "$url" 2>/dev/null)" || { skipped=$((skipped+1)); continue; }
     if hunt_scope_check "$host" >/dev/null 2>&1; then
