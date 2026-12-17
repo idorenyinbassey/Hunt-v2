@@ -132,8 +132,8 @@ check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "normal run: exits 0"
 LIVECOUNT=$([ -f "$ROOT/targets/$LABEL/recon/live_this_run.txt" ] && wc -l < "$ROOT/targets/$LABEL/recon/live_this_run.txt" || echo 0)
 check $([ "$LIVECOUNT" -eq 3 ] && echo 0 || echo 1) "normal run: live_this_run.txt has the 3 expected hosts (got $LIVECOUNT)"
 check $(! grep -q "outside.invalid" "$ROOT/targets/$LABEL/recon/resolved.txt" "$ROOT/targets/$LABEL/recon/live_this_run.txt" 2>/dev/null && echo 0 || echo 1) "normal run: out-of-scope discovered host is filtered before DNS/HTTP probes"
-check $(grep -Fq '^https?://fakecorp\\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives exact-host scope regex"
-check $(grep -Fq '^https?://(?:[a-z0-9-]+\\.)+fakecorp\\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives explicit wildcard subdomain scope"
+check $(grep -Fq '^https?://fakecorp\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives exact-host scope regex"
+check $(grep -Fq '^https?://(?:[a-z0-9-]+\.)+fakecorp\\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives explicit wildcard subdomain scope"
 check $(! grep -q 'outside.invalid' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana scope excludes out-of-scope hosts"
 
 
