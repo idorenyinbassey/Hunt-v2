@@ -168,7 +168,7 @@ check $([ "$SECOND_CODE" -ne 0 ] && grep -q "Another recon run is active" "$OUT_
 mkdir -p "$ROOT/private/sessions/data" "$ROOT/private/sessions/metadata"
 printf 'encrypted-placeholder' > "$ROOT/private/sessions/data/$LABEL.age"
 chmod 600 "$ROOT/private/sessions/data/$LABEL.age"
-printf 'label=%s\\nhost=fakecorp.test\\npayload_version=1\\n' "$LABEL" > "$ROOT/private/sessions/metadata/$LABEL.meta"
+printf 'label=%s\nhost=fakecorp.test\npayload_version=1\n' "$LABEL" > "$ROOT/private/sessions/metadata/$LABEL.meta"
 chmod 600 "$ROOT/private/sessions/metadata/$LABEL.meta"
 python3 - "$FAKE_AGE_PAYLOAD" "$LABEL" <<'PYEOF'
 import json, sys
