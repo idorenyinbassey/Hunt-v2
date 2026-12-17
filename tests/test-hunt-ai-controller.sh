@@ -36,6 +36,14 @@ good = module.validate_plan({"summary": "Recon", "actions": [
     {"module": "recon", "auth": False, "reason": "Map in-scope hosts."}
 ]}, context)
 assert good["actions"][0]["module"] == "recon"
+second = module.validate_plan({"summary": "XSS second opinion", "actions": [
+    {"module": "dalfox", "auth": False, "reason": "Independent XSS scanner."}
+]}, context)
+assert second["actions"][0]["module"] == "dalfox"
+ssti = module.validate_plan({"summary": "SSTI detection", "actions": [
+    {"module": "sstimap", "auth": False, "reason": "Detection-only check."}
+]}, context)
+assert ssti["actions"][0]["module"] == "sstimap"
 
 for proposal in (
     {"summary": "bad", "actions": [{"module": "shell", "auth": False}]},
