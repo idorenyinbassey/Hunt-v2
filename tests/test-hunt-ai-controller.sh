@@ -122,6 +122,12 @@ else:
 
 custom_stop = pathlib.Path(tmp) / "custom-stop"
 os.environ["HUNT_STOP_FILE"] = str(custom_stop)
+os.environ["BASH_ENV"] = "/tmp/should-not-be-forwarded"
+os.environ["PYTHONPATH"] = "/tmp/should-not-be-forwarded"
+child_env = module.module_environment()
+assert "BASH_ENV" not in child_env and "PYTHONPATH" not in child_env
+assert child_env["PATH"] == os.environ["PATH"]
+assert child_env["HUNT_STOP_FILE"] == str(custom_stop)
 assert module.configured_stop_file() == custom_stop
 assert module.run_with_stop([sys.executable, "-c", "pass"], os.environ.copy()) == 0
 def activate_stop():
