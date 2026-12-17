@@ -242,20 +242,22 @@ ai_menu() {
   echo "3) Execute an approved plan"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
-    1) bash "$ROOT/ai/hunt-ai.sh" configure ;;
+    1)
+      bash "$ROOT/ai/hunt-ai.sh" configure || echo "AI configuration failed; returning to menu."
+      ;;
     2)
       read -r -p "Target workspace label: " ai_label
-      read -r -p "In-scope domain: " ai_domain
+      read -r -p "In-scope host: " ai_domain
       read -r -p "Use saved authenticated session? (y/n): " ai_auth
       if [ "$ai_auth" = "y" ]; then
-        bash "$ROOT/ai/hunt-ai.sh" plan "$ai_label" "$ai_domain" --auth
+        bash "$ROOT/ai/hunt-ai.sh" plan "$ai_label" "$ai_domain" --auth || echo "Plan was not created."
       else
-        bash "$ROOT/ai/hunt-ai.sh" plan "$ai_label" "$ai_domain"
+        bash "$ROOT/ai/hunt-ai.sh" plan "$ai_label" "$ai_domain" || echo "Plan was not created."
       fi
       ;;
     3)
       read -r -p "Plan ID: " ai_plan
-      bash "$ROOT/ai/hunt-ai.sh" execute "$ai_plan"
+      bash "$ROOT/ai/hunt-ai.sh" execute "$ai_plan" || echo "Plan execution did not complete."
       ;;
     *) echo "Invalid choice." ;;
   esac
