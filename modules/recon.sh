@@ -204,7 +204,7 @@ filter_scoped_hosts() {
     host="${host%%[[:space:]]*}"
     [ -z "$host" ] && continue
     if hunt_scope_check "$host" >/dev/null 2>&1; then
-      printf '%s\\n' "$host" >> "$tmp"
+      printf '%s\n' "$host" >> "$tmp"
     else
       hunt_warn "Skipping discovered host outside current scope: $host"
     fi
