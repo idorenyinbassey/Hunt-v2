@@ -47,7 +47,7 @@ if [ "$AUTHFLAG" = "1" ]; then
   SESSION_DATA="$ROOT/private/sessions/data/$T.age"
   [ ! -L "$SESSION_META" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated WPScan requires a complete host-bound session. Run modules/auth.sh $T login again."
   SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
-  [ "$SESSION_HOST" = "$H" ] || hunt_fatal "WPScan URL host '$H' does not match the saved session host."
+  [ "$SESSION_HOST" = "$AUTH_URL_HOST" ] || hunt_fatal "WPScan URL host '$AUTH_URL_HOST' does not match the saved session host."
   hunt_log "Auth enabled: decrypting saved session for '$T'"
   umask 077
   COOKIE_TMP="$(mktemp -d)"
