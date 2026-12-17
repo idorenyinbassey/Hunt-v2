@@ -27,98 +27,157 @@ _hunt_session_validate_label() {
 # variable and in age's own memory during encryption; it is unset
 # immediately after.
 session_set() {
-  local label="$1"
+  local label="$1" host="${2:-}" secret
   _hunt_session_validate_label "$label"
-  _hunt_session_paths "$label"
-  hunt_require_cmd age
-
-  mkdir -p "$(dirname -- "$SESSION_DATA")" "$(dirname -- "$SESSION_META")"
-  chmod 700 "$(dirname -- "$SESSION_DATA")" "$(dirname -- "$SESSION_META")"
-
   echo "Enter the secret to store for session '$label'."
   echo "Input is hidden and is never passed as a command-line argument."
-  local secret=""
   read -r -s -p "Secret: " secret
   echo
-  if [ -z "$secret" ]; then
-    hunt_fatal "Refusing to store an empty secret."
-  fi
-
-  echo "Now choose an ENCRYPTION PASSPHRASE (different from the secret above)."
-  echo "age will ask you to type it twice to confirm."
-  local tmp
-  tmp="$(mktemp)"
-  if printf '%s' "$secret" | age -p -o "$tmp"; then
-    mv -f "$tmp" "$SESSION_DATA"
-    chmod 600 "$SESSION_DATA"
-  else
-    rm -f "$tmp"
-    unset secret
-    hunt_fatal "age encryption failed; nothing was stored."
-  fi
+  [ -n "$secret" ] || hunt_fatal "Refusing to store an empty secret."
+  printf '%s\n' "$secret" | session_set_from_stdin "$label" "$host"
   unset secret
-
-  cat > "$SESSION_META" <<EOF
-label=$label
-updated_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-EOF
-  chmod 600 "$SESSION_META"
-  hunt_log "session stored: $label"
-  echo "Stored. Metadata: $SESSION_META"
 }
 
 # session_set_from_stdin <label> [host]
-# Same as session_set, but the secret comes from stdin instead of an
-# interactive hidden prompt -- for a caller (like auth.sh) that just
-# obtained the secret programmatically and wants to hand it straight to
-# encrypted storage without the operator re-typing it, and without ever
-# writing it to a plaintext file or passing it as a CLI argument. The
-# encryption passphrase is still entered interactively via age -p.
+# The encrypted payload includes the label and host binding. Metadata is
+# only a display/index aid; it is not trusted to authorize cookie reuse.
 session_set_from_stdin() {
-  local label="$1" host="${2:-}"
+  local label="$1" host="${2:-}" secret tmp payload_tmp meta_tmp
   _hunt_session_validate_label "$label"
   if [ -n "$host" ]; then
-    host="$(python3 - "$host" <<'PYEOF'
-import sys
-from urllib.parse import urlsplit
-u=urlsplit(sys.argv[1] if "://" in sys.argv[1] else "https://"+sys.argv[1])
-if not u.hostname or u.username or u.password or u.path not in ("", "/") or u.query or u.fragment:
-    raise SystemExit(1)
-print(u.hostname.encode("idna").decode("ascii").lower().rstrip("."))
-PYEOF
-)" || hunt_fatal "Invalid session host binding."
+    host="$(_hunt_session_normalize_host "$host")" || hunt_fatal "Invalid session host binding."
   fi
   _hunt_session_paths "$label"
   hunt_require_cmd age
-
   mkdir -p "$(dirname -- "$SESSION_DATA")" "$(dirname -- "$SESSION_META")"
-  chmod 700 "$(dirname -- "$SESSION_DATA")" "$(dirname -- "$SESSION_META")"
+  chmod 700 "$HUNT_ROOT/private" "$HUNT_ROOT/private/sessions" \
+    "$HUNT_ROOT/private/sessions/data" "$HUNT_ROOT/private/sessions/metadata"
+  umask 077
+  IFS= read -r secret || true
+  [ -n "$secret" ] || hunt_fatal "Refusing to store an empty secret."
 
-  local secret
-  IFS= read -r secret
-  if [ -z "$secret" ]; then
-    hunt_fatal "Refusing to store an empty secret."
-  fi
-
-  echo "Choose an ENCRYPTION PASSPHRASE for session '$label' (typed twice to confirm)."
-  local tmp; tmp="$(mktemp)"
-  if printf '%s' "$secret" | age -p -o "$tmp"; then
-    mv -f "$tmp" "$SESSION_DATA"
-    chmod 600 "$SESSION_DATA"
-  else
-    rm -f "$tmp"; unset secret
-    hunt_fatal "age encryption failed; nothing was stored."
+  tmp="$(mktemp "${SESSION_DATA}.tmp.XXXXXX")"
+  payload_tmp="$(mktemp "${SESSION_DATA}.payload.XXXXXX")"
+  meta_tmp="$(mktemp "${SESSION_META}.tmp.XXXXXX")"
+  chmod 600 "$tmp" "$payload_tmp" "$meta_tmp"
+  if ! printf '%s' "$secret" | python3 -c '
+import json, sys
+label, host = sys.argv[1:3]
+cookie = sys.stdin.read()
+json.dump({"version": 1, "label": label, "host": host, "cookie": cookie},
+          sys.stdout, separators=(",", ":"))
+' "$label" "$host" > "$payload_tmp"; then
+    rm -f "$tmp" "$payload_tmp" "$meta_tmp"
+    unset secret
+    hunt_fatal "Could not prepare the encrypted session payload."
   fi
   unset secret
-
-  cat > "$SESSION_META" <<EOF
-label=$label
-host=$host
-updated_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-EOF
-  chmod 600 "$SESSION_META"
+  if ! age -p -o "$tmp" < "$payload_tmp"; then
+    rm -f "$tmp" "$payload_tmp" "$meta_tmp"
+    hunt_fatal "age encryption failed; no session was stored."
+  fi
+  chmod 600 "$tmp"
+  mv -f -- "$tmp" "$SESSION_DATA" || {
+    rm -f "$tmp" "$payload_tmp" "$meta_tmp"
+    hunt_fatal "Could not atomically replace the encrypted session."
+  }
+  {
+    printf 'label=%s\n' "$label"
+    printf 'host=%s\n' "$host"
+    printf 'updated_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } > "$meta_tmp"
+  chmod 600 "$meta_tmp"
+  mv -f -- "$meta_tmp" "$SESSION_META" || {
+    rm -f "$payload_tmp" "$meta_tmp"
+    hunt_fatal "Encrypted session saved, but metadata update failed. Re-run login to reconcile it."
+  }
+  rm -f "$payload_tmp"
+  chmod 600 "$SESSION_DATA" "$SESSION_META"
   hunt_log "session stored: $label"
+  hunt_info "Encrypted session saved for '$label' with its host binding inside the ciphertext."
 }
+
+_hunt_session_normalize_host() {
+  python3 - "$1" <<'PYEOF'
+import ipaddress, re, sys
+raw = sys.argv[1].strip().lower()
+if not raw or raw != sys.argv[1] or any(ch in raw for ch in "/\\?#@") or ":" in raw:
+    raise SystemExit(1)
+if raw.endswith("."):
+    raw = raw[:-1]
+if not raw or raw.endswith("."):
+    raise SystemExit(1)
+try:
+    print(ipaddress.ip_address(raw).compressed.lower())
+    raise SystemExit(0)
+except ValueError:
+    pass
+try:
+    host = raw.encode("idna").decode("ascii").lower()
+except UnicodeError:
+    raise SystemExit(1)
+label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+if len(host) > 253 or not all(re.fullmatch(label, part) for part in host.split(".")):
+    raise SystemExit(1)
+print(host)
+PYEOF
+}
+
+# session_get <label> [expected-host]
+# Decrypt, validate the label and encrypted host binding, then return only
+# the cookie value. Legacy sessions remain readable only without an expected
+# host; authenticated modules must supply the host they are about to touch.
+session_get() {
+  local label="$1" expected_host="${2:-}" tmp
+  _hunt_session_validate_label "$label"
+  _hunt_session_paths "$label"
+  [ -f "$SESSION_DATA" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "No safe stored session for '$label'"
+  hunt_require_cmd age
+  if [ -n "$expected_host" ]; then
+    expected_host="$(_hunt_session_normalize_host "$expected_host")" || hunt_fatal "Invalid expected session host."
+  fi
+  umask 077
+  tmp="$(mktemp "${SESSION_DATA}.decrypt.XXXXXX")"
+  chmod 600 "$tmp"
+  if ! age -d "$SESSION_DATA" > "$tmp"; then
+    rm -f "$tmp"
+    hunt_err "Could not decrypt the saved session."
+    return 1
+  fi
+  if ! python3 - "$tmp" "$label" "$expected_host" <<'PYEOF'
+import json, sys
+from pathlib import Path
+path, expected_label, expected_host = sys.argv[1:]
+raw = Path(path).read_text(encoding="utf-8")
+try:
+    payload = json.loads(raw)
+except json.JSONDecodeError:
+    if expected_host:
+        raise SystemExit("Legacy session has no encrypted host binding; log in again.")
+    sys.stdout.write(raw)
+    raise SystemExit(0)
+if not isinstance(payload, dict) or payload.get("version") != 1:
+    raise SystemExit("Encrypted session payload schema is invalid.")
+if payload.get("label") != expected_label:
+    raise SystemExit("Encrypted session label binding does not match.")
+host = payload.get("host")
+if not isinstance(host, str):
+    raise SystemExit("Encrypted session host binding is invalid.")
+if expected_host and host != expected_host:
+    raise SystemExit("Encrypted session host binding does not match the requested target.")
+cookie = payload.get("cookie")
+if not isinstance(cookie, str) or not cookie:
+    raise SystemExit("Encrypted session cookie payload is empty or invalid.")
+sys.stdout.write(cookie)
+PYEOF
+  then
+    rm -f "$tmp"
+    hunt_err "Saved session integrity/host binding check failed."
+    return 1
+  fi
+  rm -f "$tmp"
+}
+
 
 # session_list -- labels only, never secrets.
 session_list() {
@@ -181,12 +240,12 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   source "$ROOT/core/logging.sh"
   cmd="${1:-}"; label="${2:-}"
   case "$cmd" in
-    set)        session_set "$label" ;;
+    set)        session_set "$label" "${3:-}" ;;
     set-stdin)  session_set_from_stdin "$label" "${3:-}" ;;  # internal use by modules/auth.sh
     list)   session_list ;;
     show)   session_show "$label" ;;
-    get)    session_get "$label" ;;
+    get)    session_get "$label" "${3:-}" ;;
     delete) session_delete "$label" ;;
-    *) echo "Usage: session.sh <set|list|show|get|delete> [label]"; exit 1 ;;
+    *) echo "Usage: session.sh <set|list|show|get|delete> [label] [host for set/get]"; exit 1 ;;
   esac
 fi
