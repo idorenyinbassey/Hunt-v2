@@ -84,6 +84,17 @@ except ValueError:
 else:
     raise AssertionError("Duplicate evidence refs were accepted.")
 
+oversized_path = root / "reports" / label / "oversized-ledger.json"
+oversized_ledger = v3._empty_ledger(host, label)
+oversized_ledger["history"].append({"note": "x" * (2 * 1024 * 1024)})
+try:
+    v3._write_ledger(oversized_path, oversized_ledger)
+except ValueError as exc:
+    assert "2 MiB" in str(exc)
+else:
+    raise AssertionError("Oversized ledger write was accepted.")
+assert not oversized_path.exists(), "Oversized ledger must not leave a partial file."
+
 markdown = v3.render_markdown_v3(report)
 assert "read-only manual evidence review" in markdown
 assert "Target requests: **No**" in markdown
