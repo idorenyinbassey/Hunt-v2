@@ -730,8 +730,9 @@ candidate counts, and explains XSStrike/Dalfox/SSTImap readiness or blockers.
 It saves Markdown and JSON reports under `reports/<workspace-label>/`.
 When Ollama is configured, it may add unverified commentary from aggregate
 metadata only. No raw URLs, workspace paths, credentials, cookies, or session
-contents are sent. Analysis does not make network requests or execute scanners.
-Missing evidence is not treated as proof that a target is secure.
+contents are sent. Analysis does not contact the target or execute scanners;
+when configured, it contacts the Ollama-compatible provider with aggregate
+metadata only. Missing evidence is not treated as proof that a target is secure.
 
 
 Run `bash ai/hunt-ai.sh configure`, then create a plan with:
