@@ -33,7 +33,8 @@ recon.mkdir(parents=True)
     "https://other.example.com/search?q=outside\n"
     "https://sub.app.example.com/search?q=subdomain\n"
     "https://user:pass@app.example.com/private?q=secret\n"
-    "https://app.example.com:8443/custom?q=port\n",
+    "https://app.example.com:8443/custom?q=port\n"
+    "https://app.example.com:/empty-port?q=bad\n",
     encoding="utf-8",
 )
 (recon / "httpx_full.txt").write_text(
