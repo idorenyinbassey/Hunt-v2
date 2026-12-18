@@ -129,3 +129,38 @@ are retained in the local report for operator review but are not sent to
 Ollama. V2 does not invoke the model, send target traffic, execute scanners,
 create execution plans, or approve testing. Scope is still checked for the
 exact requested hostname; subdomains require separate authorization.
+
+
+## Read-only Intelligence Engine V3 — analyst evidence review
+
+First generate the review register from current V2 candidates:
+
+    bash ai/hunt-ai.sh review-v3 <workspace-label> <in-scope-host>
+
+Each candidate receives a stable 16-character ID. The report is saved locally
+as `hunt-ai-validation-v3.json` and `hunt-ai-validation-v3.md` under the
+workspace report directory. The separate `hunt-ai-validation-v3.json` ledger
+retains append-only analyst review events across runs.
+
+Record a review event:
+
+    bash ai/hunt-ai.sh record-review-v3 <workspace-label> <in-scope-host> <candidate-id> <status> <reviewer> "<note>" [evidence-reference ...]
+
+Supported statuses are `in_review`, `needs_more_evidence`, `false_positive`,
+and `analyst_validated`. A false-positive decision requires a reason.
+`analyst_validated` requires a meaningful note and at least one evidence
+reference. Evidence references point to material retained by the operator;
+the ledger does not copy raw request/response bodies, credentials, cookies,
+or other secrets. Keep evidence files private and redact sensitive values.
+
+The ledger is bound to the exact workspace and hostname, uses a file lock,
+atomic mode-0600 writes, rejects symlinks, and preserves prior review events.
+A candidate ID must still exist in the current exact-host V2 evidence before
+a review can be recorded. If its evidence changes and its stable ID changes,
+it is treated as a different candidate.
+
+An `analyst_validated` status means only that the named analyst recorded a
+manual-validation attestation and evidence reference. HUNT AI does not
+independently verify that claim or label it as independently confirmed.
+V3 performs no target requests, scanner execution, Ollama calls, or approval
+decisions. Written authorization is still required for any separate testing.
