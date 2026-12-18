@@ -888,7 +888,7 @@ def analyze_workspace_v2(label, target):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
