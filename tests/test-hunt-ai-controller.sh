@@ -240,6 +240,37 @@ assert child_env["PATH"] == os.environ["PATH"]
 assert child_env["HUNT_STOP_FILE"] == str(custom_stop)
 assert child_env["XSSTRIKE_PATH"] == str(xs_script)
 assert module.configured_stop_file() == custom_stop
+
+# A fake Bash placed first in PATH must never intercept approved execution.
+trusted_bash = module.trusted_bash_path()
+assert os.path.isabs(trusted_bash) and os.access(trusted_bash, os.X_OK)
+
+fake_bin = pathlib.Path(tmp) / "fake-bin"
+fake_bin.mkdir()
+hijack_marker = pathlib.Path(tmp) / "fake-bash-was-run"
+fake_bash = fake_bin / "bash"
+fake_bash.write_text(
+    "#!/bin/sh\n"
+    f"printf 'hijacked' > {str(hijack_marker)!r}\n"
+    "exit 99\n",
+    encoding="utf-8",
+)
+fake_bash.chmod(0o700)
+
+hijack_env = dict(child_env)
+hijack_env["PATH"] = str(fake_bin)
+assert module.run_with_stop(
+    [trusted_bash, "-c", "exit 0"], hijack_env
+) == 0
+assert not hijack_marker.exists(), "fake Bash was executed despite trusted absolute path"
+
+try:
+    module.run_with_stop(["bash", "-c", "exit 0"], child_env)
+except SystemExit:
+    pass
+else:
+    raise AssertionError("relative executable path was accepted")
+
 env_probe = pathlib.Path(tmp) / "child-environment.json"
 probe_code = "import json,os,sys; json.dump(sorted(os.environ), open(sys.argv[1], 'w'))"
 assert module.run_with_stop([sys.executable, "-c", probe_code, str(env_probe)], child_env) == 0

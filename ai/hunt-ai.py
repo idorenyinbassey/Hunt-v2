@@ -69,6 +69,33 @@ def configured_stop_file():
     return Path(value).expanduser().resolve() if value else ROOT / "STOP"
 
 
+def trusted_bash_path():
+    """Find Bash only in trusted installation locations, never through PATH."""
+    candidates = [
+        Path("/usr/bin/bash"),
+        Path("/bin/bash"),
+        Path("/data/data/com.termux/files/usr/bin/bash"),
+    ]
+
+    seen = set()
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve(strict=True)
+            value = str(resolved)
+            if value in seen:
+                continue
+            seen.add(value)
+            if resolved.is_file() and os.access(resolved, os.X_OK):
+                return value
+        except OSError:
+            continue
+
+    raise SystemExit(
+        "A trusted Bash executable could not be found. "
+        "Refusing approved-module execution."
+    )
+
+
 def module_environment():
     """Pass only the runtime settings required by HUNT; drop shell/Python injection hooks."""
     allowed = {
@@ -84,6 +111,11 @@ def module_environment():
 
 def run_with_stop(command, env):
     """Run a fixed HUNT wrapper in its own process group and enforce STOP."""
+    if not command or not os.path.isabs(command[0]):
+        raise SystemExit(
+            "Refusing to launch a command without an absolute executable path."
+        )
+
     stop_path = configured_stop_file()
     if stop_path.exists():
         raise SystemExit(f"HUNT STOP switch is active ({stop_path}). Refusing to start.")
@@ -99,7 +131,7 @@ def run_with_stop(command, env):
         try:
             os.setpgid(0, 0)
             os.chdir(ROOT)
-            os.execvpe(command[0], command, env)
+            os.execve(command[0], command, env)
         except BaseException as exc:
             try:
                 os.write(2, ("HUNT AI could not start approved module: " + str(exc) + "\n").encode())
@@ -739,7 +771,7 @@ def execute_plan(plan_id):
                 fd = os.open(str(filtered_file), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
                 with os.fdopen(fd, "w", encoding="utf-8") as stream:
                     stream.write("\n".join(urls) + "\n")
-                command = ["bash", str(ROOT / "modules" / (module + ".sh")), label, str(filtered_file)]
+                command = [trusted_bash_path(), str(ROOT / "modules" / (module + ".sh")), label, str(filtered_file)]
                 if auth:
                     command.append("--auth")
                 audit("module_started", plan_id=plan_id, action_index=index, module=module, auth=auth)
