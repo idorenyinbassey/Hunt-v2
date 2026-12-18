@@ -925,7 +925,7 @@ def main():
         analyze_workspace_v2(args[1], args[2])
     elif args[0] == "review-v3" and len(args) == 3:
         review_workspace_v3(args[1], args[2])
-    elif args[0] == "record-review-v3" and len(args) >= 8:
+    elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
         auth = len(args) == 4 and args[3] == "--auth"
