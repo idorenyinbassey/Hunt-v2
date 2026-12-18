@@ -395,7 +395,7 @@ PYEOF
     filter_scoped_urls "gf_$p.txt"
     GF_COUNT=0
     [ ! -f "gf_$p.txt" ] || GF_COUNT="$(wc -l < "gf_$p.txt")"
-    printf 'GF (%s): %s cumulative candidate URL(s)\\n' "$p" "$GF_COUNT" >> "$STDOUT_LOG"
+    printf 'GF (%s): %s cumulative candidate URL(s)\n' "$p" "$GF_COUNT" >> "$STDOUT_LOG"
     hunt_info "GF ($p): $GF_COUNT cumulative candidate URL(s)"
   done
 
