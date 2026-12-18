@@ -11,6 +11,7 @@ on:
       - main
       - 'stabilize/**'
       - 'feature/hunt-ai-approved-execution'
+      - 'feature/**'
 
 permissions:
   contents: read
