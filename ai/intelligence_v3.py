@@ -8,6 +8,7 @@ from intelligence_v2 import build_report_v2
 
 STATUSES = {"in_review", "needs_more_evidence", "false_positive", "analyst_validated"}
 MAX_NOTE, MAX_REF, MAX_REFS = 1200, 256, 10
+MAX_LEDGER_BYTES = 2 * 1024 * 1024
 ID_RE = re.compile(r"^[a-f0-9]{16}$")
 
 def candidate_id(target, candidate):
@@ -41,7 +42,7 @@ def _read_ledger(path, target, workspace):
         raise ValueError("Refusing to read a symlinked V3 evidence ledger.")
     if not path.exists():
         return _empty_ledger(target, workspace)
-    if not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
+    if not path.is_file() or path.stat().st_size > MAX_LEDGER_BYTES:
         raise ValueError("V3 evidence ledger is unsafe or exceeds 2 MiB.")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -54,12 +55,14 @@ def _read_ledger(path, target, workspace):
     return data
 
 def _write_ledger(path, ledger):
+    payload = (json.dumps(ledger, indent=2, sort_keys=True) + "\\n").encode("utf-8")
+    if len(payload) > MAX_LEDGER_BYTES:
+        raise ValueError("V3 evidence ledger would exceed the 2 MiB size limit; no changes were saved.")
     fd, temporary = tempfile.mkstemp(prefix=".hunt-ai-v3-", dir=str(path.parent))
     try:
         os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(ledger, stream, indent=2, sort_keys=True)
-            stream.write("\n")
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
         os.replace(temporary, path)
     finally:
         if os.path.exists(temporary):
