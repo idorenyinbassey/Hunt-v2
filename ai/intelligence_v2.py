@@ -60,15 +60,19 @@ def build_report_v2(root, label, hostname, base_report=None):
                 "exact_host_candidates": None, "duplicate_candidates": None,
             }
             continue
-        candidates, _ = _exact_host_urls(lines, hostname)
+        exact_candidate_lines = []
+        for line in lines:
+            matched, _ = _exact_host_urls([line], hostname)
+            exact_candidate_lines.extend(matched)
+        candidates = set(exact_candidate_lines)
         raw_nonblank = [line.strip() for line in lines if line.strip()]
         source_stats[filename] = {
             "status": "readable",
             "raw_candidate_lines": len(raw_nonblank),
             "exact_host_candidates": len(candidates),
-            "duplicate_candidates": len(candidates) - len(set(candidates)),
+            "duplicate_candidates": len(exact_candidate_lines) - len(candidates),
         }
-        for candidate in set(candidates):
+        for candidate in candidates:
             grouped[candidate].add(filename)
 
     leads = []
@@ -185,9 +189,9 @@ def render_markdown_v2(report):
         "|---|---|---|---|---:|---:|",
     ])
     for lead in triage["leads"]:
-        url = lead["candidate_url"].replace("|", "%7C")
+        url = lead["candidate_url"].replace("|", "%7C").replace("`", "%60")
         category = ", ".join(name.removeprefix("gf_").removesuffix(".txt") for name in lead["evidence_sources"])
-        keys = ", ".join(lead["query_parameter_names"]) or "—"
+        keys = ", ".join(lead["query_parameter_names"]).replace("|", "%7C").replace("`", "%60") or "—"
         lines.append(
             f"| {lead['triage_priority']} | {category} | `{url}` | {keys} | "
             f"{'yes' if lead['corroborated_by_urls_txt'] else 'no'} | {lead['triage_score']} |"
