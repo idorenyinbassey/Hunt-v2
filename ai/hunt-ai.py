@@ -531,7 +531,7 @@ def call_model(context):
     request = urllib.request.Request(cfg["base_url"] + "/chat/completions",
                                      data=data, headers=headers, method="POST")
     opener = urllib.request.build_opener(NoRedirect())
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 180
     try:
         open_timeout = max(0.1, deadline - time.monotonic())
         with opener.open(request, timeout=open_timeout) as response:
