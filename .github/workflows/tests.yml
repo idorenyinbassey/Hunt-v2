@@ -6,6 +6,7 @@ on:
       - main
       - 'stabilize/**'
       - 'security/**'
+      - 'feature/**'
   pull_request:
     branches:
       - main
