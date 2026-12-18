@@ -393,6 +393,10 @@ PYEOF
   for p in xss sqli ssrf redirect lfi idor rce; do
     gf "$p" < urls.txt 2>/dev/null | anew "gf_$p.txt" >/dev/null
     filter_scoped_urls "gf_$p.txt"
+    GF_COUNT=0
+    [ ! -f "gf_$p.txt" ] || GF_COUNT="$(wc -l < "gf_$p.txt")"
+    printf 'GF (%s): %s cumulative candidate URL(s)\\n' "$p" "$GF_COUNT" >> "$STDOUT_LOG"
+    hunt_info "GF ($p): $GF_COUNT cumulative candidate URL(s)"
   done
 
   hunt_stop_check
