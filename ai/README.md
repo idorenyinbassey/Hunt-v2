@@ -107,3 +107,25 @@ Provider text is stripped of terminal control characters before display.
 
 SQLmap, Commix, and recon remain manual-only. HUNT AI is experimental:
 inspect every plan and manually validate scanner alerts.
+
+## Read-only Intelligence Engine V2
+
+Run deterministic evidence correlation for an existing workspace:
+
+    bash ai/hunt-ai.sh analyze-v2 <workspace-label> <in-scope-host>
+
+V2 correlates exact-host GF candidates with `urls.txt` and with other GF
+categories. It deduplicates candidate URLs, reports query parameter names
+without extracting their values, ranks leads for manual review, and provides
+category-specific remediation guidance. Reports are saved locally as
+`hunt-ai-intelligence-v2.json` and `hunt-ai-intelligence-v2.md` under the
+workspace report directory.
+
+The triage score and high/medium/low priority are evidence-review heuristics,
+not vulnerability severity or exploit probability. Every lead is explicitly
+marked `unvalidated_candidate` with vulnerability confidence
+`unconfirmed`. A GF match is not proof of a vulnerability. Candidate URLs
+are retained in the local report for operator review but are not sent to
+Ollama. V2 does not invoke the model, send target traffic, execute scanners,
+create execution plans, or approve testing. Scope is still checked for the
+exact requested hostname; subdomains require separate authorization.
