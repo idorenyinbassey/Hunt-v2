@@ -39,12 +39,13 @@ does not receive raw URLs, workspace paths, cookies, passwords, or session
 contents. Provider commentary is marked unverified and cannot add executable
 actions.
 
-This command does not perform DNS, HTTP requests, crawling, scanning, exploit
-checks, or authenticated-session checks. It does not prove that a vulnerability
-exists or that a target is free of vulnerabilities. Exact-host candidate
-counts do not authorize subdomains. Missing or empty evidence means
-"not assessed", not "secure". No scanner is run and no execution plan is
-created.
+This command does not send DNS or HTTP requests to the target, crawl, scan,
+perform exploit checks, or inspect authenticated sessions. If configured, it
+makes a request to the selected Ollama-compatible provider using aggregate
+metadata only. It does not prove that a vulnerability exists or that a target
+is free of vulnerabilities. Exact-host candidate counts do not authorize
+subdomains. Missing or empty evidence means "not assessed", not "secure".
+No scanner is run and no execution plan is created.
 
 ## Configure provider
 
