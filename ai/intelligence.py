@@ -194,7 +194,7 @@ def build_report(root, label, hostname, xsstrike_path="", sstimap_path="",
             "Missing or empty candidate files mean the corresponding test was not assessed by this analysis.",
             "Only exact-host URLs are counted for candidate readiness; subdomains require their own scope authorization.",
             "Authenticated candidate readiness is not assessed by this report.",
-            "No network requests or security scanners were executed.",
+            "No requests were sent to the target and no security scanners were executed; optional Ollama commentary uses the configured provider endpoint.",
         ],
     }
 
