@@ -34,8 +34,18 @@ def _safe_file(path):
     if info.st_size > MAX_FILE_BYTES:
         return None, "too_large"
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as stream:
-            return stream.read().splitlines(), "readable"
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(str(path), flags)
+        with os.fdopen(fd, "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if not stat.S_ISREG(opened.st_mode):
+                return None, "not_regular_file"
+            if opened.st_size > MAX_FILE_BYTES:
+                return None, "too_large"
+            content = stream.read(MAX_FILE_BYTES + 1)
+            if len(content) > MAX_FILE_BYTES:
+                return None, "too_large"
+        return content.decode("utf-8", errors="replace").splitlines(), "readable"
     except OSError:
         return None, "unreadable"
 
