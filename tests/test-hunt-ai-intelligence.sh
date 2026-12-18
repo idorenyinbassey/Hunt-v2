@@ -111,7 +111,7 @@ report = engine.build_report(
 )
 assert report["tool_readiness"]["sstimap"]["status"] == "not_assessed"
 assert report["tool_readiness"]["sstimap"]["candidate_count"] is None
-(recon / "urls.txt").write_text("https://app.example.com/search?q=restored\\n", encoding="utf-8")
+(recon / "urls.txt").write_text("https://app.example.com/search?q=restored\n", encoding="utf-8")
 
 # A symlinked workspace component is rejected before reading.
 link_root = root / "targets" / "linked-workspace"
