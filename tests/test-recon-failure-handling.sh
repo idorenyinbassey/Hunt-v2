@@ -49,7 +49,11 @@ exit 0
 EOF
 cat > "$FAKEBIN/gau" << 'EOF'
 #!/bin/bash
-echo "http://sub1.${@: -1}/page"; echo "https://outside.invalid/archive"; exit 0
+echo "http://sub1.${@: -1}/page"
+echo "http://sub1.${@: -1}/search?q=gf-test"
+echo "https://outside.invalid/archive"
+echo "https://outside.invalid/search?q=outside-test"
+exit 0
 EOF
 cat > "$FAKEBIN/age" << 'EOF'
 #!/bin/bash
@@ -70,6 +74,14 @@ echo "[katana ran]" >&2; exit 0
 EOF
 cat > "$FAKEBIN/gf" << 'EOF'
 #!/bin/bash
+pattern="${1:-}"
+if [ "$pattern" = "xss" ]; then
+  while IFS= read -r url; do
+    case "$url" in
+      *'?q='*|*'&q='*) printf '%s\n' "$url" ;;
+    esac
+  done
+fi
 exit 0
 EOF
 cat > "$FAKEBIN/nuclei" << 'EOF'
@@ -139,6 +151,8 @@ check $([ "$LIVECOUNT" -eq 3 ] && echo 0 || echo 1) "normal run: live_this_run.t
 check $(! grep -q "outside.invalid" "$ROOT/targets/$LABEL/recon/resolved.txt" "$ROOT/targets/$LABEL/recon/live_this_run.txt" 2>/dev/null && echo 0 || echo 1) "normal run: out-of-scope discovered host is filtered before DNS/HTTP probes"
 check $(! grep -q "outside.invalid" "$FAKE_DNSX_INPUT_CAPTURE" && echo 0 || echo 1) "normal run: DNS resolver never receives out-of-scope discovered host"
 check $(! grep -q "outside.invalid" "$ROOT/targets/$LABEL/recon/urls.txt" "$ROOT/targets/$LABEL/recon/gf_xss.txt" 2>/dev/null && echo 0 || echo 1) "normal run: archived and cumulative GF URLs are filtered to current scope"
+check $(grep -Fqx "http://sub1.fakecorp.test/search?q=gf-test" "$ROOT/targets/$LABEL/recon/gf_xss.txt" && echo 0 || echo 1) "normal run: GF XSS extracts an in-scope query-parameter URL"
+check $(grep -q "GF (xss): .* cumulative candidate URL(s)" "$OUT_NORMAL" && echo 0 || echo 1) "normal run: recon reports the cumulative GF XSS candidate count"
 check $(grep -Fq '^https?://fakecorp\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives exact-host scope regex"
 check $(grep -Fq '^https?://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+fakecorp\.test(?::[0-9]+)?(?:/|$)' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana receives explicit wildcard subdomain scope"
 check $(! grep -q 'outside.invalid' "$FAKE_KATANA_SCOPE_CAPTURE" && echo 0 || echo 1) "normal run: Katana scope excludes out-of-scope hosts"
