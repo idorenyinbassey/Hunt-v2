@@ -22,6 +22,7 @@ AI_MODULE_DIR = Path(__file__).resolve().parent
 if str(AI_MODULE_DIR) not in sys.path:
     sys.path.insert(0, str(AI_MODULE_DIR))
 from intelligence import build_report, render_markdown, save_report
+from intelligence_v2 import build_report_v2, render_markdown_v2, save_report_v2
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -866,6 +867,24 @@ def analyze_workspace(label, target):
         print(" -", path.relative_to(ROOT))
 
 
+def analyze_workspace_v2(label, target):
+    """Run deterministic local evidence correlation; never calls a model or scanner."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    base_report = build_report(
+        ROOT, label, host,
+        xsstrike_path=xsstrike_script_path(),
+        dalfox_path=shutil.which("dalfox"),
+    )
+    report = build_report_v2(ROOT, label, host, base_report=base_report)
+    written = save_report_v2(ROOT, label, report)
+    print(render_markdown_v2(report))
+    print("Saved reports:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
@@ -875,6 +894,8 @@ def main():
         configure()
     elif args[0] == "analyze" and len(args) == 3:
         analyze_workspace(args[1], args[2])
+    elif args[0] == "analyze-v2" and len(args) == 3:
+        analyze_workspace_v2(args[1], args[2])
     elif args[0] == "plan" and len(args) in {3, 4}:
         auth = len(args) == 4 and args[3] == "--auth"
         if len(args) == 4 and not auth:
