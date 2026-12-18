@@ -30,7 +30,7 @@ def _paths(root, label):
     directory = _report_directory(Path(root).resolve(), label)
     if directory.is_symlink() or not directory.is_dir():
         raise ValueError("Report directory is missing or unsafe.")
-    return directory, directory / "hunt-ai-validation-v3.json", directory / ".hunt-ai-validation-v3.lock"
+    return directory, directory / "hunt-ai-validation-v3-ledger.json", directory / ".hunt-ai-validation-v3.lock"
 
 def _empty_ledger(target, workspace):
     return {"schema_version": 3, "engine": "HUNT AI Intelligence Engine V3",
