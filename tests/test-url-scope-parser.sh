@@ -16,6 +16,12 @@ host="$(hunt_url_host "https://example.com:8443/path?q=1")"
 [ "$host" = "example.com" ] || { echo "FAIL: valid URL host normalized incorrectly: $host"; exit 1; }
 hunt_scope_check "$host" >/dev/null 2>&1 || { echo "FAIL: valid in-scope host rejected"; exit 1; }
 
+host="$(hunt_url_host "HTTPS://EXAMPLE.COM./search?q=test")"
+[ "$host" = "example.com" ] || { echo "FAIL: hostname normalization failed: $host"; exit 1; }
+
+host="$(hunt_url_host "https://example.com/search?q=one#section")"
+[ "$host" = "example.com" ] || { echo "FAIL: valid query URL with fragment rejected"; exit 1; }
+
 auth_host="$(hunt_url_auth_host "https://example.com:443/login")"
 [ "$auth_host" = "example.com" ] || { echo "FAIL: valid authenticated HTTPS host rejected"; exit 1; }
 for bad in \
@@ -38,6 +44,13 @@ for bad in \
   "ftp://example.com/file" \
   "https:///missing-host" \
   "https://example.com:bad/" \
+  "https://example.com:/" \
+  "https://bad_host.example.com/" \
+  "https://-bad.example.com/" \
+  "https://example.com../" \
+  " https://example.com/" \
+  $'https://example.com/\tpath' \
+  $'\nhttps://example.com/' \
   "https://[2001:db8::1]/"; do
   if hunt_url_host "$bad" >/dev/null 2>&1; then
     echo "FAIL: accepted invalid or user-info URL: $bad"

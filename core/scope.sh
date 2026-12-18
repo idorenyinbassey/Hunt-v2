@@ -105,21 +105,49 @@ PYEOF
 
 hunt_url_host() {
   python3 - "$1" <<'PYEOF'
+import re
 import sys
 from urllib.parse import urlsplit
 
+raw = sys.argv[1]
+
 try:
-    parsed = urlsplit(sys.argv[1])
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise ValueError("invalid scheme or host")
+    # Reject whitespace and control characters before URL parsing.
+    if any(ord(ch) <= 32 or ord(ch) == 127 for ch in raw):
+        raise ValueError("whitespace or control character")
+
+    parsed = urlsplit(raw)
+
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or not parsed.hostname:
+        raise ValueError("invalid scheme or missing host")
+
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("URL user-info is not allowed")
+
+    # Validate the port and reject an explicitly empty port.
     _ = parsed.port
-    host = parsed.hostname.encode("idna").decode("ascii").lower()
-    if ":" in host:
-        raise ValueError("IPv6 literals are not supported by the current hostname allowlist parser")
+    authority = parsed.netloc
+    if authority.endswith(":"):
+        raise ValueError("empty port")
+
+    host = parsed.hostname.lower()
+
+    # Normalize one trailing DNS root dot.
+    if host.endswith("."):
+        host = host[:-1]
+
+    if not host or host.endswith(".") or ":" in host:
+        raise ValueError("invalid hostname or unsupported IPv6 literal")
+
+    host = host.encode("idna").decode("ascii").lower()
+
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    if len(host) > 253 or not all(re.fullmatch(label, part) for part in host.split(".")):
+        raise ValueError("invalid hostname labels")
+
     print(host)
-except Exception:
+
+except (ValueError, UnicodeError):
     raise SystemExit(1)
 PYEOF
 }
