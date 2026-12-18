@@ -54,6 +54,9 @@ def _exact_host_urls(lines, hostname):
                 continue
             if parsed.username is not None or parsed.password is not None:
                 continue
+            authority = parsed.netloc.rsplit("@", 1)[-1]
+            if authority.endswith(":"):
+                continue
             candidate_host = parsed.hostname.encode("idna").decode("ascii").lower()
             if candidate_host.endswith("."):
                 candidate_host = candidate_host[:-1]
