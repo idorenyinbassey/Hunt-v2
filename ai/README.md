@@ -20,6 +20,32 @@ user-info and malformed URLs. Authenticated plans further require HTTPS
 candidate URLs and a saved session cryptographically stored for the same
 workspace label and exact login hostname.
 
+## Read-only Intelligence Engine V1
+
+Run an evidence analysis for a workspace and an exact in-scope hostname:
+
+    bash ai/hunt-ai.sh analyze <workspace-label> <in-scope-host>
+
+The command reads local recon files only. It reports file presence/readability,
+line and duplicate counts, exact-host URL/query-URL counts, GF candidate counts,
+and XSStrike/Dalfox/SSTImap readiness with explicit blockers. It writes
+`reports/<workspace-label>/hunt-ai-intelligence-v1.md` and
+`hunt-ai-intelligence-v1.json`.
+
+The deterministic evidence record is authoritative. When the configured
+Ollama-compatible provider is available, HUNT AI also asks it for a short
+commentary based only on aggregate counts and readiness metadata. The provider
+does not receive raw URLs, workspace paths, cookies, passwords, or session
+contents. Provider commentary is marked unverified and cannot add executable
+actions.
+
+This command does not perform DNS, HTTP requests, crawling, scanning, exploit
+checks, or authenticated-session checks. It does not prove that a vulnerability
+exists or that a target is free of vulnerabilities. Exact-host candidate
+counts do not authorize subdomains. Missing or empty evidence means
+"not assessed", not "secure". No scanner is run and no execution plan is
+created.
+
 ## Configure provider
 
 Run:
