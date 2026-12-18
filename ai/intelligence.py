@@ -95,6 +95,8 @@ def _report_directory(root, label):
         raise ValueError("Report directory contains a symlink; refusing to write.")
     reports.mkdir(mode=0o700, parents=True, exist_ok=True)
     target_reports.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(reports, 0o700)
+    os.chmod(target_reports, 0o700)
     if not target_reports.resolve().is_relative_to(reports.resolve()):
         raise ValueError("Report path escaped the reports directory.")
     return target_reports
@@ -140,12 +142,16 @@ def build_report(root, label, hostname, xsstrike_path="", sstimap_path="",
         candidates, _ = _exact_host_urls(loaded[name], hostname)
         scoped_gf[name] = len(candidates)
 
-    def tool_state(ready, count, blocker):
+    def tool_state(ready, count, blocker, evidence_name):
+        evidence_status = files[evidence_name]["status"]
+        if evidence_status != "readable":
+            return {"status": "not_assessed", "candidate_count": None,
+                    "reason": f"Required evidence file {evidence_name} is {evidence_status}; candidate eligibility cannot be assessed."}
         if not ready:
             return {"status": "blocked", "candidate_count": count, "reason": blocker}
         if count == 0:
             return {"status": "no_candidates", "candidate_count": 0,
-                    "reason": "No exact-host candidate URLs were found in the required evidence file."}
+                    "reason": "No exact-host candidate URLs were found; no test was run."}
         return {"status": "ready", "candidate_count": count,
                 "reason": "Required local tool and exact-host candidates are present; no test was run."}
 
@@ -153,11 +159,11 @@ def build_report(root, label, hostname, xsstrike_path="", sstimap_path="",
     sstimap_ready = _script_available(sstimap_path)
     tools = {
         "xsstrike": tool_state(bool(_script_available(xsstrike_path)), scoped_gf["gf_xss.txt"],
-                               "XSStrike script is missing, unreadable, empty, or unsafe."),
+                               "XSStrike script is missing, unreadable, empty, or unsafe.", "gf_xss.txt"),
         "dalfox": tool_state(dalfox_ready, scoped_gf["gf_xss.txt"],
-                             "Dalfox executable is not available on PATH."),
+                             "Dalfox executable is not available on PATH.", "gf_xss.txt"),
         "sstimap": tool_state(sstimap_ready, query_urls,
-                              "SSTImap script is missing, unreadable, empty, or unsafe."),
+                              "SSTImap script is missing, unreadable, empty, or unsafe.", "urls.txt"),
     }
     return {
         "schema_version": 1,
