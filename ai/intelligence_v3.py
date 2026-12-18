@@ -55,7 +55,7 @@ def _read_ledger(path, target, workspace):
     return data
 
 def _write_ledger(path, ledger):
-    payload = (json.dumps(ledger, indent=2, sort_keys=True) + "\\n").encode("utf-8")
+    payload = (json.dumps(ledger, indent=2, sort_keys=True) + "\n").encode("utf-8")
     if len(payload) > MAX_LEDGER_BYTES:
         raise ValueError("V3 evidence ledger would exceed the 2 MiB size limit; no changes were saved.")
     fd, temporary = tempfile.mkstemp(prefix=".hunt-ai-v3-", dir=str(path.parent))
