@@ -103,6 +103,16 @@ report = engine.build_report(
 assert report["tool_readiness"]["sstimap"]["status"] == "no_candidates"
 assert report["tool_readiness"]["sstimap"]["candidate_count"] == 0
 
+# Missing required evidence is distinct from an empty, readable candidate file.
+(recon / "urls.txt").unlink()
+report = engine.build_report(
+    root, "example-workspace", "app.example.com",
+    xsstrike_path=str(xs), sstimap_path=str(ssti), dalfox_path="dalfox-test-stub",
+)
+assert report["tool_readiness"]["sstimap"]["status"] == "not_assessed"
+assert report["tool_readiness"]["sstimap"]["candidate_count"] is None
+(recon / "urls.txt").write_text("https://app.example.com/search?q=restored\\n", encoding="utf-8")
+
 # A symlinked workspace component is rejected before reading.
 link_root = root / "targets" / "linked-workspace"
 link_root.symlink_to(root / "targets" / "example-workspace", target_is_directory=True)
