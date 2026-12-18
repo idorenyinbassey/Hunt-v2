@@ -23,6 +23,7 @@ if str(AI_MODULE_DIR) not in sys.path:
     sys.path.insert(0, str(AI_MODULE_DIR))
 from intelligence import build_report, render_markdown, save_report
 from intelligence_v2 import build_report_v2, render_markdown_v2, save_report_v2
+from intelligence_v3 import build_report_v3, render_markdown_v3, save_report_v3, record_review_v3
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -885,10 +886,36 @@ def analyze_workspace_v2(label, target):
         print(" -", path.relative_to(ROOT))
 
 
+
+def review_workspace_v3(label, target):
+    """Render local analyst-review state for current exact-host V2 candidates."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    base_report = build_report(ROOT, label, host)
+    v2_report = build_report_v2(ROOT, label, host, base_report=base_report)
+    report = build_report_v3(ROOT, label, host, base_report=v2_report)
+    written = save_report_v3(ROOT, label, report)
+    print(render_markdown_v3(report))
+    print("Saved V3 reports:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
+def record_workspace_review_v3(label, target, cid, status, reviewer, note, evidence_refs):
+    """Append an analyst-supplied review event; never validates the target itself."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    event = record_review_v3(ROOT, label, host, cid, status, reviewer, note, evidence_refs)
+    print("Recorded analyst review event:")
+    print(json.dumps(event, indent=2, sort_keys=True))
+    review_workspace_v3(label, host)
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
@@ -896,6 +923,10 @@ def main():
         analyze_workspace(args[1], args[2])
     elif args[0] == "analyze-v2" and len(args) == 3:
         analyze_workspace_v2(args[1], args[2])
+    elif args[0] == "review-v3" and len(args) == 3:
+        review_workspace_v3(args[1], args[2])
+    elif args[0] == "record-review-v3" and len(args) >= 8:
+        record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
         auth = len(args) == 4 and args[3] == "--auth"
         if len(args) == 4 and not auth:
