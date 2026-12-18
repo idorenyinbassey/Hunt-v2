@@ -111,6 +111,21 @@ assert module.filter_target_urls(urls, "app.example.com", require_https=True) ==
     "https://app.example.com/a"
 ]
 
+urls.write_text(
+    "https://app.example.com/page\n"
+    "https://app.example.com/search?q=school\n"
+    "https://other.example.com/search?q=outside\n"
+    "http://app.example.com/find?term=test\n",
+    encoding="utf-8",
+)
+assert module.filter_sstimap_urls(urls, "app.example.com") == [
+    "https://app.example.com/search?q=school",
+    "http://app.example.com/find?term=test",
+]
+assert module.filter_sstimap_urls(urls, "app.example.com", require_https=True) == [
+    "https://app.example.com/search?q=school"
+]
+
 workspace = pathlib.Path(tmp) / "targets" / "private-workspace" / "recon"
 workspace.mkdir(parents=True)
 (workspace / "gf_xss.txt").write_text("https://app.example.com/search?q=x\n", encoding="utf-8")
@@ -120,7 +135,10 @@ os.environ["HOME"] = str(test_home)
 os.environ.pop("XSSTRIKE_PATH", None)
 provider_context = module.context_for("private-workspace", "app.example.com", False)
 assert provider_context["target_hostname"] == "app.example.com"
-assert set(provider_context) == {"target_hostname", "recon_file_line_counts", "available_actions"}
+assert set(provider_context) == {
+    "target_hostname", "recon_file_line_counts",
+    "sstimap_candidate_counts", "available_actions",
+}
 assert "private-workspace" not in str(provider_context)
 assert "authenticated_testing_requested" not in provider_context
 assert "saved_session_present" not in provider_context
@@ -133,6 +151,30 @@ xs_script.write_text("# XSStrike test stub\n", encoding="utf-8")
 provider_context = module.context_for("private-workspace", "app.example.com", False)
 assert any(x["module"] == "xsstrike" for x in provider_context["available_actions"]), "installed XSStrike was not offered"
 os.environ["XSSTRIKE_PATH"] = str(xs_script)
+
+sstimap_script = test_home / "SSTImap" / "sstimap.py"
+sstimap_script.parent.mkdir(parents=True)
+sstimap_script.write_text("# SSTimap test stub\n", encoding="utf-8")
+os.environ["SSTIMAP_PATH"] = str(sstimap_script)
+
+provider_context = module.context_for("private-workspace", "app.example.com", False)
+assert not any(
+    x["module"] == "sstimap"
+    for x in provider_context["available_actions"]
+), "SSTimap offered for URLs without query parameters"
+assert provider_context["sstimap_candidate_counts"]["unauthenticated"] == 0
+
+(workspace / "urls.txt").write_text(
+    "https://app.example.com/page\n"
+    "https://app.example.com/search?q=test\n",
+    encoding="utf-8",
+)
+provider_context = module.context_for("private-workspace", "app.example.com", False)
+assert any(
+    x["module"] == "sstimap" and not x["auth"]
+    for x in provider_context["available_actions"]
+), "SSTimap was not offered when a query candidate exists"
+assert provider_context["sstimap_candidate_counts"]["unauthenticated"] == 1
 
 data = pathlib.Path(tmp) / "private" / "sessions" / "data" / "app.age"
 meta = pathlib.Path(tmp) / "private" / "sessions" / "metadata" / "app.meta"

@@ -282,6 +282,17 @@ def filter_target_urls(source_file, approved_host, require_https=False):
     return selected
 
 
+def filter_sstimap_urls(source_file, approved_host, require_https=False):
+    from urllib.parse import urlsplit
+
+    return [
+        url for url in filter_target_urls(
+            source_file, approved_host, require_https=require_https
+        )
+        if urlsplit(url).query
+    ]
+
+
 def audit(event, **fields):
     if AI_DIR.is_symlink():
         raise SystemExit("Private HUNT AI directory must not be a symlink.")
@@ -464,9 +475,28 @@ def context_for(label, host, auth_requested):
                 break
     bound_session = session_exists(label, host)
     xsstrike_path = xsstrike_script_path()
+    sstimap_ready = bool(
+        sstimap_path
+        and Path(sstimap_path).is_file()
+        and not Path(sstimap_path).is_symlink()
+        and os.access(sstimap_path, os.R_OK)
+    )
+    sstimap_candidates = (
+        filter_sstimap_urls(recon / "urls.txt", host)
+        if sstimap_ready and counts["urls.txt"] > 0 else []
+    )
+    sstimap_auth_candidates = (
+        filter_sstimap_urls(recon / "urls.txt", host, require_https=True)
+        if sstimap_ready and auth_requested and bound_session
+        and counts["urls.txt"] > 0 else []
+    )
     return {
         "target_hostname": host,
         "recon_file_line_counts": counts,
+        "sstimap_candidate_counts": {
+            "unauthenticated": len(sstimap_candidates),
+            "authenticated": len(sstimap_auth_candidates),
+        },
         "available_actions": [
             *([{"module": "xsstrike", "auth": False}]
               if counts["gf_xss.txt"] > 0 and xsstrike_path else []),
@@ -477,9 +507,9 @@ def context_for(label, host, auth_requested):
             *([{"module": "dalfox", "auth": True}]
               if counts["gf_xss.txt"] > 0 and auth_requested and bound_session and shutil.which("dalfox") else []),
             *([{"module": "sstimap", "auth": False}]
-              if counts["urls.txt"] > 0 and sstimap_path and Path(sstimap_path).is_file() and not Path(sstimap_path).is_symlink() and os.access(sstimap_path, os.R_OK) else []),
+              if sstimap_candidates else []),
             *([{"module": "sstimap", "auth": True}]
-              if counts["urls.txt"] > 0 and auth_requested and bound_session and sstimap_path and Path(sstimap_path).is_file() and not Path(sstimap_path).is_symlink() else []),
+              if sstimap_auth_candidates else []),
         ],
     }
 
@@ -493,6 +523,9 @@ def read_bounded_response(response, deadline, max_bytes=1024 * 1024, socket_obj=
     chunks = []
     total = 0
     while True:
+        if getattr(response, "isclosed", lambda: False)():
+            break
+
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("overall provider deadline exceeded")
@@ -696,7 +729,11 @@ def execute_plan(plan_id):
             with tempfile.TemporaryDirectory(prefix="hunt-ai-", dir=str(AI_DIR)) as private_tmp:
                 os.chmod(private_tmp, 0o700)
                 filtered_file = Path(private_tmp) / "target-urls.txt"
-                urls = filter_target_urls(source_file, host, require_https=auth)
+                urls = (
+                    filter_sstimap_urls(source_file, host, require_https=auth)
+                    if module == "sstimap"
+                    else filter_target_urls(source_file, host, require_https=auth)
+                )
                 if not urls:
                     raise SystemExit("No candidate URLs match the exact approved target host.")
                 fd = os.open(str(filtered_file), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
