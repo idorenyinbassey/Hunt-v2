@@ -247,15 +247,21 @@ stop_menu() {
 
 
 ai_menu() {
-  echo "1) Configure AI provider"
-  echo "2) Propose an execution plan"
-  echo "3) Execute an approved plan"
+  echo "1) Analyze recon evidence (read-only)"
+  echo "2) Configure AI provider"
+  echo "3) Propose an execution plan"
+  echo "4) Execute an approved plan"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
-      bash "$ROOT/ai/hunt-ai.sh" configure || echo "AI configuration failed; returning to menu."
+      read -r -p "Target workspace label: " ai_label
+      read -r -p "In-scope host: " ai_domain
+      bash "$ROOT/ai/hunt-ai.sh" analyze "$ai_label" "$ai_domain" || echo "Evidence analysis did not complete."
       ;;
     2)
+      bash "$ROOT/ai/hunt-ai.sh" configure || echo "AI configuration failed; returning to menu."
+      ;;
+    3)
       read -r -p "Target workspace label: " ai_label
       read -r -p "In-scope host: " ai_domain
       read -r -p "Use saved authenticated session? (y/n): " ai_auth
@@ -265,7 +271,7 @@ ai_menu() {
         bash "$ROOT/ai/hunt-ai.sh" plan "$ai_label" "$ai_domain" || echo "Plan was not created."
       fi
       ;;
-    3)
+    4)
       read -r -p "Plan ID: " ai_plan
       bash "$ROOT/ai/hunt-ai.sh" execute "$ai_plan" || echo "Plan execution did not complete."
       ;;
@@ -334,7 +340,7 @@ while true; do
   printf "${C_CYAN}%s${C_RESET}\n" "20. Command injection testing (commix)"
   printf "${C_CYAN}%s${C_RESET}\n" "21. SSTI testing (SSTImap)"
   printf "${C_GREEN}%s${C_RESET}\\n" "22. Login / authenticate target"
-  printf "${C_MAGENTA}%s${C_RESET}\\n" "23. HUNT AI (approved execution)"
+  printf "${C_MAGENTA}%s${C_RESET}\\n" "23. HUNT AI (intelligence + approved execution)"
   printf "${C_BOLD}%s${C_RESET}\n" " 0. Exit"
   read -r -p "$(printf "${C_MAGENTA}>${C_RESET} ")" choice
   case "$choice" in
