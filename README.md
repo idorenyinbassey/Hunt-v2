@@ -306,7 +306,7 @@ module directly (`bash modules/recon.sh example.com acme`) is just as safe.
 20. Command injection testing (commix)
 21. SSTI testing (SSTImap)
 22. Login / authenticate target (auth.sh)
-23. HUNT AI (approved execution)
+23. HUNT AI (intelligence + approved execution)
 0.  Exit
 ```
 
@@ -714,11 +714,25 @@ Built by Idorenyin Bassey.
 [github.com/idorenyinbassey/mobile-pentest-toolkit](https://github.com/idorenyinbassey/mobile-pentest-toolkit)
 
 
-## HUNT AI (approved execution)
+## HUNT AI (intelligence + approved execution)
 
 HUNT AI proposes structured plans and can dispatch only XSStrike, Dalfox,
 and SSTImap through existing HUNT wrappers. Reconnaissance, SQLmap, and
 Commix remain manual menu actions.
+
+The HUNT AI menu now includes a read-only Intelligence Engine V1 analysis
+before plan creation. Run:
+
+    bash ai/hunt-ai.sh analyze <workspace-label> <in-scope-host>
+
+It inventories local recon evidence, reports exact-host URL/query and GF
+candidate counts, and explains XSStrike/Dalfox/SSTImap readiness or blockers.
+It saves Markdown and JSON reports under `reports/<workspace-label>/`.
+When Ollama is configured, it may add unverified commentary from aggregate
+metadata only. No raw URLs, workspace paths, credentials, cookies, or session
+contents are sent. Analysis does not make network requests or execute scanners.
+Missing evidence is not treated as proof that a target is secure.
+
 
 Run `bash ai/hunt-ai.sh configure`, then create a plan with:
 
