@@ -90,7 +90,7 @@ assert "Target requests: **No**" in markdown
 written = v3.save_report_v3(root, label, report)
 assert len(written) == 2
 assert all(path.stat().st_mode & 0o077 == 0 for path in written)
-ledger = root / "reports" / label / "hunt-ai-validation-v3.json"
+ledger = root / "reports" / label / "hunt-ai-validation-v3-ledger.json"
 assert json.loads(ledger.read_text(encoding="utf-8"))["history"][0]["status"] == "analyst_validated"
 
 try:
