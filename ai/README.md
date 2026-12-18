@@ -139,7 +139,7 @@ First generate the review register from current V2 candidates:
 
 Each candidate receives a stable 16-character ID. The report is saved locally
 as `hunt-ai-validation-v3.json` and `hunt-ai-validation-v3.md` under the
-workspace report directory. The separate `hunt-ai-validation-v3.json` ledger
+workspace report directory. The separate `hunt-ai-validation-v3-ledger.json` ledger
 retains append-only analyst review events across runs.
 
 Record a review event:
