@@ -103,7 +103,7 @@ def build_report_v5(root, label, hostname):
             continue
         for ref in event.get("evidence_references", []):
             if isinstance(ref, str):
-                used_refs.add(ref)
+                used_refs.add(ref.removeprefix("evidence/"))
     records = []
     for item in current:
         path = item["path"]
