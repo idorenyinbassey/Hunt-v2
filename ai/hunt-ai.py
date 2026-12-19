@@ -1146,7 +1146,7 @@ def main():
         execution_preflight_v12(args[1], args[2])
     elif args[0] == "case-report-v13" and len(args) == 3:
         case_report_v13(args[1], args[2])
-    elif args[0] == "case-update-v13" and len(args) >= 8:
+    elif args[0] == "case-update-v13" and len(args) >= 7:
         record_case_v13(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
