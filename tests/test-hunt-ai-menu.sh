@@ -11,5 +11,6 @@ grep -q '1) Analyze recon evidence (read-only)' <<<"$output"
 grep -q '2) Configure AI provider' <<<"$output"
 grep -q '3) Propose an execution plan' <<<"$output"
 grep -q '4) Execute an approved plan' <<<"$output"
+grep -q '5) Snapshot local evidence integrity (read-only)' <<<"$output"
 grep -q 'Type' <<<"$output" || true
 echo "PASS: HUNT AI menu exposes read-only analysis before approved execution"
