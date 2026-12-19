@@ -45,6 +45,8 @@ with tempfile.TemporaryDirectory() as temp:
     assert urls["valid_http_urls"] == 2
     assert urls["query_urls"] == 1
     assert urls["exact_selected_host_urls"] == 1
+    assert urls["exact_selected_host_query_urls"] == 1
+    assert urls["age_days"] >= 0
     assert urls["host_counts"] == {
         "alpha.example.test": 1, "outside.invalid": 1}
     rendered = render_markdown(detail)
