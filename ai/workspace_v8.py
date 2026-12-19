@@ -252,9 +252,8 @@ def render_markdown(report):
     lines.extend("- " + entry for entry in report["scope"]["entries"])
     if not report["scope"]["entries"]:
         lines.append("No local scope entries available.")
-    sessions = report.get("session_inventory", {}).get("sessions", [])
-    if not sessions:
-        sessions = report.get("session_inventory", [])
+    session_data = report.get("session_inventory", [])
+    sessions = session_data.get("sessions", []) if isinstance(session_data, dict) else session_data
     lines.extend(["", "## Saved session labels", ""])
     lines.extend("- " + item["label"] + " (encrypted payload not inspected)" for item in sessions)
     if not sessions:
