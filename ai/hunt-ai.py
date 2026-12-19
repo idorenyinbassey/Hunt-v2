@@ -25,6 +25,7 @@ from intelligence import build_report, render_markdown, save_report
 from intelligence_v2 import build_report_v2, render_markdown_v2, save_report_v2
 from intelligence_v3 import build_report_v3, render_markdown_v3, save_report_v3, record_review_v3
 from intelligence_v4 import snapshot_evidence_v4, render_markdown_v4
+from intelligence_v5 import build_report_v5, render_markdown_v5, save_report_v5
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -923,10 +924,23 @@ def snapshot_workspace_evidence_v4(label, target):
     print("Saved V4 evidence manifest:", path.relative_to(ROOT))
 
 
+def review_evidence_lifecycle_v5(label, target):
+    """Reconcile local evidence, analyst references, and the latest V4 snapshot."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    report = build_report_v5(ROOT, label, host)
+    written = save_report_v5(ROOT, label, report)
+    print(render_markdown_v5(report))
+    print("Saved V5 reports:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
