@@ -36,7 +36,7 @@ assert report["stages"][2]["status"]=="unsafe_symlink"
 assert report["stages"][3]["status"]=="binding_or_schema_mismatch"
 assert report["stage_summary"]["attention_required"]==3
 md=render_workspace_hub_v14(report)
-assert "Integrated Workspace Hub" in md and "not_assessed" in md
+assert "Integrated Workspace Hub" in md and "not assessed" in md
 written=save_workspace_hub_v14(root,label,report)
 assert len(written)==2 and all(p.stat().st_mode & 0o077 == 0 for p in written)
 # Saving again is deterministic and does not mutate source artifacts.
