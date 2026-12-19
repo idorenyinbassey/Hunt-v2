@@ -27,6 +27,7 @@ from intelligence_v3 import build_report_v3, render_markdown_v3, save_report_v3,
 from intelligence_v4 import snapshot_evidence_v4, render_markdown_v4
 from intelligence_v5 import build_report_v5, render_markdown_v5, save_report_v5
 from intelligence_v6 import build_report_v6, render_markdown_v6, save_report_v6
+from intelligence_v7 import build_report_v7, render_markdown_v7, save_report_v7
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -951,10 +952,23 @@ def dashboard_workspace_v6(label, target):
         print(" -", path.relative_to(ROOT))
 
 
+def case_dossier_workspace_v7(label, target):
+    """Build a local case dossier from existing V1-V6 reports only."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    report = build_report_v7(ROOT, label, host)
+    written = save_report_v7(ROOT, label, report)
+    print(render_markdown_v7(report))
+    print("Saved V7 case dossier:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
@@ -970,6 +984,8 @@ def main():
         review_evidence_lifecycle_v5(args[1], args[2])
     elif args[0] == "dashboard-v6" and len(args) == 3:
         dashboard_workspace_v6(args[1], args[2])
+    elif args[0] == "case-dossier-v7" and len(args) == 3:
+        case_dossier_workspace_v7(args[1], args[2])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
