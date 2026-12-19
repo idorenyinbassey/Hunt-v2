@@ -50,6 +50,7 @@ run_test test-hunt-ai-intelligence-v8.sh
 run_test test-hunt-ai-intelligence-v9.sh
 run_test test-hunt-ai-intelligence-v10.sh
 run_test test-hunt-ai-intelligence-v11.sh
+run_test test-hunt-ai-intelligence-v12.sh
 run_test test-hunt-ai-menu.sh
 
 if command -v age >/dev/null 2>&1 && command -v expect >/dev/null 2>&1; then
