@@ -200,9 +200,27 @@ cookies, tokens, passwords, or session contents. Metadata cannot establish
 whether a session is valid, current, or usable.
 
 V8 does not require a prior recon run. Workspaces without recon data remain
-discoverable and missing files are marked not available. It makes no target
-requests, executes no scanners, does not invoke Ollama, and creates no
-execution plan. Reports are saved to:
+discoverable and missing files are marked not available. File modification
+times and age-in-days are included as review hints; they do not prove when
+evidence was collected or whether it is trustworthy.
+
+The HUNT AI menu now offers a numbered local workspace selector for analysis,
+planning, evidence review, dashboards, case dossiers, and V8 inspection. The
+selected workspace label remains local to the controller. When an operator
+creates an AI plan, the controller adds minimized V8 context to the provider
+request: workspace/recon-directory presence, per-file counts, exact-host URL
+and query counts, file-age hints, and a boolean indicating whether a saved
+session is present and host-bound. It does not send the workspace label, raw
+URLs, URL paths, query values, session labels, cookies, tokens, passwords,
+decrypted session contents, or the local scope file. The normalized selected
+hostname and allowlisted action availability remain part of the existing plan
+context. A local scope check is not represented as proof of written
+authorization. The deterministic controller still validates scope, session
+binding, module eligibility, STOP, and explicit operator approval.
+
+The inventory and inspection commands themselves make no target requests,
+execute no scanners, do not invoke Ollama, and create no execution plan.
+Reports are saved to:
 
 - reports/hunt-ai-workspaces-v8.json
 - reports/hunt-ai-workspaces-v8.md
