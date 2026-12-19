@@ -254,6 +254,7 @@ ai_menu() {
   echo "5) Snapshot local evidence integrity (read-only)"
   echo "6) Review evidence lifecycle and links (read-only)"
   echo "7) Unified analyst dashboard and task queue (read-only)"
+  echo "8) Generate structured case dossier (read-only)"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
@@ -292,6 +293,11 @@ ai_menu() {
       read -r -p "Target workspace label: " ai_label
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" dashboard-v6 "$ai_label" "$ai_domain" || echo "V6 dashboard did not complete."
+      ;;
+    8)
+      read -r -p "Target workspace label: " ai_label
+      read -r -p "In-scope host: " ai_domain
+      bash "$ROOT/ai/hunt-ai.sh" case-dossier-v7 "$ai_label" "$ai_domain" || echo "V7 case dossier did not complete."
       ;;
     *) echo "Invalid choice." ;;
   esac
