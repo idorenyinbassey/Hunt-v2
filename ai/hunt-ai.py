@@ -1091,6 +1091,19 @@ def case_report_v13(label, target):
         print(" -", path.relative_to(ROOT))
 
 
+def workspace_hub_v14(label, target):
+    """Integrate existing analyst artifacts into a read-only local workflow hub."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    report = build_workspace_hub_v14(ROOT, label, host)
+    written = save_workspace_hub_v14(ROOT, label, report)
+    print(render_workspace_hub_v14(report))
+    print("Saved V14 workspace hub:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
 def list_workspaces_v8():
     """Discover local workspaces and safe session metadata without target traffic."""
     report = build_workspace_inventory(ROOT)
@@ -1115,7 +1128,7 @@ def inspect_workspace_v8(label, selected_host=None):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
@@ -1149,7 +1162,7 @@ def main():
         case_report_v13(args[1], args[2])
     elif args[0] == "case-update-v13" and len(args) >= 7:
         record_case_v13(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
-    elif args[0] == "record-review-v3" and len(args) >= 7:
+    elif args[0] == "workspace-hub-v14" and len(args) == 3:\n        workspace_hub_v14(args[1], args[2])\n    elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
         auth = len(args) == 4 and args[3] == "--auth"
