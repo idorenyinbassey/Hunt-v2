@@ -293,3 +293,28 @@ plan creation, or model-controlled actions. Authorization remains
 `not_assessed`; active testing is not permitted by the report. Written
 authorization and existing deterministic scope, STOP, module, and explicit
 approval gates remain mandatory.
+
+
+## Read-only Intelligence Engine V11 — advisory assessment planning
+
+Generate the V10 analyst workflow report first, then run:
+
+    bash ai/hunt-ai.sh assessment-plan-v11 <workspace-label> <in-scope-host>
+
+V11 reads only reports/<workspace-label>/hunt-ai-analyst-workflow-v10.json.
+It validates file safety, size, schema, exact workspace/hostname binding,
+workflow state, and the nested task records it consumes. It turns V10 states
+into a prioritized manual analyst work plan, including candidate review,
+additional evidence collection, peer review, evidence reconciliation,
+dashboard follow-up, and a final manual review checkpoint.
+
+The report is saved as
+reports/<workspace-label>/hunt-ai-assessment-plan-v11.json and
+hunt-ai-assessment-plan-v11.md. The HUNT AI submenu exposes V11 as option 13.
+
+V11 is advisory and non-executable. It does not make target requests, launch
+scanners, invoke Ollama, create execution plans, or modify V1-V10 records.
+Missing, unsafe, malformed, or cross-bound V10 data blocks planning.
+Authorization remains not assessed; candidate leads remain unconfirmed.
+Written authorization and existing deterministic scope, STOP, module, and
+explicit approval gates remain mandatory.
