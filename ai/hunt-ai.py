@@ -30,6 +30,7 @@ from intelligence_v6 import build_report_v6, render_markdown_v6, save_report_v6
 from intelligence_v7 import build_report_v7, render_markdown_v7, save_report_v7
 from workspace_v8 import build_workspace_inventory, build_workspace_detail, summarize_url_file, render_markdown as render_markdown_v8, save_report as save_report_v8
 from intelligence_v9 import build_report_v9, render_markdown_v9, save_report_v9
+from intelligence_v10 import build_report_v10, render_markdown_v10, save_report_v10
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -1010,6 +1011,19 @@ def assess_readiness_v9(label, target):
         print(" -", path.relative_to(ROOT))
 
 
+def orchestrate_workflow_v10(label, target):
+    """Coordinate existing V1-V9 local analyst records without changing them."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    report = build_report_v10(ROOT, label, host)
+    written = save_report_v10(ROOT, label, report)
+    print(render_markdown_v10(report))
+    print("Saved V10 analyst workflow reports:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
 def list_workspaces_v8():
     """Discover local workspaces and safe session metadata without target traffic."""
     report = build_workspace_inventory(ROOT)
@@ -1034,7 +1048,7 @@ def inspect_workspace_v8(label, selected_host=None):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n    bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
@@ -1058,6 +1072,8 @@ def main():
         inspect_workspace_v8(args[1], args[2] if len(args) == 3 else None)
     elif args[0] == "readiness-v9" and len(args) == 3:
         assess_readiness_v9(args[1], args[2])
+    elif args[0] == "orchestrate-v10" and len(args) == 3:
+        orchestrate_workflow_v10(args[1], args[2])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
