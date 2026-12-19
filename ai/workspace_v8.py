@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """HUNT AI V8: read-only local workspace, scope, URL and session inventory."""
 import json
+import ipaddress
 import os
 import re
 import tempfile
@@ -77,6 +78,23 @@ def scope_inventory(root):
             "note": "Local allowlist entries are not proof of written authorization."}
 
 
+def safe_session_host(value):
+    if not isinstance(value, str) or not value or len(value) > 253 or ":" in value:
+        return None
+    try:
+        return ipaddress.ip_address(value).compressed.lower()
+    except ValueError:
+        pass
+    try:
+        host = value.rstrip(".").encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        return None
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    if not host or len(host) > 253 or not all(re.fullmatch(label, part) for part in host.split(".")):
+        return None
+    return host
+
+
 def session_inventory(root):
     base = root / "private" / "sessions"
     data_dir, meta_dir = base / "data", base / "metadata"
@@ -90,6 +108,8 @@ def session_inventory(root):
         if path.is_symlink() or not path.is_file():
             continue
         label = path.stem
+        if not LABEL_RE.fullmatch(label) or label in {".", ".."} or ".." in label:
+            continue
         item = {"label": label, "encrypted_file_present": True,
                 "metadata": "not_available"}
         meta = meta_dir / (label + ".meta")
@@ -99,8 +119,20 @@ def session_inventory(root):
             fields = {}
             for line in meta.read_text(encoding="utf-8", errors="replace").splitlines():
                 key, sep, value = line.partition("=")
-                if sep and key in {"label", "host", "payload_version", "updated_at"}:
-                    fields[key] = value[:256]
+                if not sep:
+                    continue
+                if key == "label" and value == label:
+                    fields["label"] = label
+                elif key == "host":
+                    safe_host = safe_session_host(value)
+                    if safe_host:
+                        fields["host"] = safe_host
+                elif key == "payload_version" and value == "1":
+                    fields["payload_version"] = "1"
+                elif key == "updated_at" and re.fullmatch(
+                    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", value
+                ):
+                    fields["updated_at"] = value
             item["metadata"] = fields
         sessions.append(item)
     return {"status": "available", "sessions": sessions}
