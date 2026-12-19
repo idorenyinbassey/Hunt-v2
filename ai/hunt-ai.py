@@ -28,7 +28,7 @@ from intelligence_v4 import snapshot_evidence_v4, render_markdown_v4
 from intelligence_v5 import build_report_v5, render_markdown_v5, save_report_v5
 from intelligence_v6 import build_report_v6, render_markdown_v6, save_report_v6
 from intelligence_v7 import build_report_v7, render_markdown_v7, save_report_v7
-from workspace_v8 import build_workspace_inventory, build_workspace_detail, summarize_url_file, render_markdown as render_markdown_v8, save_report as save_report_v8
+from workspace_v8 import build_workspace_inventory, build_workspace_detail, summarize_url_file, render_markdown as render_markdown_v8, save_report as save_report_v8\nfrom intelligence_v9 import build_report_v9, render_markdown_v9, save_report_v9
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -992,6 +992,19 @@ def case_dossier_workspace_v7(label, target):
     written = save_report_v7(ROOT, label, report)
     print(render_markdown_v7(report))
     print("Saved V7 case dossier:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
+def assess_readiness_v9(label, target):
+    """Build a read-only local readiness and source-consistency assessment."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    report = build_report_v9(ROOT, label, host)
+    written = save_report_v9(ROOT, label, report)
+    print(render_markdown_v9(report))
+    print("Saved V9 assessment-readiness report:")
     for path in written:
         print(" -", path.relative_to(ROOT))
 
