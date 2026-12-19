@@ -295,7 +295,8 @@ ai_menu() {
       bash "$ROOT/ai/hunt-ai.sh" configure || echo "AI configuration failed; returning to menu."
       ;;
     3)
-      read -r -p "Target workspace label: " ai_label
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       read -r -p "Use saved authenticated session? (y/n): " ai_auth
       if [ "$ai_auth" = "y" ]; then
@@ -309,22 +310,26 @@ ai_menu() {
       bash "$ROOT/ai/hunt-ai.sh" execute "$ai_plan" || echo "Plan execution did not complete."
       ;;
     5)
-      read -r -p "Target workspace label: " ai_label
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" evidence-v4 "$ai_label" "$ai_domain" || echo "Evidence snapshot did not complete."
       ;;
     6)
-      read -r -p "Target workspace label: " ai_label
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" evidence-v5 "$ai_label" "$ai_domain" || echo "Evidence lifecycle review did not complete."
       ;;
     7)
-      read -r -p "Target workspace label: " ai_label
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" dashboard-v6 "$ai_label" "$ai_domain" || echo "V6 dashboard did not complete."
       ;;
     8)
-      read -r -p "Target workspace label: " ai_label
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" case-dossier-v7 "$ai_label" "$ai_domain" || echo "V7 case dossier did not complete."
       ;;
@@ -332,7 +337,8 @@ ai_menu() {
       bash "$ROOT/ai/hunt-ai.sh" workspaces-v8 || echo "V8 workspace discovery did not complete."
       ;;
     10)
-      read -r -p "Target workspace label: " ai_label
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
       read -r -p "Optional host filter (blank = all hosts): " ai_domain
       if [ -n "$ai_domain" ]; then
         bash "$ROOT/ai/hunt-ai.sh" workspace-v8 "$ai_label" "$ai_domain" || echo "V8 workspace inspection did not complete."
