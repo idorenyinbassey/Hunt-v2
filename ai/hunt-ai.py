@@ -952,6 +952,8 @@ def main():
         review_workspace_v3(args[1], args[2])
     elif args[0] == "evidence-v4" and len(args) == 3:
         snapshot_workspace_evidence_v4(args[1], args[2])
+    elif args[0] == "evidence-v5" and len(args) == 3:
+        review_evidence_lifecycle_v5(args[1], args[2])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
