@@ -28,7 +28,7 @@ from intelligence_v4 import snapshot_evidence_v4, render_markdown_v4
 from intelligence_v5 import build_report_v5, render_markdown_v5, save_report_v5
 from intelligence_v6 import build_report_v6, render_markdown_v6, save_report_v6
 from intelligence_v7 import build_report_v7, render_markdown_v7, save_report_v7
-from workspace_v8 import build_workspace_inventory, build_workspace_detail, render_markdown as render_markdown_v8, save_report as save_report_v8
+from workspace_v8 import build_workspace_inventory, build_workspace_detail, summarize_url_file, render_markdown as render_markdown_v8, save_report as save_report_v8
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -519,6 +519,23 @@ def context_for(label, host, auth_requested):
                 sstimap_path = str(candidate)
                 break
     bound_session = session_exists(label, host)
+    # V8 context is computed locally and reduced to aggregate metadata before
+    # it is passed to the configured provider. Raw URLs and session payloads
+    # are never included in provider context.
+    v8_files = {}
+    for name in ("urls.txt", "gf_xss.txt", "gf_sqli.txt", "gf_idor.txt",
+                 "gf_lfi.txt", "gf_rce.txt"):
+        summary = summarize_url_file(recon / name, host)
+        if summary.get("status") == "available":
+            v8_files[name] = {
+                "status": "available",
+                "line_count": summary.get("line_count"),
+                "exact_host_url_count": summary.get("exact_selected_host_urls"),
+                "exact_host_query_url_count": summary.get("exact_selected_host_query_urls"),
+                "file_age_days": summary.get("age_days"),
+            }
+        else:
+            v8_files[name] = {"status": summary.get("status", "not_available")}
     xsstrike_path = xsstrike_script_path()
     sstimap_ready = bool(
         sstimap_path
@@ -538,6 +555,17 @@ def context_for(label, host, auth_requested):
     return {
         "target_hostname": host,
         "recon_file_line_counts": counts,
+        "workspace_context": {
+            "workspace_directory_present": workspace_dir.is_dir(),
+            "recon_directory_present": recon.is_dir(),
+            "recon_file_summaries": v8_files,
+            "session_metadata": {
+                "encrypted_session_present_and_host_bound": bound_session,
+                "decrypted_or_raw_session_data_included": False,
+            },
+            "scope_check_passed_for_selected_host": True,
+            "written_authorization_verified": False,
+        },
         "sstimap_candidate_counts": {
             "unauthenticated": len(sstimap_candidates),
             "authenticated": len(sstimap_auth_candidates),
