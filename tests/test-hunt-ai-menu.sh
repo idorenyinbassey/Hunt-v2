@@ -23,6 +23,7 @@ grep -q '11) Assessment readiness and source consistency (V9, read-only)' <<<"$o
 grep -q '12) Unified analyst workflow orchestration (V10, read-only)' <<<"$output"
 grep -q '13) Build advisory assessment plan (V11, non-executable)' <<<"$output"
 grep -q '14) Build execution preflight and approval packet (V12, non-executable)' <<<"$output"
+grep -q '15) Manage case remediation lifecycle and generate report (V13, local-only)' <<<"$output"
 output="$(printf '5\nworkspace-label\napp.example.com\n' | ai_menu)"
 grep -q 'MOCK_BASH <' <<<"$output"
 grep -q 'ai/hunt-ai.sh> <evidence-v4> <workspace-label> <app.example.com>' <<<"$output"
