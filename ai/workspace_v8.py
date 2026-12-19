@@ -155,9 +155,8 @@ def summarize_url_file(path, selected_host=None):
             if (parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname
                     or parsed.username or parsed.password):
                 continue
-            port = parsed.port
-            if port is not None and port != (443 if parsed.scheme.lower() == "https" else 80):
-                continue
+            # Accessing .port above validates the numeric port and range.
+            # Non-default HTTP(S) ports are valid URL inventory entries.
             host = parsed.hostname.lower().rstrip(".")
             if not host or ":" in host:
                 continue
