@@ -263,3 +263,33 @@ report. It makes no target requests, launches no scanners, invokes no Ollama
 provider, and creates no execution plan. Written authorization and all
 existing deterministic scope, STOP, module, and explicit approval gates
 remain mandatory.
+
+## Read-only Intelligence Engine V10 — analyst workflow orchestration
+
+Run the unified local analyst workflow for one workspace and exact in-scope hostname:
+
+    bash ai/hunt-ai.sh orchestrate-v10 <workspace-label> <in-scope-host>
+
+V10 coordinates existing V1-V9 records into a single deterministic analyst
+workflow report. It combines V2 candidate leads with V3 review states, V4/V5
+evidence lifecycle indicators, V6 task counts, V7 case totals, and V9 readiness
+state. It assigns workflow states such as `awaiting_review`,
+`evidence_required`, `peer_review`, and `closed_false_positive`; these are
+workflow states, not vulnerability verdicts.
+
+V10 validates source JSON size, schema version, workspace/hostname binding,
+symlink status, and the nested structures it consumes. Unsafe, malformed,
+cross-bound, or malformed-nested sources block workflow reliance. Missing
+reports remain explicitly incomplete. V10 does not regenerate or modify
+upstream reports, the V3 ledger, or V4/V5 evidence records.
+
+The JSON and Markdown outputs are saved as
+`reports/<workspace-label>/hunt-ai-analyst-workflow-v10.json` and
+`hunt-ai-analyst-workflow-v10.md`. The HUNT AI submenu exposes this as option
+12.
+
+V10 is read-only: no target requests, scanner execution, Ollama/provider calls,
+plan creation, or model-controlled actions. Authorization remains
+`not_assessed`; active testing is not permitted by the report. Written
+authorization and existing deterministic scope, STOP, module, and explicit
+approval gates remain mandatory.
