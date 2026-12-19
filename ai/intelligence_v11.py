@@ -48,9 +48,10 @@ def _load_v10(directory, label, hostname):
         if (not isinstance(task, dict)
                 or task.get("workflow_state") not in TASK_STATES
                 or task.get("vulnerability_status") != "unconfirmed"
-                or task.get("candidate_id") is not None
-                and (not isinstance(task.get("candidate_id"), str)
-                     or not re.fullmatch(r"[a-f0-9]{16}", task["candidate_id"]))):
+                or task.get("triage_priority") not in {"high", "medium", "low"}
+                or (task.get("candidate_id") is not None
+                    and (not isinstance(task.get("candidate_id"), str)
+                         or not re.fullmatch(r"[a-f0-9]{16}", task["candidate_id"])))):
             return None, "invalid_nested_structure"
     return data, "available"
 
@@ -94,11 +95,18 @@ def build_report_v11(root, label, hostname):
             workflow_state = "prerequisites_required"
         else:
             counts = summary.get("review_state_counts", {})
-            if not isinstance(counts, dict) or any(
-                not isinstance(counts.get(name, 0), int)
-                or isinstance(counts.get(name, 0), bool) or counts.get(name, 0) < 0
+            metric_names = ("evidence_changed_since_snapshot",
+                            "evidence_missing_since_snapshot",
+                            "unreferenced_evidence_files", "open_dashboard_tasks")
+            if (not isinstance(counts, dict) or any(
+                not isinstance(counts.get(name), int)
+                or isinstance(counts.get(name), bool) or counts.get(name) < 0
                 for name in TASK_STATES
-            ):
+            ) or any(
+                not isinstance(summary.get(name), int)
+                or isinstance(summary.get(name), bool) or summary.get(name) < 0
+                for name in metric_names
+            )):
                 blockers.append("invalid_v10_summary")
                 _add(tasks, "repair_v10_summary", "Repair the V10 workflow summary",
                      "The V10 review-state counts are malformed.", priority="critical")
