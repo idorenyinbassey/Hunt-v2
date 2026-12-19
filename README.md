@@ -714,50 +714,140 @@ Built by Idorenyin Bassey.
 [github.com/idorenyinbassey/mobile-pentest-toolkit](https://github.com/idorenyinbassey/mobile-pentest-toolkit)
 
 
-## HUNT AI (intelligence + approved execution)
+## HUNT AI — intelligence, workspace awareness, and approved execution
 
-HUNT AI proposes structured plans and can dispatch only XSStrike, Dalfox,
-and SSTImap through existing HUNT wrappers. Reconnaissance, SQLmap, and
-Commix remain manual menu actions.
+HUNT AI is a constrained analyst and workflow assistant, not a general-purpose
+shell agent. Open it from the main menu:
 
-The HUNT AI menu now includes a read-only Intelligence Engine V1 analysis
-before plan creation. Run:
+    cd ~/hunt-v2
+    bash hunt.sh
+    # choose 23. HUNT AI
+
+The HUNT AI submenu currently provides:
+
+| Option | Capability | Behavior |
+|---|---|---|
+| 1 | V1 evidence analysis | Local recon analysis; optional Ollama commentary from aggregate metadata |
+| 2 | Configure provider | Saves local provider configuration |
+| 3 | Propose execution plan | Calls configured provider; creates a reviewable plan only |
+| 4 | Execute a plan | Requires typing APPROVE; dispatches allowlisted modules |
+| 5 | V4 evidence integrity snapshot | Reads and hashes local evidence |
+| 6 | V5 evidence lifecycle review | Reads local evidence and review records |
+| 7 | V6 dashboard and task queue | Reads existing V1–V5 reports |
+| 8 | V7 case dossier | Reads existing V1–V6 reports |
+| 9 | V8 workspace discovery | Local-only workspace, scope-entry and safe session inventory |
+| 10 | V8 workspace inspection | Local-only recon/URL summary for one workspace |
+
+### Workspace awareness — V8
+
+V8 discovers local workspaces so operators do not need to remember every
+workspace label.
+
+Discover all local workspaces:
+
+    bash ai/hunt-ai.sh workspaces-v8
+
+Inspect one workspace:
+
+    bash ai/hunt-ai.sh workspace-v8 <workspace-label>
+
+Optionally filter URL counts to one hostname. This is a local report filter,
+not an authorization decision:
+
+    bash ai/hunt-ai.sh workspace-v8 <workspace-label> <host>
+
+V8 inventories target workspace directories, expected recon-file presence and
+line counts, parsed HTTP URL counts, query-URL counts, and hostname counts.
+Reports do not expose URL paths or query values. Local scope entries are
+displayed as configuration data, with an explicit warning that an allowlist
+is not proof of written authorization.
+
+The saved-session inventory reads only encrypted session filenames and
+allowlisted plaintext metadata fields: label, host, payload version, and
+updated-at timestamp. It never invokes age, decrypts session payloads, or
+exposes cookies, tokens, passwords, or session contents. Metadata does not
+prove that a session is still valid.
+
+V8 does not require recon to discover workspaces. A workspace without recon
+output can still be discovered; missing evidence is reported as unavailable.
+V8 makes no target requests, runs no scanners, does not invoke Ollama, and
+does not create or approve execution plans.
+
+Reports are written locally:
+
+    reports/hunt-ai-workspaces-v8.json
+    reports/hunt-ai-workspaces-v8.md
+    reports/hunt-ai-workspace-<label>-v8.json
+    reports/hunt-ai-workspace-<label>-v8.md
+
+### Intelligence engines V1–V7
+
+- **V1 — Evidence inventory:** local recon-file presence, counts, exact-host
+  URL counts, GF candidate counts, and tool readiness. Optional provider
+  commentary receives aggregate metadata only.
+- **V2 — Evidence correlation:** correlates exact-host GF candidates and URL
+  evidence, deduplicates leads, and provides triage heuristics. Leads remain
+  unvalidated; scores are not vulnerability severity.
+- **V3 — Analyst review ledger:** stable candidate IDs and append-only review
+  events: in_review, needs_more_evidence, false_positive, and
+  analyst_validated. Analyst validation is an operator attestation, not
+  independent verification.
+- **V4 — Evidence integrity snapshot:** local SHA-256 inventory of report
+  evidence files. A hash does not establish authorship or truth.
+- **V5 — Evidence lifecycle:** reconciles evidence files, review references,
+  and the prior V4 snapshot.
+- **V6 — Analyst dashboard:** combines existing V1–V5 reports, task queue,
+  timeline, and evidence lifecycle metrics. It does not refresh source reports.
+- **V7 — Case dossier:** assembles existing V1–V6 reports into a structured
+  case register, evidence register, and analyst task queue. Candidate cases
+  remain unconfirmed.
+
+Read-only command examples:
 
     bash ai/hunt-ai.sh analyze <workspace-label> <in-scope-host>
+    bash ai/hunt-ai.sh analyze-v2 <workspace-label> <in-scope-host>
+    bash ai/hunt-ai.sh review-v3 <workspace-label> <in-scope-host>
+    bash ai/hunt-ai.sh evidence-v4 <workspace-label> <in-scope-host>
+    bash ai/hunt-ai.sh evidence-v5 <workspace-label> <in-scope-host>
+    bash ai/hunt-ai.sh dashboard-v6 <workspace-label> <in-scope-host>
+    bash ai/hunt-ai.sh case-dossier-v7 <workspace-label> <in-scope-host>
 
-It inventories local recon evidence, reports exact-host URL/query and GF
-candidate counts, and explains XSStrike/Dalfox/SSTImap readiness or blockers.
-It saves Markdown and JSON reports under `reports/<workspace-label>/`.
-When Ollama is configured, it may add unverified commentary from aggregate
-metadata only. No raw URLs, workspace paths, credentials, cookies, or session
-contents are sent. Analysis does not contact the target or execute scanners;
-when configured, it contacts the Ollama-compatible provider with aggregate
-metadata only. Missing evidence is not treated as proof that a target is secure.
+### Provider configuration and execution boundary
 
+Configure the OpenAI-compatible provider. For local Ollama, use
+http://127.0.0.1:11434/v1 and the model installed on your device:
 
-Run `bash ai/hunt-ai.sh configure`, then create a plan with:
+    bash ai/hunt-ai.sh configure
+
+Create and inspect a proposed plan:
 
     bash ai/hunt-ai.sh plan <workspace-label> <in-scope-host> [--auth]
 
-Inspect the plan and explicitly approve it with:
+Only after reviewing the plan, request execution:
 
     bash ai/hunt-ai.sh execute <plan-id>
 
-The AI provider receives the normalized target hostname, selected recon
-file counts, and available module/auth choices—not cookies, passwords,
-workspace labels, raw URLs, or decrypted sessions. Remote provider URLs
-must use HTTPS; redirects are rejected and responses are size/time limited.
-Provider credentials are stored together in one private configuration file.
+The operator must type APPROVE at the confirmation prompt. The model cannot
+supply shell commands, arbitrary paths, URLs, or flags. The deterministic
+controller constructs fixed arguments and revalidates current scope, evidence,
+session binding, STOP state, and module eligibility. HUNT AI can dispatch only
+XSStrike, Dalfox, and SSTImap through their existing HUNT wrappers.
+Reconnaissance, SQLmap, and Commix remain manual menu actions.
 
-Before an approved scan, HUNT AI filters candidates to the exact approved
-hostname. Authenticated execution requires HTTPS candidate URLs and an
-encrypted session bound to that exact login hostname. Sessions created
-before host binding must be recreated through the login menu. Missing or
-mismatched sessions are refused; they never trigger an unauthenticated
-fallback. Concurrent AI runs for the same workspace are serialized.
-The emergency STOP menu also honors `HUNT_STOP_FILE` and interrupts an
-active AI child process when that file appears.
+### Safety and interpretation
 
-See [`ai/README.md`](ai/README.md) for the full security boundary and
-limitations. HUNT AI remains experimental; review every plan and manually
-validate scanner findings.
+- Written authorization and program rules are required for all active testing.
+  A local scope allowlist is a technical guardrail, not proof of permission.
+- Exact-host checks do not imply authorization for subdomains.
+- Saved sessions are sensitive bearer credentials. Never share cookies,
+  passwords, tokens, passphrases, or decrypted session contents.
+- V1–V8 read-only reports do not prove that a target is secure or vulnerable.
+  Missing data means not assessed or unavailable.
+- GF matches, triage scores, analyst notes, evidence references, and hashes
+  are not independent proof of a vulnerability.
+- Ollama provides analysis only. Deterministic code retains control of scope,
+  approvals, execution, STOP, and audit.
+- HUNT AI remains experimental. Review plans and manually validate findings.
+
+See ai/README.md for detailed command behavior, limitations, and security
+boundaries.
