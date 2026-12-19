@@ -253,6 +253,7 @@ ai_menu() {
   echo "4) Execute an approved plan"
   echo "5) Snapshot local evidence integrity (read-only)"
   echo "6) Review evidence lifecycle and links (read-only)"
+  echo "7) Unified analyst dashboard and task queue (read-only)"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
@@ -286,6 +287,11 @@ ai_menu() {
       read -r -p "Target workspace label: " ai_label
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" evidence-v5 "$ai_label" "$ai_domain" || echo "Evidence lifecycle review did not complete."
+      ;;
+    7)
+      read -r -p "Target workspace label: " ai_label
+      read -r -p "In-scope host: " ai_domain
+      bash "$ROOT/ai/hunt-ai.sh" dashboard-v6 "$ai_label" "$ai_domain" || echo "V6 dashboard did not complete."
       ;;
     *) echo "Invalid choice." ;;
   esac
