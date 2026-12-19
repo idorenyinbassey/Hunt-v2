@@ -33,6 +33,7 @@ from intelligence_v9 import build_report_v9, render_markdown_v9, save_report_v9
 from intelligence_v10 import build_report_v10, render_markdown_v10, save_report_v10
 from intelligence_v11 import build_report_v11, render_markdown_v11, save_report_v11
 from intelligence_v12 import build_report_v12, render_markdown_v12, save_report_v12
+from intelligence_v13 import build_report_v13, render_markdown_v13, save_report_v13, record_case_event_v13
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -1065,6 +1066,30 @@ def execution_preflight_v12(label, target):
         print(" -", path.relative_to(ROOT))
 
 
+
+def record_case_v13(label, target, candidate_id, status, owner, note, evidence_refs):
+    """Append an operator-authored case/remediation event for a current V3 candidate."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    event = record_case_event_v13(ROOT, label, host, candidate_id, status, owner, note, evidence_refs)
+    print("Recorded V13 case event:")
+    print(json.dumps(event, indent=2, sort_keys=True))
+
+
+def case_report_v13(label, target):
+    """Build a local case/remediation report from current V3 and optional workflow records."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    report = build_report_v13(ROOT, label, host)
+    written = save_report_v13(ROOT, label, report)
+    print(render_markdown_v13(report))
+    print("Saved V13 case/remediation reports:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
 def list_workspaces_v8():
     """Discover local workspaces and safe session metadata without target traffic."""
     report = build_workspace_inventory(ROOT)
@@ -1119,6 +1144,10 @@ def main():
         plan_assessment_v11(args[1], args[2])
     elif args[0] == "execution-preflight-v12" and len(args) == 3:
         execution_preflight_v12(args[1], args[2])
+    elif args[0] == "case-report-v13" and len(args) == 3:
+        case_report_v13(args[1], args[2])
+    elif args[0] == "case-update-v13" and len(args) >= 8:
+        record_case_v13(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
