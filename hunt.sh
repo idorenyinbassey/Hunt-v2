@@ -63,29 +63,6 @@ session_menu() {
       bash "$ROOT/core/session.sh" get "$l" "$h"
       ;;
     5) read -r -p "Label: " l; bash "$ROOT/core/session.sh" delete "$l" ;;
-    15)
-      ai_workspace_prompt
-      ai_label="$AI_SELECTED_LABEL"
-      read -r -p "In-scope host: " ai_domain
-      echo "V13 actions: report | update"
-      read -r -p "Action: " ai_v13_action
-      if [ "$ai_v13_action" = "update" ]; then
-        read -r -p "V3 candidate ID: " ai_candidate
-        read -r -p "Case status: " ai_status
-        read -r -p "Owner: " ai_owner
-        read -r -p "Note: " ai_note
-        read -r -p "Evidence reference (optional): " ai_evidence
-        if [ -n "$ai_evidence" ]; then
-          bash "$ROOT/ai/hunt-ai.sh" case-update-v13 "$ai_label" "$ai_domain" "$ai_candidate" "$ai_status" "$ai_owner" "$ai_note" "$ai_evidence" || echo "V13 case update did not complete."
-        else
-          bash "$ROOT/ai/hunt-ai.sh" case-update-v13 "$ai_label" "$ai_domain" "$ai_candidate" "$ai_status" "$ai_owner" "$ai_note" || echo "V13 case update did not complete."
-        fi
-      elif [ "$ai_v13_action" = "report" ]; then
-        bash "$ROOT/ai/hunt-ai.sh" case-report-v13 "$ai_label" "$ai_domain" || echo "V13 case report did not complete."
-      else
-        echo "Invalid V13 action."
-      fi
-      ;;
     *) echo "Invalid choice." ;;
   esac
 }
@@ -397,6 +374,29 @@ ai_menu() {
       ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" execution-preflight-v12 "$ai_label" "$ai_domain" || echo "V12 execution preflight did not complete."
+      ;;
+    15)
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
+      read -r -p "In-scope host: " ai_domain
+      echo "V13 actions: report | update"
+      read -r -p "Action: " ai_v13_action
+      if [ "$ai_v13_action" = "update" ]; then
+        read -r -p "V3 candidate ID: " ai_candidate
+        read -r -p "Case status: " ai_status
+        read -r -p "Owner: " ai_owner
+        read -r -p "Note: " ai_note
+        read -r -p "Evidence reference (optional): " ai_evidence
+        if [ -n "$ai_evidence" ]; then
+          bash "$ROOT/ai/hunt-ai.sh" case-update-v13 "$ai_label" "$ai_domain" "$ai_candidate" "$ai_status" "$ai_owner" "$ai_note" "$ai_evidence" || echo "V13 case update did not complete."
+        else
+          bash "$ROOT/ai/hunt-ai.sh" case-update-v13 "$ai_label" "$ai_domain" "$ai_candidate" "$ai_status" "$ai_owner" "$ai_note" || echo "V13 case update did not complete."
+        fi
+      elif [ "$ai_v13_action" = "report" ]; then
+        bash "$ROOT/ai/hunt-ai.sh" case-report-v13 "$ai_label" "$ai_domain" || echo "V13 case report did not complete."
+      else
+        echo "Invalid V13 action."
+      fi
       ;;
     *) echo "Invalid choice." ;;
   esac
