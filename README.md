@@ -898,3 +898,24 @@ V10 makes no target requests, launches no scanners, invokes no AI provider,
 creates no execution plans, and makes no authorization decision. All
 vulnerability leads remain unconfirmed, and active testing still requires
 written authorization and HUNT's existing deterministic safety gates.
+
+
+## HUNT AI V11 — Advisory Assessment Planning
+
+Run after generating the V10 analyst workflow report:
+
+    bash ai/hunt-ai.sh assessment-plan-v11 <workspace-label> <in-scope-host>
+
+V11 converts V10 workflow states into a prioritized, non-executable analyst
+work plan. It can queue manual candidate review, evidence collection, peer
+review, evidence reconciliation, outstanding dashboard work, and a final
+manual assessment checkpoint. It reads only the V10 JSON report, validates
+its schema and workspace/hostname binding, and writes JSON and Markdown
+outputs under reports/<workspace-label>/. Missing, unsafe, malformed, or
+cross-bound V10 data blocks planning.
+
+V11 is advisory only: it does not invoke Ollama, make target requests, launch
+scanners, create executable plans, or modify V1-V10 records. Authorization
+remains not assessed, candidate leads remain unconfirmed, and written
+authorization plus HUNT's deterministic safety and approval gates remain
+mandatory. The HUNT AI submenu exposes V11 as option 13.
