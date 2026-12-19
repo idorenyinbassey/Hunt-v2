@@ -33,7 +33,7 @@ from intelligence_v9 import build_report_v9, render_markdown_v9, save_report_v9
 from intelligence_v10 import build_report_v10, render_markdown_v10, save_report_v10
 from intelligence_v11 import build_report_v11, render_markdown_v11, save_report_v11
 from intelligence_v12 import build_report_v12, render_markdown_v12, save_report_v12
-from intelligence_v13 import build_report_v13, render_markdown_v13, save_report_v13, record_case_event_v13
+from intelligence_v13 import build_report_v13, render_markdown_v13, save_report_v13, record_case_event_v13\nfrom workspace_hub_v14 import build_workspace_hub_v14, render_workspace_hub_v14, save_workspace_hub_v14
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
