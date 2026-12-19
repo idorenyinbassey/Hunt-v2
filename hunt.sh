@@ -255,6 +255,8 @@ ai_menu() {
   echo "6) Review evidence lifecycle and links (read-only)"
   echo "7) Unified analyst dashboard and task queue (read-only)"
   echo "8) Generate structured case dossier (read-only)"
+  echo "9) Discover all local workspaces and safe session labels (V8)"
+  echo "10) Inspect one workspace URL/recon context (V8)"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
@@ -298,6 +300,18 @@ ai_menu() {
       read -r -p "Target workspace label: " ai_label
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" case-dossier-v7 "$ai_label" "$ai_domain" || echo "V7 case dossier did not complete."
+      ;;
+    9)
+      bash "$ROOT/ai/hunt-ai.sh" workspaces-v8 || echo "V8 workspace discovery did not complete."
+      ;;
+    10)
+      read -r -p "Target workspace label: " ai_label
+      read -r -p "Optional host filter (blank = all hosts): " ai_domain
+      if [ -n "$ai_domain" ]; then
+        bash "$ROOT/ai/hunt-ai.sh" workspace-v8 "$ai_label" "$ai_domain" || echo "V8 workspace inspection did not complete."
+      else
+        bash "$ROOT/ai/hunt-ai.sh" workspace-v8 "$ai_label" || echo "V8 workspace inspection did not complete."
+      fi
       ;;
     *) echo "Invalid choice." ;;
   esac
