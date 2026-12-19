@@ -349,3 +349,48 @@ V12 always reports authorization as `not_assessed`, approval as false, and
 execution as not started. It cannot approve its own proposal. Missing,
 unsafe, malformed, or cross-bound V11 input; a failed scope recheck; or an
 active/unreadable STOP condition blocks the preflight packet.
+
+
+## HUNT AI V13 — case management, remediation tracking and reporting
+
+V13 builds on the V3 candidate register and can display workflow context from
+V10-V12. First generate the current V3 candidate register:
+
+    bash ai/hunt-ai.sh review-v3 <workspace-label> <in-scope-host>
+
+Open a case for a candidate, then advance it through the controlled lifecycle:
+
+    bash ai/hunt-ai.sh case-update-v13 <workspace-label> <in-scope-host> <candidate-id> open <owner> "<note>"
+    bash ai/hunt-ai.sh case-update-v13 <workspace-label> <in-scope-host> <candidate-id> remediation_planned <owner> "<note>"
+    bash ai/hunt-ai.sh case-update-v13 <workspace-label> <in-scope-host> <candidate-id> remediation_in_progress <owner> "<note>"
+    bash ai/hunt-ai.sh case-update-v13 <workspace-label> <in-scope-host> <candidate-id> ready_for_verification <owner> "<note>"
+    bash ai/hunt-ai.sh case-update-v13 <workspace-label> <in-scope-host> <candidate-id> remediated_verified <reviewer> "<verification note>" <evidence-reference>
+
+Generate the combined case/remediation report:
+
+    bash ai/hunt-ai.sh case-report-v13 <workspace-label> <in-scope-host>
+
+Supported case states are `open`, `remediation_planned`,
+`remediation_in_progress`, `ready_for_verification`,
+`remediated_verified`, `accepted_risk`, and `false_positive`.
+Transitions are checked against the previous recorded state. A verified
+remediation requires at least one evidence reference; risk acceptance and
+false-positive dispositions require a meaningful rationale. The append-only
+case ledger is workspace- and exact-host-bound, protected by a file lock, and
+written atomically with private permissions. New events must reference a
+candidate ID still present in the current V3 register.
+
+V13 writes `hunt-ai-case-ledger-v13.json`,
+`hunt-ai-case-remediation-v13.json`, and
+`hunt-ai-case-remediation-v13.md` under the workspace report directory.
+The report incorporates available V10-V12 workflow states as context without
+modifying those source records. The HUNT AI submenu exposes V13 as option 15.
+
+Case status, remediation notes, owners, and evidence references are
+operator-supplied records. HUNT does not independently verify a remediation,
+the referenced evidence, or the truth of a candidate. Candidate vulnerability
+status remains `unconfirmed`; a remediation workflow entry is not a finding
+verdict. V13 makes no target requests, launches no scanners, invokes no Ollama
+provider, creates no execution plan, and grants no approval. Written
+authorization and the existing deterministic execution gates remain
+mandatory.
