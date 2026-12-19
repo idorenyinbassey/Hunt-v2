@@ -63,7 +63,7 @@ session_menu() {
       bash "$ROOT/core/session.sh" get "$l" "$h"
       ;;
     5) read -r -p "Label: " l; bash "$ROOT/core/session.sh" delete "$l" ;;
-    6)\n      read -r -p "Target workspace label: " ai_label\n      read -r -p "In-scope host: " ai_domain\n      bash "$ROOT/ai/hunt-ai.sh" evidence-v5 "$ai_label" "$ai_domain" || echo "Evidence lifecycle review did not complete."\n      ;;\n    *) echo "Invalid choice." ;;
+    *) echo "Invalid choice." ;;
   esac
 }
 
@@ -281,6 +281,11 @@ ai_menu() {
       read -r -p "Target workspace label: " ai_label
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" evidence-v4 "$ai_label" "$ai_domain" || echo "Evidence snapshot did not complete."
+      ;;
+    6)
+      read -r -p "Target workspace label: " ai_label
+      read -r -p "In-scope host: " ai_domain
+      bash "$ROOT/ai/hunt-ai.sh" evidence-v5 "$ai_label" "$ai_domain" || echo "Evidence lifecycle review did not complete."
       ;;
     *) echo "Invalid choice." ;;
   esac
