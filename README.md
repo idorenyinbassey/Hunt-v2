@@ -848,7 +848,7 @@ Reconnaissance, SQLmap, and Commix remain manual menu actions.
 - Exact-host checks do not imply authorization for subdomains.
 - Saved sessions are sensitive bearer credentials. Never share cookies,
   passwords, tokens, passphrases, or decrypted session contents.
-- V1–V8 read-only reports do not prove that a target is secure or vulnerable.
+- V1–V9 read-only reports do not prove that a target is secure or vulnerable.
   Missing data means not assessed or unavailable.
 - GF matches, triage scores, analyst notes, evidence references, and hashes
   are not independent proof of a vulnerability.
