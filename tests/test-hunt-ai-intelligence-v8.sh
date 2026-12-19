@@ -39,6 +39,10 @@ with tempfile.TemporaryDirectory() as temp:
     assert session["label"] == "alpha"
     assert session["metadata"]["host"] == "alpha.example.test"
     assert "ciphertext-placeholder" not in json.dumps(inventory)
+    (root / "private" / "sessions" / "metadata" / "alpha.meta").write_text(
+        "label=alpha\\nhost=secret-token-value\\npayload_version=1\\n", encoding="utf-8")
+    unsafe_meta = build_workspace_inventory(root)["session_inventory"]["sessions"][0]["metadata"]
+    assert "host" not in unsafe_meta, "unvalidated session metadata leaked into the inventory"
 
     detail = build_workspace_detail(root, "alpha", "alpha.example.test")
     urls = detail["recon_files"]["urls.txt"]
