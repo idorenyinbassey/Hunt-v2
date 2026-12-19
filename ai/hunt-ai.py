@@ -1055,6 +1055,8 @@ def main():
         list_workspaces_v8()
     elif args[0] == "workspace-v8" and len(args) in {2, 3}:
         inspect_workspace_v8(args[1], args[2] if len(args) == 3 else None)
+    elif args[0] == "readiness-v9" and len(args) == 3:
+        assess_readiness_v9(args[1], args[2])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
