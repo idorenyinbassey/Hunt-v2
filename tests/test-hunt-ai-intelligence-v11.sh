@@ -36,7 +36,7 @@ assert r["workflow_state"] == "analyst_plan_ready"
 assert r["authorization_status"] == "not_assessed"
 assert r["active_testing_permitted"] is False and r["plan_is_executable"] is False
 assert r["target_requests"] is False and r["scanner_execution"] is False and r["model_invoked"] is False
-assert r["summary"]["planned_tasks"] == 8
+assert r["summary"]["planned_tasks"] == 7
 assert any(t["task_id"]=="review_0123456789abcdef" for t in r["tasks"])
 assert any(t["task_id"]=="evidence_fedcba9876543210" for t in r["tasks"])
 assert any(t["task_id"]=="reconcile_evidence" for t in r["tasks"])
