@@ -285,6 +285,7 @@ ai_menu() {
   echo "10) Inspect one workspace URL/recon context (V8)"
   echo "11) Assessment readiness and source consistency (V9, read-only)"
   echo "12) Unified analyst workflow orchestration (V10, read-only)"
+  echo "13) Build advisory assessment plan (V11, non-executable)"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
@@ -359,6 +360,12 @@ ai_menu() {
       ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" orchestrate-v10 "$ai_label" "$ai_domain" || echo "V10 analyst workflow did not complete."
+      ;;
+    13)
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
+      read -r -p "In-scope host: " ai_domain
+      bash "$ROOT/ai/hunt-ai.sh" assessment-plan-v11 "$ai_label" "$ai_domain" || echo "V11 advisory plan did not complete."
       ;;
     *) echo "Invalid choice." ;;
   esac
