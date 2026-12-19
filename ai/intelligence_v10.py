@@ -2,6 +2,7 @@
 """HUNT AI V10: deterministic, read-only orchestration of local analyst records."""
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from intelligence import _report_directory
@@ -140,6 +141,33 @@ def build_report_v10(root, label, hostname):
         "v7": (("case_summary", dict), ("cases", list)),
         "v9": (("source_status", dict),),
     }
+    v2_source = sources.get("v2")
+    if v2_source is not None:
+        leads = _list(_object(v2_source, "triage"), "leads")
+        for lead in leads:
+            if (not isinstance(lead, dict)
+                    or not isinstance(lead.get("candidate_url"), str)
+                    or not isinstance(lead.get("evidence_sources"), list)
+                    or not all(isinstance(item, str) for item in lead.get("evidence_sources", []))
+                    or lead.get("triage_priority") not in {"high", "medium", "low"}):
+                status["v2"] = "invalid_nested_structure"
+                sources["v2"] = None
+                shape_errors.append("v2")
+                break
+    v3_source = sources.get("v3")
+    if v3_source is not None:
+        for lead in _list(v3_source, "leads"):
+            if (not isinstance(lead, dict)
+                    or not isinstance(lead.get("candidate_id"), str)
+                    or not re.fullmatch(r"[a-f0-9]{16}", lead["candidate_id"])
+                    or not isinstance(lead.get("candidate_url"), str)
+                    or not isinstance(lead.get("evidence_sources"), list)
+                    or not all(isinstance(item, str) for item in lead.get("evidence_sources", []))
+                    or lead.get("review_status") not in REVIEW_STATES):
+                status["v3"] = "invalid_nested_structure"
+                sources["v3"] = None
+                shape_errors.append("v3")
+                break
     for key, fields in required_shapes.items():
         source = sources.get(key)
         if source is None:
