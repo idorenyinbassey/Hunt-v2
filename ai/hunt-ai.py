@@ -32,6 +32,7 @@ from workspace_v8 import build_workspace_inventory, build_workspace_detail, summ
 from intelligence_v9 import build_report_v9, render_markdown_v9, save_report_v9
 from intelligence_v10 import build_report_v10, render_markdown_v10, save_report_v10
 from intelligence_v11 import build_report_v11, render_markdown_v11, save_report_v11
+from intelligence_v12 import build_report_v12, render_markdown_v12, save_report_v12
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -1038,6 +1039,23 @@ def plan_assessment_v11(label, target):
         print(" -", path.relative_to(ROOT))
 
 
+def execution_preflight_v12(label, target):
+    """Build a non-executable preflight packet from current local HUNT state."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    stop_active = configured_stop_file().exists()
+    context = context_for(label, host, True)
+    report = build_report_v12(
+        ROOT, label, host, True, stop_active, context["available_actions"]
+    )
+    written = save_report_v12(ROOT, label, report)
+    print(render_markdown_v12(report))
+    print("Saved V12 execution preflight packet:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+
+
 def list_workspaces_v8():
     """Discover local workspaces and safe session metadata without target traffic."""
     report = build_workspace_inventory(ROOT)
@@ -1090,6 +1108,8 @@ def main():
         orchestrate_workflow_v10(args[1], args[2])
     elif args[0] == "assessment-plan-v11" and len(args) == 3:
         plan_assessment_v11(args[1], args[2])
+    elif args[0] == "execution-preflight-v12" and len(args) == 3:
+        execution_preflight_v12(args[1], args[2])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
