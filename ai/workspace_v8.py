@@ -51,7 +51,10 @@ def read_lines(path):
 
 
 def scope_inventory(root):
-    path = root / "config" / "scope.txt"
+    config_dir = root / "config"
+    if config_dir.is_symlink():
+        raise ValueError("Config directory is a symlink; refusing to read scope.")
+    path = config_dir / "scope.txt"
     if path.is_symlink():
         raise ValueError("Scope file is a symlink; refusing to read it.")
     if not path.is_file():
@@ -114,6 +117,9 @@ def summarize_url_file(path, selected_host=None):
             parsed = urlsplit(value)
             if (parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname
                     or parsed.username or parsed.password):
+                continue
+            port = parsed.port
+            if port is not None and port != (443 if parsed.scheme.lower() == "https" else 80):
                 continue
             host = parsed.hostname.lower().rstrip(".")
             if not host or ":" in host:
@@ -187,9 +193,13 @@ def build_workspace_detail(root, label, selected_host=None):
     host = None
     if selected_host:
         parsed = urlsplit(selected_host if "://" in selected_host else "https://" + selected_host)
-        if (not parsed.hostname or parsed.username or parsed.password
-                or parsed.path not in {"", "/"} or parsed.query or parsed.fragment):
-            raise ValueError("Selected host must be a hostname or origin only.")
+        if (parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname
+                or parsed.username or parsed.password or parsed.path not in {"", "/"}
+                or parsed.query or parsed.fragment):
+            raise ValueError("Selected host must be an HTTP(S) hostname or origin only.")
+        port = parsed.port
+        if port is not None and port != (443 if parsed.scheme.lower() == "https" else 80):
+            raise ValueError("Selected host must not use a custom port.")
         host = parsed.hostname.lower().rstrip(".").encode("idna").decode("ascii")
     files = {}
     for name in RECON_FILES:
