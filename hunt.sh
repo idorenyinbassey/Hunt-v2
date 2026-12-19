@@ -286,6 +286,7 @@ ai_menu() {
   echo "11) Assessment readiness and source consistency (V9, read-only)"
   echo "12) Unified analyst workflow orchestration (V10, read-only)"
   echo "13) Build advisory assessment plan (V11, non-executable)"
+  echo "14) Build execution preflight and approval packet (V12, non-executable)"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
@@ -366,6 +367,12 @@ ai_menu() {
       ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" assessment-plan-v11 "$ai_label" "$ai_domain" || echo "V11 advisory plan did not complete."
+      ;;
+    14)
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
+      read -r -p "In-scope host: " ai_domain
+      bash "$ROOT/ai/hunt-ai.sh" execution-preflight-v12 "$ai_label" "$ai_domain" || echo "V12 execution preflight did not complete."
       ;;
     *) echo "Invalid choice." ;;
   esac
