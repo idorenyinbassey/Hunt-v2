@@ -41,7 +41,6 @@ assert build_report_v12(root,label,host,True,True,actions)["preflight_state"]=="
 assert "scope_not_revalidated" in build_report_v12(root,label,host,False,False,actions)["blockers"]
 assert "action_inventory_invalid" in build_report_v12(root,label,host,True,False,[{"module":"shell","auth":False}])["blockers"]
 assert build_report_v12(root,label,host,True,False,[])["preflight_state"]=="no_eligible_actions"
-prereq=build_report_v12(root,label,host,True,False,actions)
 # A V11 plan that still needs upstream records must not advance to review.
 path.write_text(json.dumps({**source,"workflow_state":"prerequisites_required"}),encoding="utf-8")
 assert "v11_prerequisites_not_complete" in build_report_v12(root,label,host,True,False,actions)["blockers"]
