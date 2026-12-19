@@ -283,6 +283,7 @@ ai_menu() {
   echo "8) Generate structured case dossier (read-only)"
   echo "9) Discover all local workspaces and safe session labels (V8)"
   echo "10) Inspect one workspace URL/recon context (V8)"
+  echo "11) Assessment readiness and source consistency (V9, read-only)"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
@@ -345,6 +346,12 @@ ai_menu() {
       else
         bash "$ROOT/ai/hunt-ai.sh" workspace-v8 "$ai_label" || echo "V8 workspace inspection did not complete."
       fi
+      ;;
+    11)
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
+      read -r -p "In-scope host: " ai_domain
+      bash "$ROOT/ai/hunt-ai.sh" readiness-v9 "$ai_label" "$ai_domain" || echo "V9 readiness assessment did not complete."
       ;;
     *) echo "Invalid choice." ;;
   esac
