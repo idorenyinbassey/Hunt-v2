@@ -24,6 +24,7 @@ if str(AI_MODULE_DIR) not in sys.path:
 from intelligence import build_report, render_markdown, save_report
 from intelligence_v2 import build_report_v2, render_markdown_v2, save_report_v2
 from intelligence_v3 import build_report_v3, render_markdown_v3, save_report_v3, record_review_v3
+from intelligence_v4 import snapshot_evidence_v4, render_markdown_v4
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -912,6 +913,16 @@ def record_workspace_review_v3(label, target, cid, status, reviewer, note, evide
     print(json.dumps(event, indent=2, sort_keys=True))
     review_workspace_v3(label, host)
 
+def snapshot_workspace_evidence_v4(label, target):
+    """Create a local evidence hash snapshot after exact-host scope validation."""
+    validate_label(label)
+    host = normalize_target_host(target)
+    scope_check(host)
+    report, path = snapshot_evidence_v4(ROOT, label, host)
+    print(render_markdown_v4(report))
+    print("Saved V4 evidence manifest:", path.relative_to(ROOT))
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
@@ -925,6 +936,8 @@ def main():
         analyze_workspace_v2(args[1], args[2])
     elif args[0] == "review-v3" and len(args) == 3:
         review_workspace_v3(args[1], args[2])
+    elif args[0] == "evidence-v4" and len(args) == 3:
+        snapshot_workspace_evidence_v4(args[1], args[2])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
