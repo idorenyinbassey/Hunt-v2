@@ -17,8 +17,9 @@ v3={"schema_version":3,"target":host,"workspace":label,"leads":[
   "evidence_sources":["gf_idor"],"review_status":"in_review"}]}
 (directory/"hunt-ai-validation-v3.json").write_text(json.dumps(v3),encoding="utf-8")
 # First case event; state machine rejects skipping lifecycle stages.
-event=record_case_event_v13(root,label,host,candidate,"remediation_planned","analyst","Document a proposed fix",[])
+event=record_case_event_v13(root,label,host,candidate,"open","analyst","Open case for triage",[])
 assert event["previous_status"] is None
+record_case_event_v13(root,label,host,candidate,"remediation_planned","analyst","Document a proposed fix",[])
 try:
  record_case_event_v13(root,label,host,candidate,"remediated_verified","analyst","Skip stages",["evidence/fix.txt"])
  raise AssertionError("invalid transition accepted")
@@ -39,7 +40,7 @@ assert report["authorization_status"]=="not_assessed"
 assert report["active_testing_permitted"] is False
 assert report["target_requests"] is False and report["scanner_execution"] is False
 assert report["model_invoked"] is False
-assert report["case_summary"]["ledger_events"]==4
+assert report["case_summary"]["ledger_events"]==5
 md=render_markdown_v13(report)
 assert "Case Management and Remediation" in md and "remediated_verified" in md
 written=save_report_v13(root,label,report)
