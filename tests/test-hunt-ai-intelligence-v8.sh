@@ -20,6 +20,9 @@ with tempfile.TemporaryDirectory() as temp:
     (root / "targets" / "alpha" / "recon" / "urls.txt").write_text(
         "https://alpha.example.test/a?secret=value\n"
         "https://outside.invalid/path\n"
+        "https://alpha.example.test:8443/secure?port=yes\n"
+        "http://alpha.example.test:8080/status\n"
+        "https://alpha.example.test:99999/invalid-port\n"
         "not-a-url\n", encoding="utf-8")
     (root / "targets" / "alpha" / "recon" / "gf_xss.txt").write_text(
         "https://alpha.example.test/search?q=one\n", encoding="utf-8")
@@ -46,13 +49,13 @@ with tempfile.TemporaryDirectory() as temp:
 
     detail = build_workspace_detail(root, "alpha", "alpha.example.test")
     urls = detail["recon_files"]["urls.txt"]
-    assert urls["valid_http_urls"] == 2
-    assert urls["query_urls"] == 1
-    assert urls["exact_selected_host_urls"] == 1
-    assert urls["exact_selected_host_query_urls"] == 1
+    assert urls["valid_http_urls"] == 4
+    assert urls["query_urls"] == 2
+    assert urls["exact_selected_host_urls"] == 3
+    assert urls["exact_selected_host_query_urls"] == 2
     assert urls["age_days"] >= 0
     assert urls["host_counts"] == {
-        "alpha.example.test": 1, "outside.invalid": 1}
+        "alpha.example.test": 3, "outside.invalid": 1}
     rendered = render_markdown(detail)
     assert "secret=value" not in rendered
     assert "/a?" not in rendered
