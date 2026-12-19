@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from intelligence import _report_directory
 
-MAX_SOURCE_BYTES = 5 *  1024 * 1024
+MAX_SOURCE_BYTES = 5 * 1024 * 1024
 SOURCE_FILES = {
     "v1": ("hunt-ai-intelligence-v1.json", 1),
     "v2": ("hunt-ai-intelligence-v2.json", 2),
@@ -58,18 +58,6 @@ def _safe_count(value):
 def _candidate_tasks(v2, v3):
     leads = _list(_object(v2, "triage"), "leads")
     reviews = _list(v3, "leads")
-    review_index = {}
-    for item in reviews:
-        if not isinstance(item, dict):
-            continue
-        cid = item.get("candidate_id")
-        if isinstance(cid, str) and cid:
-            review_index[("id", cid)] = item
-        url = item.get("candidate_url")
-        sources = item.get("evidence_sources")
-        if isinstance(url, str) and isinstance(sources, list):
-            review_index[("candidate", url, tuple(sources))] = item
-
     tasks = []
     priority_rank = {"high": 0, "medium": 1, "low": 2}
     for lead in leads:
