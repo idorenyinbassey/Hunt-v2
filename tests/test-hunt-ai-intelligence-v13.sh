@@ -51,7 +51,7 @@ try:
  raise AssertionError("unknown candidate accepted")
 except ValueError: pass
 try:
- record_case_event_v13(root,label,host,candidate,"remediation_planned","a","bad transition",[])
+ record_case_event_v13(root,label,host,candidate,"ready_for_verification","a","bad transition",[])
  raise AssertionError("invalid transition accepted")
 except ValueError: pass
 ledger=directory/"hunt-ai-case-ledger-v13.json"
