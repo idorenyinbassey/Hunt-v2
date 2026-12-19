@@ -77,8 +77,11 @@ def build_report_v12(root, label, hostname, scope_checked, stop_active, availabl
             if pair not in actions:
                 actions.append(pair)
 
-    if source is not None and source.get("workflow_state") == "planning_blocked":
-        blockers.append("v11_assessment_plan_blocked")
+    if source is not None:
+        if source.get("workflow_state") == "planning_blocked":
+            blockers.append("v11_assessment_plan_blocked")
+        elif source.get("workflow_state") != "analyst_plan_ready":
+            blockers.append("v11_prerequisites_not_complete")
     if blockers:
         state = "preflight_blocked"
     elif not actions:
