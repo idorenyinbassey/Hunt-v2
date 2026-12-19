@@ -1044,7 +1044,16 @@ def execution_preflight_v12(label, target):
     validate_label(label)
     host = normalize_target_host(target)
     scope_check(host)
-    stop_active = configured_stop_file().exists()
+    # Treat any existing STOP entry, including a symlink or an unreadable
+    # path, as active. Do not let a failed filesystem check look like clearance.
+    raw_stop_path = Path(os.environ.get("HUNT_STOP_FILE") or (ROOT / "STOP")).expanduser()
+    try:
+        raw_stop_path.lstat()
+        stop_active = True
+    except FileNotFoundError:
+        stop_active = False
+    except OSError:
+        stop_active = True
     context = context_for(label, host, True)
     report = build_report_v12(
         ROOT, label, host, True, stop_active, context["available_actions"]
