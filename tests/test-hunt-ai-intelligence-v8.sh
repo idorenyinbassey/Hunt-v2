@@ -44,7 +44,11 @@ with tempfile.TemporaryDirectory() as temp:
     assert "ciphertext-placeholder" not in json.dumps(inventory)
     (root / "private" / "sessions" / "metadata" / "alpha.meta").write_text(
         "label=alpha\nhost=secret_token_value\npayload_version=1\n", encoding="utf-8")
-    unsafe_meta = build_workspace_inventory(root)["session_inventory"]["sessions"][0]["metadata"]
+    second_inventory = build_workspace_inventory(root)
+    unsafe_meta = second_inventory["session_inventory"]["sessions"][0]["metadata"]
+    print("V8 DEBUG metadata file:", repr((root / "private" / "sessions" / "metadata" / "alpha.meta").read_text()))
+    print("V8 DEBUG inventory:", repr(second_inventory["session_inventory"]))
+    print("V8 DEBUG validator:", repr(__import__("workspace_v8").safe_session_host("secret_token_value")))
     assert "host" not in unsafe_meta, "unvalidated session metadata leaked into the inventory"
 
     detail = build_workspace_detail(root, "alpha", "alpha.example.test")
