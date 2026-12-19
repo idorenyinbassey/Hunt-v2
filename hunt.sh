@@ -405,6 +405,12 @@ ai_menu() {
         echo "Invalid V13 action."
       fi
       ;;
+    16)
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
+      read -r -p "In-scope host: " ai_domain
+      bash "$ROOT/ai/hunt-ai.sh" workspace-hub-v14 "$ai_label" "$ai_domain" || echo "V14 workspace hub did not complete."
+      ;;
     *) echo "Invalid choice." ;;
   esac
 }
