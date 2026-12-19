@@ -879,3 +879,22 @@ V9 is not a security verdict or authorization decision. It always reports
 authorization as not assessed and does not permit active testing. Missing
 reports or evidence mean the local record is incomplete, not that the target
 is secure. The HUNT AI submenu exposes this workflow as option 11.
+
+## HUNT AI V10 — Analyst Workflow Orchestration
+
+V10 coordinates the existing V1-V9 local intelligence records into one
+read-only analyst workflow. Run it from the repository root:
+
+    bash ai/hunt-ai.sh orchestrate-v10 <workspace-label> <in-scope-host>
+
+It consolidates candidate review states, evidence lifecycle warnings, task
+counts, case totals, and V9 readiness. It writes JSON and Markdown reports
+under `reports/<workspace-label>/`. The HUNT AI submenu exposes V10 as option
+12. Missing source reports remain incomplete; unsafe, malformed, or
+cross-bound records block reliance. V10 does not regenerate or modify its
+upstream records.
+
+V10 makes no target requests, launches no scanners, invokes no AI provider,
+creates no execution plans, and makes no authorization decision. All
+vulnerability leads remain unconfirmed, and active testing still requires
+written authorization and HUNT's existing deterministic safety gates.
