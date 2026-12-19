@@ -738,6 +738,9 @@ The HUNT AI submenu currently provides:
 | 9 | V8 workspace discovery | Local-only workspace, scope-entry and safe session inventory |
 | 10 | V8 workspace inspection | Local-only recon/URL summary for one workspace |
 | 11 | V9 assessment readiness | Local-only V1–V7 report integrity and workflow-readiness review |
+| 12 | V10 analyst workflow orchestration | Read-only coordination of local analyst records |
+| 13 | V11 advisory assessment plan | Non-executable prioritized manual analyst tasks |
+| 14 | V12 execution preflight | Local scope/STOP/tool readiness packet; no approval or execution |
 
 ### Workspace awareness — V8
 
@@ -919,3 +922,24 @@ scanners, create executable plans, or modify V1-V10 records. Authorization
 remains not assessed, candidate leads remain unconfirmed, and written
 authorization plus HUNT's deterministic safety and approval gates remain
 mandatory. The HUNT AI submenu exposes V11 as option 13.
+
+
+## HUNT AI V12 — Execution Preflight and Approval Packet
+
+Generate the V10 workflow and V11 advisory plan, then run:
+
+    bash ai/hunt-ai.sh execution-preflight-v12 <workspace-label> <in-scope-host>
+
+V12 validates the V11 report, rechecks the local scope allowlist and STOP
+state, and inventories locally eligible allowlisted action pairs. It writes
+JSON and Markdown reports under `reports/<workspace-label>/`. The HUNT AI
+submenu exposes this workflow as option 14.
+
+V12 does not create a provider plan, approve an action, or execute a scanner.
+It reports written authorization as not assessed and requires the operator
+to independently verify authorization and program rules. Local tool/evidence
+availability is not permission to test. If testing is appropriate, use the
+existing provider-backed plan workflow, review the exact plan, and approve
+only through the existing explicit `APPROVE` gate. All deterministic scope,
+STOP, session, exact-host URL, module allowlist, and single-use execution
+checks remain in force.
