@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+python3 - "$ROOT" <<'PY'
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(sys.argv[1]) / "ai"))
+from workspace_v8 import build_workspace_inventory, build_workspace_detail, render_markdown
+
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+    (root / "targets" / "alpha" / "recon").mkdir(parents=True)
+    (root / "targets" / "empty").mkdir(parents=True)
+    (root / "config").mkdir()
+    (root / "config" / "scope.txt").write_text(
+        "*.example.test\nexample.test\n# ignored comment\n", encoding="utf-8")
+    (root / "targets" / "alpha" / "recon" / "urls.txt").write_text(
+        "https://alpha.example.test/a?secret=value\n"
+        "https://outside.invalid/path\n"
+        "not-a-url\n", encoding="utf-8")
+    (root / "targets" / "alpha" / "recon" / "gf_xss.txt").write_text(
+        "https://alpha.example.test/search?q=one\n", encoding="utf-8")
+    (root / "private" / "sessions" / "data").mkdir(parents=True)
+    (root / "private" / "sessions" / "metadata").mkdir(parents=True)
+    (root / "private" / "sessions" / "data" / "alpha.age").write_text(
+        "ciphertext-placeholder", encoding="utf-8")
+    (root / "private" / "sessions" / "metadata" / "alpha.meta").write_text(
+        "label=alpha\nhost=alpha.example.test\npayload_version=1\nupdated_at=2026-12-19T00:00:00Z\n",
+        encoding="utf-8")
+
+    inventory = build_workspace_inventory(root)
+    assert inventory["workspace_count"] == 2
+    assert [x["label"] for x in inventory["workspaces"]] == ["alpha", "empty"]
+    assert inventory["scope"]["entries"] == ["*.example.test", "example.test"]
+    session = inventory["session_inventory"]["sessions"][0]
+    assert session["label"] == "alpha"
+    assert session["metadata"]["host"] == "alpha.example.test"
+    assert "ciphertext-placeholder" not in json.dumps(inventory)
+
+    detail = build_workspace_detail(root, "alpha", "alpha.example.test")
+    urls = detail["recon_files"]["urls.txt"]
+    assert urls["valid_http_urls"] == 2
+    assert urls["query_urls"] == 1
+    assert urls["exact_selected_host_urls"] == 1
+    assert urls["host_counts"] == {
+        "alpha.example.test": 1, "outside.invalid": 1}
+    rendered = render_markdown(detail)
+    assert "secret=value" not in rendered
+    assert "/a?" not in rendered
+    assert detail["target_requests"] is False
+    assert detail["scanner_execution"] is False
+    assert detail["model_invoked"] is False
+
+    try:
+        build_workspace_detail(root, "../alpha")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("path traversal label was accepted")
+
+    (root / "targets" / "linked").symlink_to(root / "targets" / "alpha",
+                                               target_is_directory=True)
+    inventory = build_workspace_inventory(root)
+    assert all(x["label"] != "linked" for x in inventory["workspaces"])
+
+print("HUNT AI V8 workspace inventory tests passed")
+PY
