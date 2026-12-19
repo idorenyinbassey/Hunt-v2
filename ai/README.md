@@ -394,3 +394,26 @@ verdict. V13 makes no target requests, launches no scanners, invokes no Ollama
 provider, creates no execution plan, and grants no approval. Written
 authorization and the existing deterministic execution gates remain
 mandatory.
+
+
+## HUNT AI V14 — Integrated Workspace Hub
+
+Open the local workflow hub for one workspace and exact hostname:
+
+    bash ai/hunt-ai.sh workspace-hub-v14 <workspace-label> <in-scope-host>
+
+V14 checks the presence, JSON validity, schema version, and workspace/hostname
+binding of existing V1–V7 and V9–V13 reports. It summarizes which workflow
+artifacts are available, missing, or require attention, then recommends the
+next deterministic local workflow command. It writes a JSON and Markdown
+snapshot under reports/<workspace-label>/ and is exposed as option 16 in the
+HUNT AI menu.
+
+V14 does not regenerate upstream reports, alter V13 case events, invoke
+Ollama, make target requests, launch scanners, create execution plans, or
+approve testing. A matching report is only structurally available; it is not
+proof that its contents are true. Authorization remains not assessed.
+
+Rerun the hub after generating missing upstream reports to refresh the local
+status snapshot. V14 is an integration layer over V1–V13, not a replacement
+for their individual review steps or the explicit execution approval boundary.
