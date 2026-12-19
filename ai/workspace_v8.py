@@ -113,7 +113,7 @@ def summarize_url_file(path, selected_host=None):
     if "error" in record:
         return {"status": "unavailable", "reason": record["error"]}
     hosts = Counter()
-    valid = queries = exact = 0
+    valid = queries = exact = exact_queries = 0
     for raw in record["lines"]:
         value = raw.strip()
         if not value or len(value) > 8192:
@@ -136,12 +136,14 @@ def summarize_url_file(path, selected_host=None):
         hosts[host] += 1
         queries += bool(parsed.query)
         exact += bool(selected_host and host == selected_host)
+        exact_queries += bool(selected_host and host == selected_host and parsed.query)
     return {"status": "available", "line_count": record["line_count"],
             "nonblank_count": record["nonblank_count"],
             "modified_at_utc": record["modified_at_utc"], "age_days": record["age_days"],
             "valid_http_urls": valid,
             "query_urls": queries,
             "exact_selected_host_urls": exact if selected_host else None,
+            "exact_selected_host_query_urls": exact_queries if selected_host else None,
             "host_counts": dict(sorted(hosts.items()))}
 
 
