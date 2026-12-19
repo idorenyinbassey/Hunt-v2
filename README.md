@@ -770,8 +770,14 @@ prove that a session is still valid.
 
 V8 does not require recon to discover workspaces. A workspace without recon
 output can still be discovered; missing evidence is reported as unavailable.
-V8 makes no target requests, runs no scanners, does not invoke Ollama, and
-does not create or approve execution plans.
+The AI submenu uses a numbered local workspace selector for its workspace-based
+operations. When an operator later asks Ollama to propose a plan, the
+deterministic controller may include minimized V8 aggregates (file counts,
+exact-host URL/query counts, file-age hints, and a host-bound-session boolean).
+It does not send workspace labels, raw URLs, URL paths, query values, session
+labels, or session secrets. A local scope check is not proof of written
+authorization. The V8 inventory/inspection commands themselves make no target
+requests, run no scanners, and do not invoke Ollama or create plans.
 
 Reports are written locally:
 
