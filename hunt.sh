@@ -247,6 +247,32 @@ stop_menu() {
 
 
 ai_menu() {
+  ai_workspace_prompt() {
+    local options=() path label choice
+    for path in "$ROOT"/targets/*; do
+      [ -d "$path" ] && [ ! -L "$path" ] || continue
+      label="${path##*/}"
+      if [[ "$label" =~ ^[A-Za-z0-9._-]+$ && "$label" != *..* ]]; then
+        options+=("$label")
+      fi
+    done
+    if [ "${#options[@]}" -gt 0 ]; then
+      echo "Discovered local workspaces:"
+      select choice in "${options[@]}" "Enter label manually"; do
+        if [ "$choice" = "Enter label manually" ]; then
+          read -r -p "Target workspace label: " AI_SELECTED_LABEL
+          break
+        elif [ -n "$choice" ]; then
+          AI_SELECTED_LABEL="$choice"
+          break
+        else
+          echo "Select a listed number."
+        fi
+      done
+    else
+      read -r -p "Target workspace label: " AI_SELECTED_LABEL
+    fi
+  }
   echo "1) Analyze recon evidence (read-only)"
   echo "2) Configure AI provider"
   echo "3) Propose an execution plan"
@@ -260,7 +286,8 @@ ai_menu() {
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
-      read -r -p "Target workspace label: " ai_label
+      ai_workspace_prompt
+      ai_label="$AI_SELECTED_LABEL"
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" analyze "$ai_label" "$ai_domain" || echo "Evidence analysis did not complete."
       ;;
