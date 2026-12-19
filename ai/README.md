@@ -230,3 +230,36 @@ Reports are saved to:
 The HUNT AI submenu exposes workspace discovery as option 9 and workspace
 inspection as option 10. The complete offline regression suite includes
 tests/test-hunt-ai-intelligence-v8.sh.
+
+
+## Read-only Intelligence Engine V9 — assessment readiness and source consistency
+
+Run a local readiness review for one workspace and exact in-scope hostname:
+
+    bash ai/hunt-ai.sh readiness-v9 <workspace-label> <in-scope-host>
+
+V9 checks whether the existing V1-V7 JSON reports are present, parseable,
+schema-versioned, and bound to the requested workspace and hostname. It
+rebuilds a minimized V8 workspace view from current local recon files and
+combines aggregate URL counts, analyst review states, evidence lifecycle
+metrics, and dashboard/dossier counts into one readiness report.
+
+V9 distinguishes incomplete local records from malformed, unsafe, or
+cross-bound source reports. It proposes deterministic next steps such as
+generating missing reports, reviewing changed evidence, or continuing manual
+candidate review. It does not silently regenerate earlier reports, refresh
+recon, or treat missing evidence as a clean result.
+
+The report is saved as
+`reports/<workspace-label>/hunt-ai-assessment-readiness-v9.json` and
+`hunt-ai-assessment-readiness-v9.md`. It contains aggregate context only;
+raw URLs, paths from candidate URLs, query values, and session labels are not
+copied into the readiness summary.
+
+V9 is a workflow-record preflight, not a vulnerability assessment,
+authorization decision, or permission to test. The report always marks
+authorization as `not_assessed` and active testing as not permitted by the
+report. It makes no target requests, launches no scanners, invokes no Ollama
+provider, and creates no execution plan. Written authorization and all
+existing deterministic scope, STOP, module, and explicit approval gates
+remain mandatory.
