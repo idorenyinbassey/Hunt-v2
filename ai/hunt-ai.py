@@ -1088,6 +1088,8 @@ def main():
         assess_readiness_v9(args[1], args[2])
     elif args[0] == "orchestrate-v10" and len(args) == 3:
         orchestrate_workflow_v10(args[1], args[2])
+    elif args[0] == "assessment-plan-v11" and len(args) == 3:
+        plan_assessment_v11(args[1], args[2])
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
