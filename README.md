@@ -737,6 +737,7 @@ The HUNT AI submenu currently provides:
 | 8 | V7 case dossier | Reads existing V1–V6 reports |
 | 9 | V8 workspace discovery | Local-only workspace, scope-entry and safe session inventory |
 | 10 | V8 workspace inspection | Local-only recon/URL summary for one workspace |
+| 11 | V9 assessment readiness | Local-only V1–V7 report integrity and workflow-readiness review |
 
 ### Workspace awareness — V8
 
@@ -857,3 +858,24 @@ Reconnaissance, SQLmap, and Commix remain manual menu actions.
 
 See ai/README.md for detailed command behavior, limitations, and security
 boundaries.
+
+
+### Assessment readiness — V9
+
+Run a local source-consistency and workflow-readiness review:
+
+```bash
+bash ai/hunt-ai.sh readiness-v9 <workspace-label> <in-scope-host>
+```
+
+V9 checks existing V1–V7 report presence, JSON validity, schema versions,
+and workspace/hostname bindings, then combines those results with a fresh
+aggregate-only V8 view of local recon inventory. It reports incomplete
+records separately from invalid or cross-bound source reports and suggests
+deterministic next steps. It does not regenerate prior reports, refresh recon,
+send target traffic, launch scanners, or invoke Ollama.
+
+V9 is not a security verdict or authorization decision. It always reports
+authorization as not assessed and does not permit active testing. Missing
+reports or evidence mean the local record is incomplete, not that the target
+is secure. The HUNT AI submenu exposes this workflow as option 11.
