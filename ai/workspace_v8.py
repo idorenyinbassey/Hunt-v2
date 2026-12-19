@@ -4,6 +4,8 @@ import json
 import os
 import re
 import tempfile
+import time
+from datetime import datetime, timezone
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -42,12 +44,15 @@ def read_lines(path):
     if path.stat().st_size > MAX_BYTES:
         return {"error": "over_size_limit"}
     lines = []
+    stat = path.stat()
     with path.open("r", encoding="utf-8", errors="replace") as stream:
         for index, line in enumerate(stream):
             if index >= MAX_LINES:
                 return {"error": "over_line_limit"}
             lines.append(line.rstrip("\r\n"))
-    return {"line_count": len(lines), "nonblank_count": sum(bool(x.strip()) for x in lines), "lines": lines}
+    return {"line_count": len(lines), "nonblank_count": sum(bool(x.strip()) for x in lines),
+            "modified_at_utc": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+            "age_days": round(max(0, time.time() - stat.st_mtime) / 86400, 2), "lines": lines}
 
 
 def scope_inventory(root):
@@ -132,7 +137,9 @@ def summarize_url_file(path, selected_host=None):
         queries += bool(parsed.query)
         exact += bool(selected_host and host == selected_host)
     return {"status": "available", "line_count": record["line_count"],
-            "nonblank_count": record["nonblank_count"], "valid_http_urls": valid,
+            "nonblank_count": record["nonblank_count"],
+            "modified_at_utc": record["modified_at_utc"], "age_days": record["age_days"],
+            "valid_http_urls": valid,
             "query_urls": queries,
             "exact_selected_host_urls": exact if selected_host else None,
             "host_counts": dict(sorted(hosts.items()))}
@@ -162,7 +169,9 @@ def build_workspace_inventory(root):
                     files[name] = ({"status": "not_available"} if record is None else
                                    {"status": "unavailable", "reason": record["error"]} if "error" in record else
                                    {"status": "available", "line_count": record["line_count"],
-                                    "nonblank_count": record["nonblank_count"]})
+                                    "nonblank_count": record["nonblank_count"],
+                                    "modified_at_utc": record["modified_at_utc"],
+                                    "age_days": record["age_days"]})
             workspaces.append({"label": path.name, "workspace_directory": "present",
                                "recon_directory": recon_status, "recon_files": files})
     return {"schema_version": 8, "engine": "HUNT AI Intelligence Engine V8",
@@ -174,7 +183,8 @@ def build_workspace_inventory(root):
                 "Workspace names are local directory labels, not proof of ownership or authorization.",
                 "Local scope entries do not establish written authorization.",
                 "Session inventory reads only labels and allowlisted plaintext metadata; encrypted payloads are never decrypted.",
-                "File counts do not establish freshness, completeness, accuracy, or vulnerability status.",
+                "File age is a review hint only; filesystem modification times do not prove when or how recon evidence was collected.",
+                "File counts do not establish completeness, accuracy, or vulnerability status.",
                 "No target requests, scanner execution, Ollama/provider calls, or model-controlled actions occur."
             ]}
 
@@ -182,7 +192,10 @@ def build_workspace_inventory(root):
 def build_workspace_detail(root, label, selected_host=None):
     label = validate_label(label)
     root = Path(root).resolve()
-    workspace = root / "targets" / label
+    targets = root / "targets"
+    if targets.is_symlink() or not targets.is_dir():
+        raise ValueError("Targets directory does not exist or is unsafe.")
+    workspace = targets / label
     if workspace.is_symlink() or not workspace.is_dir():
         raise ValueError("Workspace does not exist or is unsafe: " + label)
     recon = workspace / "recon"
@@ -236,11 +249,12 @@ def render_markdown(report):
     else:
         lines.extend(["## Workspace: " + report["workspace"], "",
                       "Selected host filter: " + str(report["selected_host"] or "none"), "",
-                      "| Recon file | Status | Lines | Valid URLs | Query URLs |",
-                      "|---|---|---:|---:|---:|"])
+                      "| Recon file | Status | Lines | Age (days) | Valid URLs | Query URLs |",
+                      "|---|---|---:|---:|---:|---:|"])
         for name, item in report["recon_files"].items():
             lines.append("| " + name + " | " + item.get("status", "unknown") + " | "
                          + str(item.get("line_count", "—")) + " | "
+                         + str(item.get("age_days", "—")) + " | "
                          + str(item.get("valid_http_urls", "—")) + " | "
                          + str(item.get("query_urls", "—")) + " |")
         lines.extend(["", "### Host counts (no URL paths or query values)", ""])
