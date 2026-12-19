@@ -136,9 +136,15 @@ os.environ.pop("XSSTRIKE_PATH", None)
 provider_context = module.context_for("private-workspace", "app.example.com", False)
 assert provider_context["target_hostname"] == "app.example.com"
 assert set(provider_context) == {
-    "target_hostname", "recon_file_line_counts",
+    "target_hostname", "recon_file_line_counts", "workspace_context",
     "sstimap_candidate_counts", "available_actions",
 }
+assert provider_context["workspace_context"]["workspace_directory_present"] is True
+assert provider_context["workspace_context"]["recon_directory_present"] is True
+assert provider_context["workspace_context"]["scope_check_passed_for_selected_host"] is True
+assert provider_context["workspace_context"]["written_authorization_verified"] is False
+assert provider_context["workspace_context"]["session_metadata"]["decrypted_or_raw_session_data_included"] is False
+assert provider_context["workspace_context"]["recon_file_summaries"]["urls.txt"]["exact_host_url_count"] == 1
 assert "private-workspace" not in str(provider_context)
 assert "authenticated_testing_requested" not in provider_context
 assert "saved_session_present" not in provider_context
