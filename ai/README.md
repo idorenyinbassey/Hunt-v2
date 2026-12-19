@@ -318,3 +318,34 @@ Missing, unsafe, malformed, or cross-bound V10 data blocks planning.
 Authorization remains not assessed; candidate leads remain unconfirmed.
 Written authorization and existing deterministic scope, STOP, module, and
 explicit approval gates remain mandatory.
+
+
+## Read-only Intelligence Engine V12 — execution preflight and approval packet
+
+Generate the V11 advisory assessment plan first, then run:
+
+    bash ai/hunt-ai.sh execution-preflight-v12 <workspace-label> <in-scope-host>
+
+V12 validates the V11 report's schema, workspace/hostname binding, non-executable
+flags, and analyst-task structure. It then rechecks the local scope allowlist,
+STOP state, and locally eligible allowlisted module/action pairs. It writes
+`reports/<workspace-label>/hunt-ai-execution-preflight-v12.json` and
+`hunt-ai-execution-preflight-v12.md`. The HUNT AI submenu exposes V12 as
+option 14.
+
+V12 is a review packet, not an approval mechanism. It never invokes Ollama,
+creates an execution plan, requests target traffic, launches scanners, or
+approves an action. A locally eligible action only means that the relevant
+tool and local candidate evidence appear available; it does not mean testing
+is authorized or appropriate. Written authorization and program rules must
+be independently verified by the operator. The next step, if appropriate,
+is to create a fresh plan through the existing provider-backed plan command,
+review its exact actions, and use the existing explicit `APPROVE` execution
+gate. HUNT's deterministic controller and each module continue to enforce
+scope, STOP, session binding, exact-host URLs, fixed module arguments, and
+single-use execution.
+
+V12 always reports authorization as `not_assessed`, approval as false, and
+execution as not started. It cannot approve its own proposal. Missing,
+unsafe, malformed, or cross-bound V11 input; a failed scope recheck; or an
+active/unreadable STOP condition blocks the preflight packet.
