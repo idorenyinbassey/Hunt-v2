@@ -71,6 +71,7 @@ echo "PASS: correct passphrase decrypts the provider-bound credential"
 
 # Wrong passphrase must fail closed.
 export HUNT_VAULT_TEST_WRONG="definitely-wrong-passphrase"
+BEFORE_WRONG="$(sha256sum "$VAULT")"
 if expect -c '
   set timeout 30
   spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.get_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible")}
@@ -85,6 +86,9 @@ if expect -c '
 fi
 grep -qi "unlock failed" "$TEST_ROOT/wrong.log"
 echo "PASS: wrong passphrase is rejected"
+AFTER_WRONG="$(sha256sum "$VAULT")"
+[ "$BEFORE_WRONG" = "$AFTER_WRONG" ]
+echo "PASS: failed unlock leaves ciphertext unchanged"
 
 # Tampering must fail authenticated decryption.
 cp "$VAULT" "$TEST_ROOT/good.age"
@@ -133,6 +137,13 @@ expect -c '
 ' >"$TEST_ROOT/rotated-read.log" 2>&1
 grep -q "ROTATED=$HUNT_VAULT_TEST_NEW_SECRET" "$TEST_ROOT/rotated-read.log"
 echo "PASS: credential rotation atomically replaces the encrypted value"
+python3 - "$ROOT" "$VAULT" <<'PY'
+import importlib.util,pathlib,sys
+root=pathlib.Path(sys.argv[1]); vault=pathlib.Path(sys.argv[2])
+s=importlib.util.spec_from_file_location("v",root/"ai"/"provider_vault.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m)
+assert m.vault_status(vault)["locked"] is True
+print("PASS: vault remains locked between operations")
+PY
 
 expect -c '
   set timeout 30
