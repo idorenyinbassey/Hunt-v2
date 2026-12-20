@@ -79,6 +79,8 @@ preview = "\n".join(shown)
 assert "test-provider" in preview and "test-model" in preview
 assert "app.example.com" in preview
 assert "SECRET_COOKIE" not in preview
+assert "provider API key" in preview
+assert "Authorization header" in preview
 
 try:
     confirm_cloud_transfer(config, evidence, input_fn=lambda _: "NO",
