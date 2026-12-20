@@ -52,6 +52,16 @@ with tempfile.TemporaryDirectory() as temp:
     separate_inventory = module.build_provider_inventory(config_path, secret_path)
     assert separate_inventory["configuration"]["api_key_configured"] is True
     assert "SEPARATE_SECRET_NEVER_RENDER" not in module.render_provider_inventory(separate_inventory)
+    secret_path.unlink()
+    vault_path = base / "private" / "ai" / "provider-vault.age"
+    vault_path.write_bytes(b"age-encryption.org/v1\\nTEST-CIPHERTEXT")
+    vault_path.chmod(0o600)
+    vault_inventory = module.build_provider_inventory(config_path, secret_path, vault_path)
+    assert vault_inventory["configuration"]["status"] == "configured"
+    assert vault_inventory["configuration"]["api_key_configured"] is True
+    assert vault_inventory["configuration"]["credential_storage"] == "age_encrypted_vault"
+    assert vault_inventory["configuration"]["vault_locked"] is True
+    assert "TEST-CIPHERTEXT" not in module.render_provider_inventory(vault_inventory)
     config["api_key"] = "inline-secret"
     config_path.write_text(json.dumps(config), encoding="utf-8")
     config_path.chmod(0o600)
