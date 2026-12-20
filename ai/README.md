@@ -47,6 +47,19 @@ is free of vulnerabilities. Exact-host candidate counts do not authorize
 subdomains. Missing or empty evidence means "not assessed", not "secure".
 No scanner is run and no execution plan is created.
 
+## Provider Manager V1
+
+Show the built-in provider catalog and inspect the currently configured provider:
+
+    bash ai/hunt-ai.sh provider-manager-v1
+
+This is a read-only, offline inventory. It does not expose API keys, contact
+providers, change configuration, or verify endpoint/model availability. Ollama
+remains the only supported configured provider. Gemini, Groq, OpenRouter,
+Cloudflare Workers AI, and Cerebras are catalog-only and cannot yet be selected
+or configured. Cloud setup remains disabled pending secure credential storage
+and provider-specific integration tests.
+
 ## Configure provider
 
 Run:
