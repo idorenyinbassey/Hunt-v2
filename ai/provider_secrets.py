@@ -14,11 +14,16 @@ class ProviderSecretError(ValueError):
     """Raised when provider secret storage is unsafe or invalid."""
 
 
+def _reject_symlink_ancestors(path):
+    for component in (path, *path.parents):
+        if component.is_symlink():
+            raise ProviderSecretError("provider secret path must not contain symlinks")
+
+
 def _safe_parent(path):
     path = Path(path)
     parent = path.parent
-    if parent.is_symlink():
-        raise ProviderSecretError("provider secret directory must not be a symlink")
+    _reject_symlink_ancestors(parent)
     parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(parent, 0o700)
     if not parent.is_dir() or parent.is_symlink():
@@ -76,7 +81,8 @@ def write_provider_secret(path, secret):
 def read_provider_secret(path):
     """Read a private provider secret; never print or log its value."""
     path = Path(path)
-    if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+    _reject_symlink_ancestors(path.parent)
+    if path.is_symlink() or not path.is_file():
         raise ProviderSecretError("provider secret file is missing or unsafe")
     try:
         info = path.stat()
