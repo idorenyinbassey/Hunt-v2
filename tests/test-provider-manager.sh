@@ -5,8 +5,8 @@ python3 - "$ROOT" <<'PY'
 import importlib.util
 import json
 import os
+import os
 import pathlib
-import stat
 import sys
 import tempfile
 
@@ -68,6 +68,18 @@ with tempfile.TemporaryDirectory() as temp:
     config_path.unlink()
     config_path.symlink_to(base / "outside.json")
     assert module.build_provider_inventory(config_path)["configuration"]["status"] == "blocked"
+
+    # Exercise the actual CLI route against an isolated HUNT_ROOT.
+    import subprocess
+    env = dict(os.environ)
+    env["HUNT_ROOT"] = str(base)
+    command = subprocess.run(
+        [sys.executable, str(root / "ai" / "hunt-ai.py"), "provider-manager-v1"],
+        cwd=str(root), env=env, text=True, capture_output=True, timeout=15,
+    )
+    assert command.returncode == 0, command.stderr
+    assert "HUNT AI Provider Manager V1" in command.stdout
+    assert "Network checks: **No**" in command.stdout
 
 print("HUNT AI Provider Manager V1 tests passed")
 PY
