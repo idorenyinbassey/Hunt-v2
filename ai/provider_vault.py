@@ -194,25 +194,36 @@ def _encrypt(path, credentials):
     if len(result.stdout) > MAX_VAULT_BYTES:
         raise ProviderVaultError("encrypted provider vault exceeds the size limit")
 
-    fd, tmp_name = tempfile.mkstemp(prefix="provider-vault.", suffix=".tmp", dir=str(path.parent))
+    fd = None
+    tmp_name = None
     try:
+        fd, tmp_name = tempfile.mkstemp(prefix="provider-vault.", suffix=".tmp", dir=str(path.parent))
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as stream:
+            fd = None
             stream.write(result.stdout)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(tmp_name, path)
+        tmp_name = None
         dir_fd = os.open(str(path.parent), os.O_RDONLY)
         try:
             os.fsync(dir_fd)
         finally:
             os.close(dir_fd)
     except OSError as exc:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
         raise ProviderVaultError("could not atomically save encrypted provider vault") from exc
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if tmp_name is not None:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
 
 
 def _check_existing(path):
