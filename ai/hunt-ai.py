@@ -419,11 +419,20 @@ def load_config():
     return cfg, api_key
 
 
+def _require_controlling_tty():
+    try:
+        fd = os.open("/dev/tty", os.O_RDWR | getattr(os, "O_NOCTTY", 0))
+        os.close(fd)
+    except OSError as exc:
+        raise SystemExit("This credential operation requires an interactive controlling terminal; refusing visible-input fallback.") from exc
+
+
 def configure():
     print("HUNT AI provider setup (OpenAI-compatible chat-completions API)")
     print("For local Ollama, use a localhost URL such as http://127.0.0.1:11434/v1")
     base = input("Base URL: ").strip().rstrip("/")
     model = input("Model name: ").strip()
+    _require_controlling_tty()
     key = getpass.getpass("API key (leave blank for local/no-key provider): ").strip()
     key_configured = bool(key)
     parsed = urlparse(base)
@@ -1216,6 +1225,7 @@ def provider_vault_set():
         raise SystemExit("Legacy plaintext key detected. Run provider-vault-import-legacy.")
     try:
         cfg, provider_id = _load_local_provider_config()
+        _require_controlling_tty()
         key = getpass.getpass("Provider API key (input hidden): ").strip()
         if not key:
             raise SystemExit("Empty API key rejected; no changes made.")
