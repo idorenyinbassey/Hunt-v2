@@ -129,7 +129,7 @@ fi
 grep -qi "age encryption failed" "$TEST_ROOT/write-failure.log"
 AFTER_FAILED_WRITE="$(sha256sum "$VAULT")"
 [ "$BEFORE_FAILED_WRITE" = "$AFTER_FAILED_WRITE" ]
-echo "PASS: failed/interrupted encryption leaves the prior vault intact"
+echo "PASS: failed encryption leaves the prior vault intact"
 
 
 # Tampering must fail authenticated decryption.
