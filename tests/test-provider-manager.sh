@@ -88,6 +88,7 @@ with tempfile.TemporaryDirectory() as temp:
     config_path.chmod(0o600)
     assert module.build_provider_inventory(config_path)["configuration"]["status"] == "blocked"
 
+    config.pop("api_key", None)
     config["mode"] = "cloud"
     config["base_url"] = "https://remote.example/v1"
     config["cloud_opt_in"] = False
