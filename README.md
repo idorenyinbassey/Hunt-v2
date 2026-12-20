@@ -943,3 +943,36 @@ existing provider-backed plan workflow, review the exact plan, and approve
 only through the existing explicit `APPROVE` gate. All deterministic scope,
 STOP, session, exact-host URL, module allowlist, and single-use execution
 checks remain in force.
+
+## HUNT AI — intelligence, analyst workflow and controlled execution
+
+The main menu's **23. HUNT AI** entry opens the HUNT AI submenu. HUNT AI
+uses a hybrid architecture: the configured Ollama-compatible provider can
+support evidence commentary and propose constrained plans, while deterministic
+local code controls scope checks, STOP handling, session binding, permitted
+modules, fixed arguments, audit records and the explicit operator approval
+gate. HUNT AI is not a general-purpose shell agent.
+
+The local intelligence and workflow engines provide:
+
+- **V1–V7:** evidence analysis, candidate correlation/review, evidence
+  integrity and lifecycle, analyst dashboard, and case dossier.
+- **V8–V10:** workspace discovery/context, assessment readiness, and analyst
+  workflow orchestration.
+- **V11–V12:** advisory assessment planning and a non-executable execution
+  preflight/approval packet.
+- **V13–V14:** operator-maintained case/remediation lifecycle and integrated
+  workspace workflow hub.
+- **V15:** static architecture and release-readiness audit.
+
+Read-only and advisory engines do not authorize testing. V12 is not an
+approval mechanism. V15's static checks are not a security certification.
+Written authorization must be independently verified by the operator;
+the local scope allowlist is not proof of permission. Candidate leads are
+not confirmed vulnerabilities. Active actions remain constrained by the
+existing explicit approval and deterministic safety gates.
+
+For commands, output locations, limitations and the full V1–V15 workflow,
+see [HUNT AI documentation](ai/README.md). For V15's release gates and
+interpretation, see [Release Readiness V15](docs/RELEASE_READINESS_V15.md).
+
