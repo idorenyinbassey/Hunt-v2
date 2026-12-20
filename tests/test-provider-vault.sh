@@ -131,6 +131,35 @@ AFTER_FAILED_WRITE="$(sha256sum "$VAULT")"
 [ "$BEFORE_FAILED_WRITE" = "$AFTER_FAILED_WRITE" ]
 echo "PASS: failed encryption leaves the prior vault intact"
 
+# Force the atomic rename to fail after age has produced ciphertext. The
+# temporary file must be removed and the previous vault must remain intact.
+BEFORE_RENAME_FAILURE="$(sha256sum "$VAULT")"
+if expect -c '
+  set timeout 45
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.os.replace=lambda *a,**kw: (_ for _ in ()).throw(OSError("simulated rename failure")); m.set_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible","rename-failure-key")}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect -re "(?i).*confirm passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$TEST_ROOT/rename-failure.log" 2>&1; then
+  echo "FAIL: simulated atomic rename failure was accepted"
+  exit 1
+fi
+grep -qi "could not atomically save encrypted provider vault" "$TEST_ROOT/rename-failure.log"
+AFTER_RENAME_FAILURE="$(sha256sum "$VAULT")"
+[ "$BEFORE_RENAME_FAILURE" = "$AFTER_RENAME_FAILURE" ]
+if compgen -G "$TEST_ROOT/private/ai/provider-vault.*.tmp" >/dev/null; then
+  echo "FAIL: temporary vault file remained after failed atomic rename"
+  exit 1
+fi
+echo "PASS: failed atomic rename preserves the old vault and cleans temporary files"
+
+
 
 # Tampering must fail authenticated decryption.
 cp "$VAULT" "$TEST_ROOT/good.age"
