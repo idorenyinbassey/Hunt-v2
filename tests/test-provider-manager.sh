@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory() as temp:
     base = pathlib.Path(temp)
     config_path = base / "private" / "ai" / "provider.json"
     config_path.parent.mkdir(parents=True)
+    config_path.parent.chmod(0o700)
     missing = module.build_provider_inventory(config_path)
     assert missing["configuration"]["status"] == "not_configured"
     assert missing["network_checks_performed"] is False
