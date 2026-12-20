@@ -8,7 +8,6 @@ import fcntl
 import json
 import os
 import re
-import shutil
 import stat
 import subprocess
 import tempfile
@@ -62,6 +61,7 @@ def _safe_parent(path):
 def _lock(parent):
     lock_path = parent / "provider-vault.lock"
     flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    fd = None
     try:
         fd = os.open(str(lock_path), flags, 0o600)
         info = os.fstat(fd)
@@ -70,7 +70,13 @@ def _lock(parent):
         os.fchmod(fd, 0o600)
         fcntl.flock(fd, fcntl.LOCK_EX)
         return fd
+    except ProviderVaultError:
+        if fd is not None:
+            os.close(fd)
+        raise
     except OSError as exc:
+        if fd is not None:
+            os.close(fd)
         raise ProviderVaultError("could not safely lock provider vault") from exc
 
 
@@ -129,14 +135,15 @@ def _decode_vault(raw):
 def _decrypt(path):
     age = _trusted_age()
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = None
     try:
         fd = os.open(str(path), flags)
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
                 or info.st_size <= 0 or info.st_size > MAX_VAULT_BYTES):
-            os.close(fd)
             raise ProviderVaultError("provider vault file type, permissions, or size are unsafe")
         with os.fdopen(fd, "rb") as source:
+            fd = None
             result = subprocess.run(
                 [age, "-d"],
                 stdin=source,
@@ -150,6 +157,9 @@ def _decrypt(path):
         raise
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ProviderVaultError("provider vault decryption could not complete") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
     if result.returncode != 0:
         raise ProviderVaultError("provider vault unlock failed; wrong passphrase or damaged ciphertext")
     if len(result.stdout) > MAX_VAULT_BYTES:
@@ -299,6 +309,12 @@ def verify_vault_unlock(path):
     """Verify the passphrase and ciphertext, then discard the decrypted mapping."""
     path = Path(path)
     _reject_symlink_ancestors(path.parent)
+    try:
+        parent_info = path.parent.stat()
+    except OSError as exc:
+        raise ProviderVaultError("provider vault directory is unavailable") from exc
+    if not stat.S_ISDIR(parent_info.st_mode) or stat.S_IMODE(parent_info.st_mode) != 0o700:
+        raise ProviderVaultError("provider vault directory permissions are unsafe")
     lock_fd = _lock(path.parent)
     try:
         if not _check_existing(path):
