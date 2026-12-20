@@ -21,3 +21,6 @@ private/ai/
 
 # runtime safety-state file -- must never ship in the repo
 STOP
+
+# Runtime OS-backed reconnaissance lock files
+private/locks/
