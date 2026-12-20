@@ -469,3 +469,16 @@ HUNT V2 is experimental. Ollama is the currently documented local-provider path.
 See [AI hardware, deployment modes and provider policy](../docs/AI_PROVIDERS_AND_HARDWARE.md) for indicative (unvalidated) hardware planning profiles, free/freemium provider candidates, cloud privacy and cost requirements, and the staged integration plan. Do not send sensitive workspace evidence to a remote endpoint unless the exact data disclosure and provider terms are acceptable. The future cloud implementation must enforce explicit opt-in, minimization, secret/session exclusion, and no silent paid fallback.
 
 Regardless of provider, model output remains advisory. Scope, written-authorization responsibility, STOP, session binding, fixed arguments, module allowlists, audit records, and explicit operator approval remain deterministic HUNT controls.
+
+
+## Provider Manager V2 — private API-key file
+
+The provider manager can isolate an API key from provider metadata:
+
+    bash ai/hunt-ai.sh provider-key-set
+    bash ai/hunt-ai.sh provider-key-clear
+    bash ai/hunt-ai.sh provider-manager-v1
+
+provider-key-set reads the key with hidden terminal input; never put keys in command arguments, shell history, environment dumps, tickets, or reports. provider-key-clear requires typing CLEAR. The key is stored separately in private/ai/provider.secret with mode 0600, while its directory is mode 0700. HUNT refuses symlinks, permissive files, malformed values, and ambiguous inline-plus-separate credentials. Provider requests load the separate secret only inside the controller; inventory never displays it. Existing configurations with an inline key are migrated by running configure again.
+
+Important limitation: this V2 secret file is permission-restricted but is not encrypted at rest. Protect the device account and use Android/device-level encryption. Cloud providers remain catalog-only; this does not enable cloud configuration, provider selection, or cloud requests. A future encrypted vault and cloud adapter rollout remain separate work.
