@@ -13,7 +13,7 @@ REQUIRED_FILES = [
     "ai/intelligence_v7.py", "ai/workspace_v8.py", "ai/intelligence_v9.py",
     "ai/intelligence_v10.py", "ai/intelligence_v11.py", "ai/intelligence_v12.py",
     "ai/intelligence_v13.py", "ai/workspace_hub_v14.py", "ai/hunt-ai.py",
-    "ai/hunt-ai.sh", "hunt.sh", "tests/run.sh", "tests/test-hunt-ai-menu.sh",
+    "ai/hunt-ai.sh", "hunt.sh", "tests/run.sh", "tests/test-hunt-ai-menu.sh", "tests/test-hunt-ai-release-readiness-v15.sh",
     "ai/README.md", "README.md",
 ]
 VERSION_TESTS = [f"tests/test-hunt-ai-intelligence-v{i}.sh" for i in range(1, 15)]
