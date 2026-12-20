@@ -21,6 +21,8 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 vault = pathlib.Path(os.environ["HUNT_VAULT_TEST_ROOT"]) / "private" / "ai" / "provider-vault.age"
 config_path = vault.parent / "provider.json"
+config_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+config_path.parent.chmod(0o700)
 config_path.write_text('{"base_url":"http://127.0.0.1:11434/v1","model":"test-model"}', encoding="utf-8")
 config_path.chmod(0o600)
 assert module.vault_status(vault)["locked"] is True
