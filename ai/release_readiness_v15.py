@@ -16,7 +16,7 @@ REQUIRED_FILES = [
     "ai/hunt-ai.sh", "hunt.sh", "tests/run.sh", "tests/test-hunt-ai-menu.sh", "tests/test-hunt-ai-release-readiness-v15.sh",
     "ai/README.md", "README.md",
 ]
-VERSION_TESTS = [f"tests/test-hunt-ai-intelligence-v{i}.sh" for i in range(1, 15)]
+VERSION_TESTS = ["tests/test-hunt-ai-intelligence.sh"] + [f"tests/test-hunt-ai-intelligence-v{i}.sh" for i in range(2, 15)]
 BOUNDARY_MARKERS = {
     "AI controller": ("ai/hunt-ai.py", ("ALLOWED_MODULES", "trusted_bash_path", "configured_stop_file", '"APPROVE"')),
     "V12 non-executable preflight": ("ai/intelligence_v12.py", ('"execution_started": False', '"approval_granted": False', '"target_requests": False')),
@@ -66,8 +66,8 @@ def build_release_readiness_v15(root):
             "route or registration marker present" if marker in content else "route or registration marker missing")
 
     suite = _read(root, "tests/run.sh") or ""
-    unregistered = [f"test-hunt-ai-intelligence-v{i}.sh" for i in range(1, 15)
-                    if f"test-hunt-ai-intelligence-v{i}.sh" not in suite]
+    version_tests = ["test-hunt-ai-intelligence.sh"] + [f"test-hunt-ai-intelligence-v{i}.sh" for i in range(2, 15)]
+    unregistered = [name for name in version_tests if name not in suite]
     add("integration:V1-V14 suite registration", not unregistered,
         "all V1-V14 test scripts registered" if not unregistered else "unregistered: " + ", ".join(unregistered))
 
