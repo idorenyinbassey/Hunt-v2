@@ -308,11 +308,11 @@ expect -c '
   set timeout 45
   spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("huntai",os.environ["HUNT_AI_CONTROLLER"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.provider_vault_import_legacy()}
   expect -re "Type MIGRATE"
-  send "MIGRATE\\r"
+  send "MIGRATE\r"
   expect -re "(?i).*passphrase.*:"
-  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\\r"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
   expect -re "(?i).*confirm passphrase.*:"
-  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\\r"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
   expect eof
   set result [wait]
   exit [lindex $result 3]
