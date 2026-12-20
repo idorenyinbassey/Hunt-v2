@@ -24,6 +24,10 @@ with tempfile.TemporaryDirectory() as temp:
         "http://alpha.example.test:8080/status\n"
         "https://alpha.example.test:99999/invalid-port\n"
         "not-a-url\n", encoding="utf-8")
+    (root / "targets" / "alpha" / "recon" / "httpx_full.txt").write_text(
+        "https://alpha.example.test [200] [Security Check Required] [Nginx,jsDelivr]\\n"
+        "https://www.alpha.example.test/path [301] [Moved] [nginx]\\n"
+        "not-a-url [000] [invalid]\\n", encoding="utf-8")
     (root / "targets" / "alpha" / "recon" / "gf_xss.txt").write_text(
         "https://alpha.example.test/search?q=one\n", encoding="utf-8")
     (root / "private" / "sessions" / "data").mkdir(parents=True)
@@ -57,9 +61,21 @@ with tempfile.TemporaryDirectory() as temp:
     assert urls["age_days"] >= 0
     assert urls["host_counts"] == {
         "alpha.example.test": 3, "outside.invalid": 1}
+    httpx = detail["recon_files"]["httpx_full.txt"]
+    assert httpx["valid_http_urls"] == 2
+    assert httpx["host_counts"] == {
+        "alpha.example.test": 1, "www.alpha.example.test": 1}
+    assert httpx["content_state"] == "populated"
+    assert detail["recon_files"]["gf_sqli.txt"]["content_state"] == "empty"
+    assert detail["recon_files"]["nuclei.txt"]["content_state"] == "unparseable"
+
     rendered = render_markdown(detail)
     assert "secret=value" not in rendered
     assert "/a?" not in rendered
+    assert "| Recon file | Status | Content | Lines |" in rendered
+    assert "| httpx_full.txt | available | populated |" in rendered
+    assert "Security Check Required" not in rendered
+    assert "Nginx" not in rendered
     assert detail["target_requests"] is False
     assert detail["scanner_execution"] is False
     assert detail["model_invoked"] is False
