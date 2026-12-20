@@ -168,6 +168,8 @@ def build_provider_inventory(config_path, secret_path=None, vault_path=None):
                 if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size <= 0 or info.st_size > 64 * 1024:
                     raise ProviderManagerError("encrypted provider vault file type, permissions, or size are unsafe")
                 vault_configured = True
+        if vault_configured and summary["mode"] != "local":
+            raise ProviderManagerError("encrypted provider vault is local-profile-only; cloud credentials remain disabled")
         if sum((bool(config.get("api_key")), secret_configured, vault_configured)) > 1:
             raise ProviderManagerError("multiple provider credential stores exist; resolve the conflict")
         summary["api_key_configured"] = bool(config.get("api_key")) or secret_configured or vault_configured
