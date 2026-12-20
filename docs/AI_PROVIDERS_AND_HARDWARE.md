@@ -82,7 +82,7 @@ V1 lists the built-in provider catalog and summarizes the currently configured
 provider without displaying API keys. It validates local configuration file
 permissions and endpoint/mode consistency. It performs no network checks,
 changes no settings, and does not test whether an endpoint or model is online.
-Ollama remains the only supported configured provider. Gemini, Groq, OpenRouter,
+The existing local OpenAI-compatible endpoint (with Ollama as the documented example) remains the only supported configured path. Gemini, Groq, OpenRouter,
 Cloudflare Workers AI, and Cerebras are catalog-only entries; they cannot be
 selected or configured in V1. Cloud inference remains unavailable through the
 provider manager until secure credential storage and provider-specific setup
