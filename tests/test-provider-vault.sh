@@ -8,6 +8,8 @@ TEST_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TEST_ROOT"' EXIT
 export HUNT_VAULT_TEST_ROOT="$TEST_ROOT"
 export HUNT_VAULT_TEST_MODULE="$ROOT/ai/provider_vault.py"
+export HUNT_AI_CONTROLLER="$ROOT/ai/hunt-ai.py"
+export HUNT_ROOT="$TEST_ROOT"
 export HUNT_VAULT_TEST_SECRET="vault-test-api-key-never-use-real-credentials"
 export HUNT_VAULT_TEST_PASSPHRASE="correct-horse-battery-staple"
 
@@ -18,6 +20,9 @@ spec = importlib.util.spec_from_file_location("provider_vault_test", root / "ai"
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 vault = pathlib.Path(os.environ["HUNT_VAULT_TEST_ROOT"]) / "private" / "ai" / "provider-vault.age"
+config_path = vault.parent / "provider.json"
+config_path.write_text('{"base_url":"http://127.0.0.1:11434/v1","model":"test-model"}', encoding="utf-8")
+config_path.chmod(0o600)
 assert module.vault_status(vault)["locked"] is True
 try:
     module._validate_provider_id("../outside")
@@ -55,6 +60,20 @@ if grep -q "$HUNT_VAULT_TEST_SECRET" "$VAULT"; then
   exit 1
 fi
 echo "PASS: API key is encrypted at rest with private permissions"
+# Exercise the real HUNT controller: it must decrypt the local profile only
+# after the age passphrase prompt, without reading a plaintext fallback.
+expect -c '
+  set timeout 30
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("huntai",os.environ["HUNT_AI_CONTROLLER"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); cfg,key=m.load_config(); print("CONTROLLER_KEY="+key)}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$TEST_ROOT/controller.log" 2>&1
+grep -q "CONTROLLER_KEY=$HUNT_VAULT_TEST_SECRET" "$TEST_ROOT/controller.log"
+echo "PASS: HUNT controller loads the key from the encrypted local vault"
+
 
 # Correct passphrase returns the expected key only to the test process.
 expect -c '
@@ -178,6 +197,18 @@ expect -c '
 ' >"$TEST_ROOT/remove.log" 2>&1
 [ ! -e "$VAULT" ]
 echo "PASS: credential deletion removes the encrypted vault after unlock"
+python3 - "$ROOT" <<'PY'
+import importlib.util,json,os,pathlib,sys
+root=pathlib.Path(sys.argv[1]); ai=root/"ai"/"hunt-ai.py"
+secret=pathlib.Path(os.environ["HUNT_ROOT"])/"private"/"ai"/"provider.secret"
+secret.write_text("legacy-plaintext-key",encoding="utf-8"); secret.chmod(0o600)
+spec=importlib.util.spec_from_file_location("huntai_legacy",ai); module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+try: module.load_config()
+except SystemExit as exc:
+    assert "not used for requests" in str(exc)
+else: raise AssertionError("controller accepted legacy plaintext credential")
+print("PASS: controller refuses plaintext legacy credential fallback")
+PY
 
 # Symlinked vaults and unsafe permissions are rejected before age is invoked.
 cp "$TEST_ROOT/good.age" "$VAULT"
