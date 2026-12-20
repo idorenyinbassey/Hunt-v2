@@ -1197,18 +1197,27 @@ def _configured_provider_id(cfg):
     return provider_id
 
 
-def provider_vault_set():
+def _load_local_provider_config():
     if AI_DIR.is_symlink() or CONFIG.is_symlink() or not CONFIG.is_file():
-        raise SystemExit("Configure a safe local provider before storing its API key.")
+        raise SystemExit("A safe local provider configuration is required.")
     if CONFIG.stat().st_mode & 0o077:
         raise SystemExit("Provider configuration permissions are too open.")
+    try:
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit("Provider configuration is unreadable.") from exc
+    if not isinstance(cfg, dict) or cfg.get("mode", "local") != "local":
+        raise SystemExit("Cloud credential management remains disabled.")
+    if "api_key" in cfg:
+        raise SystemExit("Legacy inline API key detected; remove it through the supported migration process before using the vault.")
+    return cfg, _configured_provider_id(cfg)
+
+
+def provider_vault_set():
     if SECRET_FILE.exists() or SECRET_FILE.is_symlink():
         raise SystemExit("Legacy plaintext key detected. Run provider-vault-import-legacy.")
     try:
-        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
-        if not isinstance(cfg, dict) or cfg.get("mode", "local") != "local":
-            raise SystemExit("Cloud credential management remains disabled.")
-        provider_id = _configured_provider_id(cfg)
+        cfg, provider_id = _load_local_provider_config()
         key = getpass.getpass("Provider API key (input hidden): ").strip()
         if not key:
             raise SystemExit("Empty API key rejected; no changes made.")
@@ -1229,8 +1238,7 @@ def provider_vault_import_legacy():
         print("Cancelled; legacy credential was not changed.")
         return
     try:
-        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
-        provider_id = _configured_provider_id(cfg)
+        cfg, provider_id = _load_local_provider_config()
         key = read_provider_secret(SECRET_FILE)
         set_provider_credential(VAULT_FILE, provider_id, key)
         key = None
@@ -1248,8 +1256,7 @@ def provider_vault_clear():
         print("Cancelled; encrypted credential was not changed.")
         return
     try:
-        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
-        provider_id = _configured_provider_id(cfg)
+        cfg, provider_id = _load_local_provider_config()
         remove_provider_credential(VAULT_FILE, provider_id)
     except (OSError, ValueError, ProviderVaultError) as exc:
         raise SystemExit("Could not clear encrypted provider credential: " + str(exc)) from exc
