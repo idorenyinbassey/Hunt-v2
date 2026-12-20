@@ -90,6 +90,27 @@ AFTER_WRONG="$(sha256sum "$VAULT")"
 [ "$BEFORE_WRONG" = "$AFTER_WRONG" ]
 echo "PASS: failed unlock leaves ciphertext unchanged"
 
+# Simulate an age encryption failure during key rotation. The old ciphertext
+# must remain intact because replacement happens only after encryption succeeds.
+BEFORE_FAILED_WRITE="$(sha256sum "$VAULT")"
+if expect -c '
+  set timeout 30
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); original=m.subprocess.run; m.subprocess.run=lambda args,**kw: m.subprocess.CompletedProcess(args,1,b"") if args[-1]=="-p" else original(args,**kw); m.set_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible","replacement-test-key")}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$TEST_ROOT/write-failure.log" 2>&1; then
+  echo "FAIL: simulated encryption failure was accepted"
+  exit 1
+fi
+grep -qi "age encryption failed" "$TEST_ROOT/write-failure.log"
+AFTER_FAILED_WRITE="$(sha256sum "$VAULT")"
+[ "$BEFORE_FAILED_WRITE" = "$AFTER_FAILED_WRITE" ]
+echo "PASS: failed/interrupted encryption leaves the prior vault intact"
+
+
 # Tampering must fail authenticated decryption.
 cp "$VAULT" "$TEST_ROOT/good.age"
 python3 - "$VAULT" <<'PY'
@@ -177,6 +198,12 @@ try: m.vault_status(p)
 except m.ProviderVaultError: pass
 else: raise AssertionError("permissive vault accepted")
 print("PASS: symlink and permissive vault files are rejected")
+linked_parent=pathlib.Path(str(p.parent)+"-link")
+linked_parent.symlink_to(p.parent, target_is_directory=True)
+try: m.vault_status(linked_parent/"provider-vault.age")
+except m.ProviderVaultError: pass
+else: raise AssertionError("symlinked parent accepted")
+print("PASS: symlinked parent directories are rejected")
 PY
 
 
