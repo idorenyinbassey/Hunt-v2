@@ -47,7 +47,7 @@ def write_provider_secret(path, secret):
     if not isinstance(secret, str):
         raise ProviderSecretError("provider API key must be text")
     secret = secret.strip()
-    if not secret or len(secret.encode("utf-8")) > 8192 or any(c in secret for c in "\\r\\n\\x00"):
+    if not secret or len(secret.encode("utf-8")) > 8192 or any(c in secret for c in "\r\n\x00"):
         raise ProviderSecretError("provider API key is empty, too large, or contains control separators")
     if path.is_symlink():
         raise ProviderSecretError("provider secret file must not be a symlink")
@@ -91,7 +91,7 @@ def read_provider_secret(path):
         secret = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         raise ProviderSecretError("provider secret file is unreadable") from exc
-    if not secret or any(c in secret for c in "\\r\\n\\x00"):
+    if not secret or any(c in secret for c in "\r\n\x00"):
         raise ProviderSecretError("provider secret file contents are invalid")
     return secret
 
