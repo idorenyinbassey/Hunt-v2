@@ -406,6 +406,9 @@ ai_menu() {
       read -r -p "In-scope host: " ai_domain
       bash "$ROOT/ai/hunt-ai.sh" workspace-hub-v14 "$ai_label" "$ai_domain" || echo "V14 workspace hub did not complete."
       ;;
+    17)
+      bash "$ROOT/ai/hunt-ai.sh" release-readiness-v15 || echo "V15 release-readiness audit found blockers."
+      ;;
     *) echo "Invalid choice." ;;
   esac
 }
