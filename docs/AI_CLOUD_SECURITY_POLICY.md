@@ -1,6 +1,6 @@
 # HUNT AI cloud-transfer security policy primitives
 
-**Status: experimental controller gate implemented; provider setup and user-facing cloud provider management are not yet enabled.**
+**Status: experimental cloud controller gate and read-only Provider Manager V1 catalog implemented; cloud provider setup remains disabled.**
 
 This module establishes reusable fail-closed checks for a future cloud
 provider manager. It does not enable cloud inference, send network requests,
@@ -43,4 +43,4 @@ share. Provider integrations must use narrow, purpose-built evidence
 allowlists and show a preview before transmission. New secret formats and
 provider-specific metadata may require additional rules.
 
-The existing `configure` command still configures the local OpenAI-compatible/Ollama path; there is not yet a supported provider-manager workflow for selecting or storing cloud providers. No cloud providers are exposed in the HUNT menu. The controller gate is a foundation for that later manager, not a claim that Gemini, Groq, OpenRouter, Cloudflare, or other cloud services are integrated. Cloud setup, secure provider-key management, quota handling, and provider-specific testing remain future work.
+The `provider-manager-v1` command displays the built-in provider catalog and a safe summary of the current configuration. It performs no network checks, changes no settings, and never displays API keys. The existing `configure` command still configures only the local OpenAI-compatible/Ollama path. Gemini, Groq, OpenRouter, Cloudflare, and Cerebras are catalog-only entries, not integrated services. Cloud setup, secure multi-provider key management, quota handling, and provider-specific testing remain future work.
