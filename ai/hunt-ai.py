@@ -427,6 +427,11 @@ def _require_controlling_tty():
         raise SystemExit("This credential operation requires an interactive controlling terminal; refusing visible-input fallback.") from exc
 
 
+def _ensure_no_stale_vault_for_no_key(key):
+    if not key and (VAULT_FILE.exists() or VAULT_FILE.is_symlink()):
+        raise SystemExit("An encrypted API key is still stored. Run provider-vault-clear before configuring a no-key provider.")
+
+
 def configure():
     print("HUNT AI provider setup (OpenAI-compatible chat-completions API)")
     print("For local Ollama, use a localhost URL such as http://127.0.0.1:11434/v1")
@@ -435,6 +440,7 @@ def configure():
     _require_controlling_tty()
     key = getpass.getpass("API key (leave blank for local/no-key provider): ").strip()
     key_configured = bool(key)
+    _ensure_no_stale_vault_for_no_key(key)
     parsed = urlparse(base)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
     try:
