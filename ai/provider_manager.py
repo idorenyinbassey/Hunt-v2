@@ -73,6 +73,10 @@ class ProviderManagerError(ValueError):
     """Raised when provider inventory cannot be read safely."""
 
 
+def _terminal_safe(value, limit=253):
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", str(value))[:limit]
+
+
 def _classify_config(config):
     if not isinstance(config, dict):
         raise ProviderManagerError("provider configuration must be an object")
@@ -109,12 +113,12 @@ def _classify_config(config):
         provider_id = "local_openai_compatible" if local else "custom_cloud"
     # Deliberately return only non-secret metadata. Never return api_key.
     return {
-        "provider_id": provider_id,
+        "provider_id": _terminal_safe(provider_id, 80),
         "mode": mode,
-        "model": re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", model)[:160],
+        "model": _terminal_safe(model, 160),
         "adapter": adapter,
-        "endpoint_host": re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", host)[:253],
-        "endpoint_path": re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", parsed.path)[:160],
+        "endpoint_host": _terminal_safe(host, 253),
+        "endpoint_path": _terminal_safe(parsed.path, 160),
         "api_key_configured": bool(config.get("api_key")),
         "cloud_opt_in": config.get("cloud_opt_in") is True,
         "consent_version_current": config.get("consent_version") == "1",
