@@ -51,6 +51,13 @@ with tempfile.TemporaryDirectory() as temp:
     assert module.build_provider_inventory(config_path)["configuration"]["status"] == "blocked"
 
     config["mode"] = "local"
+    config["api_key"] = []
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    config_path.chmod(0o600)
+    assert module.build_provider_inventory(config_path)["configuration"]["status"] == "blocked"
+    config["api_key"] = "DO_NOT_DISPLAY_THIS_SECRET"
+
+    config["mode"] = "local"
     config["base_url"] = "https://remote.example/v1"
     config_path.write_text(json.dumps(config), encoding="utf-8")
     config_path.chmod(0o600)
