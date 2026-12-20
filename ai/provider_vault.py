@@ -205,12 +205,20 @@ def _encrypt(path, credentials):
 
 
 def _check_existing(path):
-    if path.is_symlink():
-        raise ProviderVaultError("provider vault file must not be a symlink")
-    if not path.exists():
+    path = Path(path)
+    if path.parent.is_symlink() or path.is_symlink():
+        raise ProviderVaultError("provider vault path must not contain symlinks")
+    if not path.parent.exists():
         return False
     try:
+        parent_info = path.parent.stat()
+        if not stat.S_ISDIR(parent_info.st_mode) or stat.S_IMODE(parent_info.st_mode) != 0o700:
+            raise ProviderVaultError("provider vault directory permissions are unsafe")
+        if not path.exists():
+            return False
         info = path.lstat()
+    except ProviderVaultError:
+        raise
     except OSError as exc:
         raise ProviderVaultError("provider vault file cannot be inspected") from exc
     if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
@@ -291,9 +299,14 @@ def verify_vault_unlock(path):
     """Verify the passphrase and ciphertext, then discard the decrypted mapping."""
     path = Path(path)
     _reject_symlink_ancestors(path.parent)
-    if not _check_existing(path):
-        raise ProviderVaultError("encrypted provider vault is not configured")
-    credentials = _decrypt(path)
-    provider_ids = sorted(credentials)
-    credentials.clear()
-    return provider_ids
+    lock_fd = _lock(path.parent)
+    try:
+        if not _check_existing(path):
+            raise ProviderVaultError("encrypted provider vault is not configured")
+        credentials = _decrypt(path)
+        provider_ids = sorted(credentials)
+        credentials.clear()
+        return provider_ids
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
