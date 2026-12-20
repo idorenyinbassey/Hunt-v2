@@ -51,5 +51,14 @@ with tempfile.TemporaryDirectory() as temp:
         raise AssertionError("secret symlink accepted")
     assert outside.read_text() == "must-not-follow"
 
+    linked_parent = pathlib.Path(temp) / "linked-parent"
+    linked_parent.symlink_to(pathlib.Path(temp) / "private", target_is_directory=True)
+    try:
+        module.write_provider_secret(linked_parent / "ai" / "provider.secret", "blocked")
+    except module.ProviderSecretError:
+        pass
+    else:
+        raise AssertionError("symlinked parent directory accepted")
+
 print("HUNT AI provider secret storage tests passed")
 PY
