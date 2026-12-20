@@ -123,7 +123,8 @@ def _decode_vault(raw):
     except (UnicodeError, ValueError, TypeError) as exc:
         raise ProviderVaultError("decrypted provider vault is malformed") from exc
     if (not isinstance(document, dict) or set(document) != {"version", "credentials"}
-            or document.get("version") != 1 or not isinstance(document.get("credentials"), dict)):
+            or type(document.get("version")) is not int or document.get("version") != 1
+            or not isinstance(document.get("credentials"), dict)):
         raise ProviderVaultError("provider vault schema is unsupported")
     credentials = {}
     for provider_id, secret in document["credentials"].items():
