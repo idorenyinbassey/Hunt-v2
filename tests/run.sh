@@ -62,12 +62,13 @@ run_test test-hunt-ai-release-readiness-v15.sh
 run_test test-hunt-ai-menu.sh
 
 if command -v age >/dev/null 2>&1 && command -v expect >/dev/null 2>&1; then
+  run_test test-provider-vault.sh
   run_test test-session.sh
 else
   echo
-  echo "SKIPPED: test-session.sh requires both age and expect."
-  echo "Install them to exercise encrypted session creation/deletion."
-  skip=$((skip + 1))
+  echo "SKIPPED: encrypted provider-vault and session tests require both age and expect."
+  echo "Install them to exercise authenticated encryption and passphrase handling."
+  skip=$((skip + 2))
 fi
 
 echo
