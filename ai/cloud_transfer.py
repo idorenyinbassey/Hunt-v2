@@ -87,9 +87,11 @@ def build_cloud_evidence(config, context):
     return sanitize_cloud_evidence(evidence)
 
 
-def confirm_cloud_transfer(config, evidence, input_fn=input, output_fn=print):
+def confirm_cloud_transfer(config, evidence, input_fn=None, output_fn=None):
     """Show the exact sanitized payload and require a per-request SEND confirmation."""
     require_cloud_opt_in(config)
+    input_fn = input if input_fn is None else input_fn
+    output_fn = print if output_fn is None else output_fn
     provider = re.sub(r"[^A-Za-z0-9_.-]", "_", config["provider"])[:80]
     model = re.sub(r"[^A-Za-z0-9_./:-]", "_", config["model"])[:120]
     output_fn("CLOUD DATA TRANSFER PREVIEW")
