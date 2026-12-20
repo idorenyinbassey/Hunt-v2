@@ -40,7 +40,7 @@ from provider_adapter import adapter_for_config
 from provider_policy import ProviderPolicyError
 from cloud_transfer import build_cloud_evidence, confirm_cloud_transfer
 from provider_manager import build_provider_inventory, render_provider_inventory
-from provider_secrets import (ProviderSecretError, read_provider_secret, write_provider_secret, clear_provider_secret)
+from provider_secrets import (ProviderSecretError, read_provider_secret, clear_provider_secret)
 from provider_vault import (ProviderVaultError, get_provider_credential, set_provider_credential, remove_provider_credential, vault_status, verify_vault_unlock)
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
@@ -403,7 +403,9 @@ def load_config():
     if vault_exists and (legacy_exists or "api_key" in cfg):
         raise SystemExit("Encrypted vault conflicts with legacy credentials. Resolve the duplicate before use.")
     if vault_exists:
-        provider_id = cfg.get("provider", "local_openai_compatible" if local else "custom_cloud")
+        if not local or cfg.get("mode", "local") != "local":
+            raise SystemExit("The encrypted provider vault is local-profile-only; cloud credentials remain disabled.")
+        provider_id = cfg.get("provider", "local_openai_compatible")
         try:
             api_key = get_provider_credential(VAULT_FILE, provider_id)
         except ProviderVaultError as exc:
@@ -453,6 +455,7 @@ def configure():
                 if SECRET_FILE.exists() or SECRET_FILE.is_symlink():
                     raise SystemExit("Legacy plaintext provider key exists. Run provider-vault-import-legacy first.")
                 set_provider_credential(VAULT_FILE, "local_openai_compatible", key)
+                key = None
             os.replace(tmp_name, CONFIG)
             if KEY_FILE.exists():
                 KEY_FILE.unlink()
