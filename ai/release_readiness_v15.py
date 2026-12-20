@@ -12,9 +12,9 @@ REQUIRED_FILES = [
     "ai/intelligence_v4.py", "ai/intelligence_v5.py", "ai/intelligence_v6.py",
     "ai/intelligence_v7.py", "ai/workspace_v8.py", "ai/intelligence_v9.py",
     "ai/intelligence_v10.py", "ai/intelligence_v11.py", "ai/intelligence_v12.py",
-    "ai/intelligence_v13.py", "ai/workspace_hub_v14.py", "ai/hunt-ai.py",
+    "ai/intelligence_v13.py", "ai/workspace_hub_v14.py", "ai/release_readiness_v15.py", "ai/hunt-ai.py",
     "ai/hunt-ai.sh", "hunt.sh", "tests/run.sh", "tests/test-hunt-ai-menu.sh", "tests/test-hunt-ai-release-readiness-v15.sh",
-    "ai/README.md", "README.md",
+    "ai/README.md", "README.md", "docs/RELEASE_READINESS_V15.md",
 ]
 VERSION_TESTS = ["tests/test-hunt-ai-intelligence.sh"] + [f"tests/test-hunt-ai-intelligence-v{i}.sh" for i in range(2, 15)]
 BOUNDARY_MARKERS = {
@@ -28,6 +28,7 @@ ROUTES = {
     "menu command route": ("hunt.sh", 'release-readiness-v15'),
     "V15 regression registration": ("tests/run.sh", "test-hunt-ai-release-readiness-v15.sh"),
     "V15 documentation": ("ai/README.md", "HUNT AI V15"),
+    "V15 release guide": ("docs/RELEASE_READINESS_V15.md", "Final Architecture and Release Readiness"),
 }
 
 
