@@ -25,15 +25,15 @@ with tempfile.TemporaryDirectory() as temp:
         "https://alpha.example.test:99999/invalid-port\n"
         "not-a-url\n", encoding="utf-8")
     (root / "targets" / "alpha" / "recon" / "httpx_full.txt").write_text(
-        "https://alpha.example.test [200] [Security Check Required] [Nginx,jsDelivr]\\n"
-        "https://www.alpha.example.test/path [301] [Moved] [nginx]\\n"
-        "not-a-url [000] [invalid]\\n", encoding="utf-8")
+        "https://alpha.example.test [200] [Security Check Required] [Nginx,jsDelivr]\n"
+        "https://www.alpha.example.test/path [301] [Moved] [nginx]\n"
+        "not-a-url [000] [invalid]\n", encoding="utf-8")
     (root / "targets" / "alpha" / "recon" / "gf_xss.txt").write_text(
         "https://alpha.example.test/search?q=one\n", encoding="utf-8")
     (root / "targets" / "alpha" / "recon" / "gf_sqli.txt").write_text(
         "", encoding="utf-8")
     (root / "targets" / "alpha" / "recon" / "nuclei.txt").write_text(
-        "scanner output without a URL\\n", encoding="utf-8")
+        "scanner output without a URL\n", encoding="utf-8")
     (root / "private" / "sessions" / "data").mkdir(parents=True)
     (root / "private" / "sessions" / "metadata").mkdir(parents=True)
     (root / "private" / "sessions" / "data" / "alpha.age").write_text(
