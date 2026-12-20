@@ -164,6 +164,9 @@ def build_provider_inventory(config_path, secret_path=None, vault_path=None):
             if vault.is_symlink() or vault.parent.is_symlink():
                 raise ProviderManagerError("encrypted provider vault path must not contain symlinks")
             if vault.exists():
+                parent_info = vault.parent.stat()
+                if not stat.S_ISDIR(parent_info.st_mode) or stat.S_IMODE(parent_info.st_mode) != 0o700:
+                    raise ProviderManagerError("encrypted provider vault directory permissions are unsafe")
                 info = vault.lstat()
                 if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size <= 0 or info.st_size > 64 * 1024:
                     raise ProviderManagerError("encrypted provider vault file type, permissions, or size are unsafe")
