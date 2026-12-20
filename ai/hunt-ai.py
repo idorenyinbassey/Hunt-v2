@@ -630,7 +630,17 @@ def read_bounded_response(response, deadline, max_bytes=1024 * 1024, socket_obj=
 
 def call_model(context):
     cfg, key = load_config()
-    mode = cfg.get("mode", "local")
+    provider_host = urlparse(cfg["base_url"]).hostname
+    endpoint_is_local = provider_host in {"127.0.0.1", "localhost", "::1"}
+    # Legacy remote HTTPS configurations are cloud by definition and must
+    # never bypass the explicit opt-in and per-request preview gate.
+    mode = cfg.get("mode")
+    if mode is None:
+        mode = "local" if endpoint_is_local else "cloud"
+    if mode == "local" and not endpoint_is_local:
+        raise SystemExit("Local provider mode requires a loopback provider endpoint.")
+    if mode == "cloud" and endpoint_is_local:
+        raise SystemExit("Cloud provider mode requires a remote HTTPS provider endpoint.")
     if mode == "cloud":
         try:
             cloud_evidence = build_cloud_evidence(cfg, context)
