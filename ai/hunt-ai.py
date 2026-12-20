@@ -731,6 +731,12 @@ def call_model(context):
         return adapter.parse_response(response_body)
     except (urllib.error.URLError, OSError, KeyError, IndexError, ValueError, TypeError, TimeoutError) as exc:
         raise SystemExit("AI provider request/response failed: " + str(exc))
+    finally:
+        key = None
+        headers.clear()
+        request = None
+        data = b""
+        cfg.pop("api_key", None)
 
 
 def validate_plan(proposal, context):
