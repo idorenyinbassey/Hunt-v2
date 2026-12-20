@@ -5,21 +5,21 @@ configuration, and never reveals provider credentials. Cloud providers are
 catalog entries only; this module does not enable or configure them.
 """
 import json
-import os
 import stat
 from pathlib import Path
+import re
 from urllib.parse import urlparse
 
 
 CATALOG = (
     {
-        "id": "ollama",
-        "name": "Ollama (local)",
+        "id": "local_openai_compatible",
+        "name": "Local OpenAI-compatible endpoint",
         "mode": "local",
         "status": "supported_existing",
         "adapter": "openai_compatible",
         "endpoint_policy": "loopback_only",
-        "notes": "Existing local OpenAI-compatible /v1 provider path.",
+        "notes": "Existing local /v1 path; Ollama is the documented example.",
     },
     {
         "id": "gemini",
@@ -106,15 +106,15 @@ def _classify_config(config):
         raise ProviderManagerError("configured provider adapter is not supported")
     provider_id = config.get("provider")
     if not isinstance(provider_id, str) or not provider_id.strip():
-        provider_id = "ollama" if local else "custom_cloud"
+        provider_id = "local_openai_compatible" if local else "custom_cloud"
     # Deliberately return only non-secret metadata. Never return api_key.
     return {
         "provider_id": provider_id,
         "mode": mode,
-        "model": model[:160],
+        "model": re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", model)[:160],
         "adapter": adapter,
-        "endpoint_host": host,
-        "endpoint_path": parsed.path[:160],
+        "endpoint_host": re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", host)[:253],
+        "endpoint_path": re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", parsed.path)[:160],
         "api_key_configured": bool(config.get("api_key")),
         "cloud_opt_in": config.get("cloud_opt_in") is True,
         "consent_version_current": config.get("consent_version") == "1",
