@@ -411,14 +411,11 @@ def load_config():
         except ProviderVaultError as exc:
             raise SystemExit("Encrypted provider vault blocked the request: " + str(exc)) from exc
     else:
-        if "api_key" in cfg and legacy_exists:
-            raise SystemExit("Both legacy inline and separate provider credentials exist. Resolve the duplicate safely before use.")
-        try:
-            api_key = cfg.get("api_key", "") if "api_key" in cfg else (
-                read_provider_secret(SECRET_FILE) if legacy_exists else ""
-            )
-        except ProviderSecretError as exc:
-            raise SystemExit("Provider credential storage is unsafe: " + str(exc)) from exc
+        if legacy_exists:
+            raise SystemExit("Legacy plaintext provider.secret is not used for requests. Run provider-vault-import-legacy to encrypt it.")
+        if "api_key" in cfg:
+            raise SystemExit("Legacy inline provider key is not used for requests. Re-run configure and enter the key to encrypt it.")
+        api_key = ""
     return cfg, api_key
 
 
