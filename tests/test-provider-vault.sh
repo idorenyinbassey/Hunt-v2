@@ -305,15 +305,30 @@ PY
 # old plaintext file only after the encrypted vault has been saved.
 rm -f "$VAULT"
 expect -c '
-  set timeout 45
+  set timeout 20
   spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("huntai",os.environ["HUNT_AI_CONTROLLER"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.provider_vault_import_legacy()}
-  expect -re "Type MIGRATE"
-  send "MIGRATE\r"
-  expect -re "(?i).*passphrase.*:"
-  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
-  expect -re "(?i).*confirm passphrase.*:"
-  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
-  expect eof
+  expect {
+    -re "Type MIGRATE" {}
+    timeout { send_user "FAIL: migration confirmation prompt timed out\\n"; close; wait; exit 90 }
+    eof { send_user "FAIL: migration process exited before confirmation\\n"; exit 91 }
+  }
+  send "MIGRATE\\r"
+  expect {
+    -re "(?i).*passphrase.*:" {}
+    timeout { send_user "FAIL: age passphrase prompt timed out\\n"; close; wait; exit 92 }
+    eof { send_user "FAIL: migration exited before passphrase prompt\\n"; exit 93 }
+  }
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\\r"
+  expect {
+    -re "(?i).*confirm passphrase.*:" {}
+    timeout { send_user "FAIL: age confirmation prompt timed out\\n"; close; wait; exit 94 }
+    eof { send_user "FAIL: migration exited before passphrase confirmation\\n"; exit 95 }
+  }
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\\r"
+  expect {
+    eof {}
+    timeout { send_user "FAIL: migration command did not exit\\n"; close; wait; exit 96 }
+  }
   set result [wait]
   exit [lindex $result 3]
 ' >"$TEST_ROOT/migration.log" 2>&1
