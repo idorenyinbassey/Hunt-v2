@@ -40,11 +40,13 @@ from provider_adapter import adapter_for_config
 from provider_policy import ProviderPolicyError
 from cloud_transfer import build_cloud_evidence, confirm_cloud_transfer
 from provider_manager import build_provider_inventory, render_provider_inventory
+from provider_secrets import (ProviderSecretError, read_provider_secret, write_provider_secret, clear_provider_secret)
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
 CONFIG = AI_DIR / "provider.json"
 KEY_FILE = AI_DIR / "provider.key"  # legacy key file; never used with new config
+SECRET_FILE = AI_DIR / "provider.secret"
 PLANS = AI_DIR / "plans"
 AUDIT = AI_DIR / "audit.jsonl"
 ALLOWED_MODULES = {"xsstrike", "dalfox", "sstimap"}
@@ -392,9 +394,17 @@ def load_config():
         adapter_for_config(cfg)
     except ValueError as exc:
         raise SystemExit("Provider configuration is unsupported: " + str(exc)) from exc
-    if "api_key" not in cfg and KEY_FILE.exists():
+    if KEY_FILE.exists() or KEY_FILE.is_symlink():
         raise SystemExit("Legacy split provider credentials detected. Reconfigure HUNT AI before using it.")
-    return cfg, cfg.get("api_key", "")
+    if "api_key" in cfg and (SECRET_FILE.exists() or SECRET_FILE.is_symlink()):
+        raise SystemExit("Both legacy inline and separate provider credentials exist. Resolve the duplicate safely before use.")
+    try:
+        api_key = cfg.get("api_key", "") if "api_key" in cfg else (
+            read_provider_secret(SECRET_FILE) if SECRET_FILE.exists() or SECRET_FILE.is_symlink() else ""
+        )
+    except ProviderSecretError as exc:
+        raise SystemExit("Provider credential storage is unsafe: " + str(exc)) from exc
+    return cfg, api_key
 
 
 def configure():
@@ -424,8 +434,12 @@ def configure():
         try:
             os.fchmod(fd, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump({"base_url": base, "model": model, "api_key": key}, stream, indent=2)
+                json.dump({"base_url": base, "model": model}, stream, indent=2)
                 stream.write("\n")
+            if key:
+                write_provider_secret(SECRET_FILE, key)
+            else:
+                clear_provider_secret(SECRET_FILE)
             os.replace(tmp_name, CONFIG)
             if KEY_FILE.exists():
                 KEY_FILE.unlink()
@@ -1145,8 +1159,48 @@ def release_readiness_v15():
 
 def provider_manager_v1():
     """Show a local, read-only provider catalog and safe config summary."""
-    inventory = build_provider_inventory(CONFIG)
+    inventory = build_provider_inventory(CONFIG, SECRET_FILE)
     print(render_provider_inventory(inventory))
+
+
+def provider_key_set():
+    """Set a provider API key without exposing it in argv or terminal output."""
+    if AI_DIR.is_symlink() or CONFIG.is_symlink() or not CONFIG.is_file():
+        raise SystemExit("Configure a safe provider before storing its API key.")
+    if CONFIG.stat().st_mode & 0o077:
+        raise SystemExit("Provider configuration permissions are too open.")
+    try:
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+        if not isinstance(cfg, dict) or cfg.get("mode", "local") != "local":
+            raise SystemExit("Provider key management is staged for local profiles only; cloud setup remains disabled.")
+        base = urlparse(str(cfg.get("base_url", "")))
+        if base.hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise SystemExit("Provider key management is staged for loopback providers only.")
+        if "api_key" in cfg:
+            raise SystemExit("Legacy inline API key detected. Run configure to migrate it into the private secret file.")
+        key = getpass.getpass("Provider API key (input hidden): ").strip()
+        if not key:
+            raise SystemExit("Empty API key rejected; no changes made.")
+        write_provider_secret(SECRET_FILE, key)
+    except (OSError, ValueError, ProviderSecretError) as exc:
+        raise SystemExit("Could not store provider API key safely: " + str(exc)) from exc
+    print("Provider API key stored in the private credential file.")
+    print("Note: file permissions restrict access; the key is not encrypted at rest.")
+    audit("provider_secret_updated")
+
+
+def provider_key_clear():
+    """Clear the separate provider API key after explicit interactive confirmation."""
+    answer = input("Type CLEAR to remove the stored provider API key: ").strip()
+    if answer != "CLEAR":
+        print("Cancelled; provider API key was not changed.")
+        return
+    try:
+        clear_provider_secret(SECRET_FILE)
+    except ProviderSecretError as exc:
+        raise SystemExit("Could not clear provider API key safely: " + str(exc)) from exc
+    print("Provider API key file cleared.")
+    audit("provider_secret_cleared")
 
 
 def list_workspaces_v8():
@@ -1173,12 +1227,16 @@ def inspect_workspace_v8(label, selected_host=None):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh provider-manager-v1\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh release-readiness-v15\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh provider-manager-v1\n  bash ai/hunt-ai.sh provider-key-set\n  bash ai/hunt-ai.sh provider-key-clear\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh release-readiness-v15\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
     elif args[0] == "provider-manager-v1" and len(args) == 1:
         provider_manager_v1()
+    elif args[0] == "provider-key-set" and len(args) == 1:
+        provider_key_set()
+    elif args[0] == "provider-key-clear" and len(args) == 1:
+        provider_key_clear()
     elif args[0] == "analyze" and len(args) == 3:
         analyze_workspace(args[1], args[2])
     elif args[0] == "analyze-v2" and len(args) == 3:
