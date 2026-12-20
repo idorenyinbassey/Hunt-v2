@@ -159,6 +159,37 @@ if compgen -G "$TEST_ROOT/private/ai/provider-vault.*.tmp" >/dev/null; then
 fi
 echo "PASS: failed atomic rename preserves the old vault and cleans temporary files"
 
+# Interrupt after ciphertext generation but before atomic replacement. The
+# finally cleanup must remove the temporary ciphertext and release the lock.
+BEFORE_INTERRUPT="$(sha256sum "$VAULT")"
+if expect -c '
+  set timeout 45
+  spawn python3 -c {import importlib.util,os,sys; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.os.replace=lambda *a,**kw: (_ for _ in ()).throw(KeyboardInterrupt()); 
+try: m.set_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible","interrupt-test-key")
+except KeyboardInterrupt: print("INTERRUPTED"); sys.exit(130)}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect -re "(?i).*confirm passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$TEST_ROOT/interrupt.log" 2>&1; then
+  echo "FAIL: simulated interruption did not interrupt the vault write"
+  exit 1
+fi
+grep -q "INTERRUPTED" "$TEST_ROOT/interrupt.log"
+AFTER_INTERRUPT="$(sha256sum "$VAULT")"
+[ "$BEFORE_INTERRUPT" = "$AFTER_INTERRUPT" ]
+if compgen -G "$TEST_ROOT/private/ai/provider-vault.*.tmp" >/dev/null; then
+  echo "FAIL: temporary vault file remained after interruption"
+  exit 1
+fi
+echo "PASS: interrupted vault write preserves the prior ciphertext and cleans temporary files"
+
+
 
 
 # Tampering must fail authenticated decryption.
