@@ -105,8 +105,9 @@ def confirm_cloud_transfer(config, evidence, input_fn=None, output_fn=None):
     output_fn("The following minimized evidence will leave this device:")
     rendered = json.dumps(evidence, ensure_ascii=True, indent=2, sort_keys=True)
     output_fn(rendered)
-    output_fn("No API key, cookie, token, credential, session label, encrypted session,")
-    output_fn("raw URL, URL path, query value, local filesystem path, or scope file is included.")
+    output_fn("No target API keys, cookies, tokens, passwords, session labels, or encrypted session contents are included in the evidence.")
+    output_fn("The configured provider API key, if any, is sent only in the HTTPS Authorization header for provider authentication; it is not in the evidence body.")
+    output_fn("No raw URL, URL path, query value, local filesystem path, or scope file is included.")
     output_fn("Cloud provider retention and training policies are controlled by that provider.")
     if input_fn("Type SEND to transmit this exact preview, or anything else to cancel: ").strip() != "SEND":
         raise SystemExit("Cloud transfer cancelled; no provider request was sent.")
