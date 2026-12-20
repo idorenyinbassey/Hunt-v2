@@ -532,8 +532,10 @@ wrong passphrase, or decryption failure blocks the provider request; HUNT
 never falls back to plaintext.
 
 Threat-model limits: a strong unique passphrase is essential because an
-attacker with a copy of the ciphertext can attempt offline guesses. Device
-compromise while the vault is unlocked, malware with access to the HUNT
+attacker with a copy of the ciphertext can attempt offline guesses.
+There is no meaningful offline lockout: an attacker can copy the ciphertext
+and bypass any on-device retry counter. Use a strong, unique passphrase.
+Device compromise while the vault is unlocked, malware with access to the HUNT
 process, terminal capture, memory inspection, or insecure backups can expose
 credentials. Android/device encryption and a strong device lock remain
 recommended. Cloud providers remain catalog-only and all deterministic
