@@ -93,6 +93,7 @@ with tempfile.TemporaryDirectory() as temp:
     config["cloud_opt_in"] = False
     config_path.write_text(json.dumps(config), encoding="utf-8")
     config_path.chmod(0o600)
+    assert module.build_provider_inventory(config_path, None, vault_path)["configuration"]["status"] == "blocked"
     cloud = module.build_provider_inventory(config_path)["configuration"]
     assert cloud["status"] == "configured"
     assert cloud["mode"] == "cloud"
