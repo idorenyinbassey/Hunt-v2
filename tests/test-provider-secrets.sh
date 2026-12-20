@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert stat.S_IMODE(secret_path.stat().st_mode) == 0o600
     assert stat.S_IMODE(secret_path.parent.stat().st_mode) == 0o700
     assert module.provider_secret_configured(secret_path)
-    for invalid in ("", "  ", "line1\\nline2", "nul\\x00byte", "x" * 8193):
+    for invalid in ("", "  ", "line1\nline2", "nul\x00byte", "x" * 8193):
         try:
             module.write_provider_secret(secret_path, invalid)
         except module.ProviderSecretError:
