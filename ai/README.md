@@ -471,17 +471,16 @@ See [AI hardware, deployment modes and provider policy](../docs/AI_PROVIDERS_AND
 Regardless of provider, model output remains advisory. Scope, written-authorization responsibility, STOP, session binding, fixed arguments, module allowlists, audit records, and explicit operator approval remain deterministic HUNT controls.
 
 
-## Provider Manager V2 — private API-key file
+## Provider Manager V2 — legacy private API-key file
 
-The provider manager can isolate an API key from provider metadata:
-
-    bash ai/hunt-ai.sh provider-key-set
-    bash ai/hunt-ai.sh provider-key-clear
-    bash ai/hunt-ai.sh provider-manager-v1
-
-provider-key-set reads the key with hidden terminal input; never put keys in command arguments, shell history, environment dumps, tickets, or reports. provider-key-clear requires typing CLEAR. The key is stored separately in private/ai/provider.secret with mode 0600, while its directory is mode 0700. HUNT refuses symlinks, permissive files, malformed values, and ambiguous inline-plus-separate credentials. Provider requests load the separate secret only inside the controller; inventory never displays it. Existing configurations with an inline key are migrated by running configure again.
-
-Important limitation: this V2 secret file is permission-restricted but is not encrypted at rest. Protect the device account and use Android/device-level encryption. Cloud providers remain catalog-only; this does not enable cloud configuration, provider selection, or cloud requests. A future encrypted vault and cloud adapter rollout remain separate work.
+V2 introduced the permission-restricted `private/ai/provider.secret` file
+(mode 0600 in a mode-0700 directory). This historical format is not encrypted
+at rest and is retained only for explicit migration compatibility. New keys
+must use the V3 encrypted vault below. Do not use the legacy
+`provider-key-set` workflow for new credential storage; it is now a deprecated
+alias for the encrypted-vault command. Existing V2 files can be migrated with
+`provider-vault-import-legacy` after reviewing the source and confirming
+`MIGRATE`.
 
 ## Provider Manager V3 — age-encrypted credential vault
 
