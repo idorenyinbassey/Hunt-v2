@@ -300,4 +300,30 @@ print("PASS: symlinked parent directories are rejected")
 PY
 
 
+
+# Explicit legacy migration requires MIGRATE, encrypts first, and removes the
+# old plaintext file only after the encrypted vault has been saved.
+rm -f "$VAULT"
+expect -c '
+  set timeout 45
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("huntai",os.environ["HUNT_AI_CONTROLLER"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.provider_vault_import_legacy()}
+  expect -re "Type MIGRATE"
+  send "MIGRATE\r"
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect -re "(?i).*confirm passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$TEST_ROOT/migration.log" 2>&1
+[ -f "$VAULT" ]
+[ ! -e "$TEST_ROOT/private/ai/provider.secret" ]
+[ "$(stat -c '%a' "$VAULT")" = "600" ]
+if grep -q "legacy-plaintext-key" "$VAULT"; then
+  echo "FAIL: migrated plaintext credential appears in ciphertext"
+  exit 1
+fi
+echo "PASS: explicit legacy migration encrypts before removing plaintext"
+
 echo "HUNT AI encrypted provider vault tests passed"
