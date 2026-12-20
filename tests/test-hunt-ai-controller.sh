@@ -36,6 +36,15 @@ else:
     raise AssertionError("no-key configure silently retained an encrypted API key")
 module._ensure_no_stale_vault_for_no_key("replacement-key")
 module.VAULT_FILE.unlink()
+module.SECRET_FILE.write_text("legacy-plaintext-placeholder", encoding="utf-8")
+module.SECRET_FILE.chmod(0o600)
+try:
+    module._ensure_no_stale_vault_for_no_key("")
+except SystemExit as exc:
+    assert "provider-key-clear" in str(exc)
+else:
+    raise AssertionError("no-key configure silently retained a legacy plaintext key")
+module.SECRET_FILE.unlink()
 module.CONFIG.write_text('{"base_url":"http://127.0.0.1:11434/v1","model":"test-model","api_key":"test-key"}', encoding="utf-8")
 module.CONFIG.chmod(0o600)
 try:
