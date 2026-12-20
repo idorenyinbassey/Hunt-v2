@@ -106,28 +106,6 @@ if expect -c '
 fi
 echo "PASS: tampered ciphertext is rejected"
 
-# Symlinked vaults and unsafe permissions are rejected before age is invoked.
-cp "$TEST_ROOT/good.age" "$VAULT"
-OUTSIDE="$TEST_ROOT/outside.age"
-cp "$VAULT" "$OUTSIDE"
-rm "$VAULT"
-ln -s "$OUTSIDE" "$VAULT"
-python3 - "$ROOT" "$VAULT" <<'PY'
-import importlib.util,pathlib,sys
-root=pathlib.Path(sys.argv[1]); p=pathlib.Path(sys.argv[2])
-s=importlib.util.spec_from_file_location("v",root/"ai"/"provider_vault.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m)
-try: m.vault_status(p)
-except m.ProviderVaultError: pass
-else: raise AssertionError("symlinked vault accepted")
-p.unlink(); p.write_bytes(pathlib.Path(str(p)+".missing").read_bytes() if pathlib.Path(str(p)+".missing").exists() else b"x")
-p.chmod(0o644)
-try: m.vault_status(p)
-except m.ProviderVaultError: pass
-else: raise AssertionError("permissive vault accepted")
-print("PASS: symlink and permissive vault files are rejected")
-PY
-
-
 # Credential rotation decrypts the old vault, atomically replaces it, and
 # removal deletes the encrypted vault only after a successful unlock.
 export HUNT_VAULT_TEST_NEW_SECRET="rotated-vault-test-key"
@@ -167,5 +145,27 @@ expect -c '
 ' >"$TEST_ROOT/remove.log" 2>&1
 [ ! -e "$VAULT" ]
 echo "PASS: credential deletion removes the encrypted vault after unlock"
+
+# Symlinked vaults and unsafe permissions are rejected before age is invoked.
+cp "$TEST_ROOT/good.age" "$VAULT"
+OUTSIDE="$TEST_ROOT/outside.age"
+cp "$VAULT" "$OUTSIDE"
+rm "$VAULT"
+ln -s "$OUTSIDE" "$VAULT"
+python3 - "$ROOT" "$VAULT" <<'PY'
+import importlib.util,pathlib,sys
+root=pathlib.Path(sys.argv[1]); p=pathlib.Path(sys.argv[2])
+s=importlib.util.spec_from_file_location("v",root/"ai"/"provider_vault.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m)
+try: m.vault_status(p)
+except m.ProviderVaultError: pass
+else: raise AssertionError("symlinked vault accepted")
+p.unlink(); p.write_bytes(pathlib.Path(str(p)+".missing").read_bytes() if pathlib.Path(str(p)+".missing").exists() else b"x")
+p.chmod(0o644)
+try: m.vault_status(p)
+except m.ProviderVaultError: pass
+else: raise AssertionError("permissive vault accepted")
+print("PASS: symlink and permissive vault files are rejected")
+PY
+
 
 echo "HUNT AI encrypted provider vault tests passed"
