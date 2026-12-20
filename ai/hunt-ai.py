@@ -35,6 +35,7 @@ from intelligence_v11 import build_report_v11, render_markdown_v11, save_report_
 from intelligence_v12 import build_report_v12, render_markdown_v12, save_report_v12
 from intelligence_v13 import build_report_v13, render_markdown_v13, save_report_v13, record_case_event_v13
 from workspace_hub_v14 import build_workspace_hub_v14, render_workspace_hub_v14, save_workspace_hub_v14
+from release_readiness_v15 import build_release_readiness_v15, render_release_readiness_v15, save_release_readiness_v15
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -1102,6 +1103,18 @@ def workspace_hub_v14(label, target):
     print("Saved V14 workspace hub:")
     for path in written:
         print(" -", path.relative_to(ROOT))
+
+
+def release_readiness_v15():
+    """Run a local static architecture and release-readiness audit."""
+    report = build_release_readiness_v15(ROOT)
+    written = save_release_readiness_v15(ROOT, report)
+    print(render_release_readiness_v15(report))
+    print("Saved V15 release-readiness reports:")
+    for path in written:
+        print(" -", path.relative_to(ROOT))
+    if report["readiness_state"] == "blocked":
+        raise SystemExit("V15 static architecture audit is blocked; review failed checks.")
 
 
 def list_workspaces_v8():
