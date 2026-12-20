@@ -63,10 +63,12 @@ with tempfile.TemporaryDirectory() as temp:
     assert vault_inventory["configuration"]["credential_storage"] == "age_encrypted_vault"
     assert vault_inventory["configuration"]["vault_locked"] is True
     assert "TEST-CIPHERTEXT" not in module.render_provider_inventory(vault_inventory)
+    write_provider_secret(secret_path, "SEPARATE_SECRET_NEVER_RENDER")
     config["api_key"] = "inline-secret"
     config_path.write_text(json.dumps(config), encoding="utf-8")
     config_path.chmod(0o600)
     assert module.build_provider_inventory(config_path, secret_path)["configuration"]["status"] == "blocked"
+    secret_path.unlink()
     config.pop("api_key")
     assert "Credentials displayed: **No**" in rendered
     assert "Network checks: **No**" in rendered
