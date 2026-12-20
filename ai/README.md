@@ -185,7 +185,11 @@ authorization decision and does not authorize active testing.
 
 V8 discovers workspace directories under targets/, reports the presence and
 line counts of expected recon files, and summarizes valid HTTP URL counts,
-query-URL counts, and hostname counts. Reports intentionally omit raw URL
+query-URL counts, and hostname counts. For `httpx_full.txt`, V8 extracts the leading URL
+token from standard httpx output lines and ignores trailing status/title/
+technology metadata. URL-oriented files also receive a content state:
+`populated`, `empty`, or `unparseable`; this describes local file parsing,
+not target health or vulnerability status. Reports intentionally omit raw URL
 paths and query values. Workspace labels are treated as local directory names,
 not proof of ownership or permission.
 
