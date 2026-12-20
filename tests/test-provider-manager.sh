@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+python3 - "$ROOT" <<'PY'
+import importlib.util
+import json
+import os
+import pathlib
+import stat
+import sys
+import tempfile
+
+root = pathlib.Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location("provider_manager_test", root / "ai" / "provider_manager.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+with tempfile.TemporaryDirectory() as temp:
+    base = pathlib.Path(temp)
+    config_path = base / "private" / "ai" / "provider.json"
+    config_path.parent.mkdir(parents=True)
+    missing = module.build_provider_inventory(config_path)
+    assert missing["configuration"]["status"] == "not_configured"
+    assert missing["network_checks_performed"] is False
+    assert {x["id"] for x in missing["catalog"]} >= {
+        "ollama", "gemini", "groq", "openrouter", "cloudflare_workers_ai", "cerebras"
+    }
+    assert all(x["status"] == "catalog_only" for x in missing["catalog"] if x["mode"] == "cloud")
+
+    config = {
+        "base_url": "http://127.0.0.1:11434/v1",
+        "model": "qwen2.5:1.5b",
+        "api_key": "DO_NOT_DISPLAY_THIS_SECRET",
+    }
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    config_path.chmod(0o600)
+    inventory = module.build_provider_inventory(config_path)
+    active = inventory["configuration"]
+    assert active["status"] == "configured"
+    assert active["provider_id"] == "ollama"
+    assert active["mode"] == "local"
+    assert active["model"] == "qwen2.5:1.5b"
+    assert active["api_key_configured"] is True
+    rendered = module.render_provider_inventory(inventory)
+    assert "DO_NOT_DISPLAY_THIS_SECRET" not in rendered
+    assert "Credentials displayed: **No**" in rendered
+    assert "Network checks: **No**" in rendered
+
+    config["mode"] = "local"
+    config["base_url"] = "https://remote.example/v1"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    config_path.chmod(0o600)
+    assert module.build_provider_inventory(config_path)["configuration"]["status"] == "blocked"
+
+    config["mode"] = "cloud"
+    config["base_url"] = "https://remote.example/v1"
+    config["cloud_opt_in"] = False
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    config_path.chmod(0o600)
+    cloud = module.build_provider_inventory(config_path)["configuration"]
+    assert cloud["status"] == "configured"
+    assert cloud["mode"] == "cloud"
+    assert cloud["cloud_opt_in"] is False
+
+    config_path.chmod(0o644)
+    assert module.build_provider_inventory(config_path)["configuration"]["status"] == "blocked"
+    config_path.chmod(0o600)
+    config_path.unlink()
+    config_path.symlink_to(base / "outside.json")
+    assert module.build_provider_inventory(config_path)["configuration"]["status"] == "blocked"
+
+print("HUNT AI Provider Manager V1 tests passed")
+PY
