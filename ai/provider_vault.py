@@ -134,7 +134,7 @@ def _decode_vault(raw):
 
 def _decrypt(path):
     age = _trusted_age()
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = None
     try:
         fd = os.open(str(path), flags)
