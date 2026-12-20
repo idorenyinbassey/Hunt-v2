@@ -417,3 +417,30 @@ proof that its contents are true. Authorization remains not assessed.
 Rerun the hub after generating missing upstream reports to refresh the local
 status snapshot. V14 is an integration layer over V1–V13, not a replacement
 for their individual review steps or the explicit execution approval boundary.
+
+## HUNT AI V15 — final architecture and release-readiness audit
+
+Run the local static architecture audit:
+
+    bash ai/hunt-ai.sh release-readiness-v15
+
+V15 checks that the V1–V14 implementation files and individual regression
+tests exist, that the V1–V14 tests are registered in the offline suite, and
+that key CLI/menu integration and safety-boundary markers remain present.
+It writes a JSON and Markdown report under
+`reports/hunt-ai-release-readiness-v15/`. The HUNT AI menu exposes it as
+option 17.
+
+A clean static audit reports
+`static_checks_passed_operator_review_required`, not a release certification.
+Missing or unsafe source files, absent routes, missing tests, or missing
+boundary markers block the audit. Static marker checks are regression
+tripwires only; they do not prove runtime security or replace code review.
+
+V15 does not contact targets, invoke Ollama, launch scanners, create plans,
+or grant approvals. Authorization remains `not_assessed`. The audit does
+not run the regression suite, verify GitHub Actions, or inspect the Termux
+device. Release readiness still requires the complete offline test suite,
+green CI for the exact reviewed commit, operator review, and post-merge
+Termux verification.
+
