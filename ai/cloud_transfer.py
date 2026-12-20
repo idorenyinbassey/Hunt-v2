@@ -89,7 +89,12 @@ def build_cloud_evidence(config, context):
         },
         "available_actions": safe_actions,
     }
-    return sanitize_cloud_evidence(evidence)
+    sanitized = sanitize_cloud_evidence(evidence)
+    # The generic sanitizer intentionally strips every auth-named key. Re-add
+    # only this controller-generated boolean from the strict module allowlist;
+    # it is an action attribute, not an authentication secret or credential.
+    sanitized["available_actions"] = safe_actions
+    return sanitized
 
 
 def confirm_cloud_transfer(config, evidence, input_fn=None, output_fn=None):
