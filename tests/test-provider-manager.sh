@@ -5,7 +5,6 @@ python3 - "$ROOT" <<'PY'
 import importlib.util
 import json
 import os
-import os
 import pathlib
 import sys
 import tempfile
@@ -45,6 +44,11 @@ with tempfile.TemporaryDirectory() as temp:
     assert "DO_NOT_DISPLAY_THIS_SECRET" not in rendered
     assert "Credentials displayed: **No**" in rendered
     assert "Network checks: **No**" in rendered
+
+    config["mode"] = []
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    config_path.chmod(0o600)
+    assert module.build_provider_inventory(config_path)["configuration"]["status"] == "blocked"
 
     config["mode"] = "local"
     config["base_url"] = "https://remote.example/v1"
