@@ -21,12 +21,20 @@ module.AUDIT = module.AI_DIR / "audit.jsonl"
 module.CONFIG = module.AI_DIR / "provider.json"
 module.KEY_FILE = module.AI_DIR / "provider.key"
 module.AI_DIR.mkdir(parents=True)
-module.CONFIG.write_text('{"base_url":"https://api.example.test/v1","model":"test-model","api_key":"test-key"}', encoding="utf-8")
+module.CONFIG.write_text('{"base_url":"http://127.0.0.1:11434/v1","model":"test-model"}', encoding="utf-8")
 module.CONFIG.chmod(0o600)
 assert module.load_config() == (
-    {"base_url": "https://api.example.test/v1", "model": "test-model", "api_key": "test-key"},
-    "test-key",
+    {"base_url":"http://127.0.0.1:11434/v1","model":"test-model"},
+    "",
 )
+module.CONFIG.write_text('{"base_url":"http://127.0.0.1:11434/v1","model":"test-model","api_key":"test-key"}', encoding="utf-8")
+module.CONFIG.chmod(0o600)
+try:
+    module.load_config()
+except SystemExit as exc:
+    assert "Legacy inline provider key is not used" in str(exc)
+else:
+    raise AssertionError("plaintext inline provider key was accepted")
 module.CONFIG.write_text('{"base_url":[],"model":"test-model","api_key":"test-key"}', encoding="utf-8")
 module.CONFIG.chmod(0o600)
 try:
