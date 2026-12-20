@@ -130,7 +130,7 @@ def _classify_config(config):
     }
 
 
-def build_provider_inventory(config_path, secret_path=None):
+def build_provider_inventory(config_path, secret_path=None, vault_path=None):
     """Return a safe provider catalog and configuration summary; no network I/O."""
     path = Path(config_path)
     parent = path.parent
@@ -157,11 +157,26 @@ def build_provider_inventory(config_path, secret_path=None):
             raise ProviderManagerError("provider configuration exceeds the size limit")
         config = json.loads(path.read_text(encoding="utf-8"))
         summary = _classify_config(config)
-        if secret_path is not None:
-            secret_configured = provider_secret_configured(secret_path)
-            if "api_key" in config and secret_configured:
-                raise ProviderManagerError("both inline and separate provider credentials exist")
-            summary["api_key_configured"] = bool(config.get("api_key")) or secret_configured
+        secret_configured = provider_secret_configured(secret_path) if secret_path is not None else False
+        vault_configured = False
+        if vault_path is not None:
+            vault = Path(vault_path)
+            if vault.is_symlink() or vault.parent.is_symlink():
+                raise ProviderManagerError("encrypted provider vault path must not contain symlinks")
+            if vault.exists():
+                info = vault.lstat()
+                if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size <= 0 or info.st_size > 64 * 1024:
+                    raise ProviderManagerError("encrypted provider vault file type, permissions, or size are unsafe")
+                vault_configured = True
+        if sum((bool(config.get("api_key")), secret_configured, vault_configured)) > 1:
+            raise ProviderManagerError("multiple provider credential stores exist; resolve the conflict")
+        summary["api_key_configured"] = bool(config.get("api_key")) or secret_configured or vault_configured
+        summary["credential_storage"] = (
+            "age_encrypted_vault" if vault_configured else
+            "legacy_permission_restricted" if secret_configured else
+            "inline_legacy" if config.get("api_key") else "none"
+        )
+        summary["vault_locked"] = True
         result["configuration"] = {
             "status": "configured",
             **summary,
@@ -198,6 +213,8 @@ def render_provider_inventory(inventory):
             ("endpoint_host", "Endpoint host"),
             ("endpoint_path", "Endpoint path"),
             ("api_key_configured", "API key configured"),
+            ("credential_storage", "Credential storage"),
+            ("vault_locked", "Vault locked"),
             ("cloud_opt_in", "Cloud opt-in recorded"),
             ("consent_version_current", "Cloud consent version current"),
         ):
