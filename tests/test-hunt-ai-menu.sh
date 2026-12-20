@@ -56,4 +56,4 @@ output="$(printf '15\n1\napp.example.com\nupdate\n0123456789abcdef\nopen\nanalys
 grep -q 'ai/hunt-ai.sh> <case-update-v13> <workspace-label> <app.example.com> <0123456789abcdef> <open> <analyst> <Initial review>' <<<"$output"
 output="$(printf '16\n1\napp.example.com\n' | ai_menu)"
 grep -q 'ai/hunt-ai.sh> <workspace-hub-v14> <workspace-label> <app.example.com>' <<<"$output"
-echo "PASS: HUNT AI menu exposes, selects, and routes V4-V14 analyst workflows"
+echo "PASS: HUNT AI menu exposes, selects, and routes V4-V15 analyst workflows"
