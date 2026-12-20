@@ -43,6 +43,8 @@ expect -c '
   expect -re "(?i).*confirm passphrase.*:"
   send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
   expect eof
+  set result [wait]
+  exit [lindex $result 3]
 ' >"$TEST_ROOT/create.log" 2>&1
 VAULT="$TEST_ROOT/private/ai/provider-vault.age"
 [ -f "$VAULT" ]
@@ -61,6 +63,8 @@ expect -c '
   expect -re "(?i).*passphrase.*:"
   send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
   expect eof
+  set result [wait]
+  exit [lindex $result 3]
 ' >"$TEST_ROOT/read.log" 2>&1
 grep -q "VAULT_TEST_VALUE=$HUNT_VAULT_TEST_SECRET" "$TEST_ROOT/read.log"
 echo "PASS: correct passphrase decrypts the provider-bound credential"
@@ -73,6 +77,8 @@ if expect -c '
   expect -re "(?i).*passphrase.*:"
   send "$env(HUNT_VAULT_TEST_WRONG)\r"
   expect eof
+  set result [wait]
+  exit [lindex $result 3]
 ' >"$TEST_ROOT/wrong.log" 2>&1; then
   echo "FAIL: wrong passphrase was accepted"
   exit 1
@@ -92,6 +98,8 @@ if expect -c '
   expect -re "(?i).*passphrase.*:"
   send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
   expect eof
+  set result [wait]
+  exit [lindex $result 3]
 ' >"$TEST_ROOT/tamper.log" 2>&1; then
   echo "FAIL: tampered ciphertext was accepted"
   exit 1
@@ -118,5 +126,46 @@ except m.ProviderVaultError: pass
 else: raise AssertionError("permissive vault accepted")
 print("PASS: symlink and permissive vault files are rejected")
 PY
+
+
+# Credential rotation decrypts the old vault, atomically replaces it, and
+# removal deletes the encrypted vault only after a successful unlock.
+export HUNT_VAULT_TEST_NEW_SECRET="rotated-vault-test-key"
+expect -c '
+  set timeout 45
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.set_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible",os.environ["HUNT_VAULT_TEST_NEW_SECRET"])}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect -re "(?i).*confirm passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$TEST_ROOT/rotate.log" 2>&1
+expect -c '
+  set timeout 30
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print("ROTATED="+m.get_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible"))}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$TEST_ROOT/rotated-read.log" 2>&1
+grep -q "ROTATED=$HUNT_VAULT_TEST_NEW_SECRET" "$TEST_ROOT/rotated-read.log"
+echo "PASS: credential rotation atomically replaces the encrypted value"
+
+expect -c '
+  set timeout 30
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.remove_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible")}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+  set result [wait]
+  exit [lindex $result 3]
+' >"$TEST_ROOT/remove.log" 2>&1
+[ ! -e "$VAULT" ]
+echo "PASS: credential deletion removes the encrypted vault after unlock"
 
 echo "HUNT AI encrypted provider vault tests passed"
