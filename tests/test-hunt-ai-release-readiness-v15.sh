@@ -8,7 +8,7 @@ import pathlib, shutil, sys
 source=pathlib.Path(sys.argv[1])
 tmp=pathlib.Path(sys.argv[2])
 sys.path.insert(0, str(source/"ai"))
-from release_readiness_v15 import build_release_readiness_v15, render_release_readiness_v15, save_release_readiness_v15
+from release_readiness_v15 import REQUIRED_FILES, VERSION_TESTS, build_release_readiness_v15, render_release_readiness_v15, save_release_readiness_v15
 report=build_release_readiness_v15(source)
 assert report["schema_version"] == 15
 assert report["summary"]["failed"] == 0, [c for c in report["checks"] if c["status"] != "pass"]
@@ -35,7 +35,12 @@ except ValueError:
     pass
 # Fail closed when an expected component is absent or replaced with a symlink.
 fixture=tmp/"fixture"
-shutil.copytree(source, fixture, ignore=shutil.ignore_patterns(".git", "__pycache__", "reports", "runs", "targets", "private"))
+fixture.mkdir()
+for relative in REQUIRED_FILES + VERSION_TESTS:
+    src=source/relative
+    dst=fixture/relative
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
 (fixture/"ai"/"intelligence_v8.py").write_text("# intentionally absent V8 component\n")
 # V8 is workspace_v8.py; remove the actual expected component.
 (fixture/"ai"/"workspace_v8.py").unlink()
