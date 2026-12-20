@@ -522,8 +522,9 @@ The command requires typing `MIGRATE`, encrypts the key first, and only then
 removes the legacy file. Deleting a file does not guarantee physical erasure
 from flash storage, snapshots, or backups. Do not use this migration command
 if the source file is not the intended provider key. The older
-`provider-key-set` and `provider-key-clear` commands are retained as
-deprecated aliases to the encrypted-vault operations.
+`provider-key-set` command is retained as a deprecated alias for encrypted
+storage. `provider-key-clear` removes a legacy plaintext file when one exists;
+otherwise it delegates to the encrypted-vault clear operation.
 
 The currently configured local provider is the only profile eligible for
 credential management. Cloud provider setup, cloud key selection, cloud
