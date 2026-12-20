@@ -19,7 +19,7 @@ REQUIRED_FILES = [
 VERSION_TESTS = [f"tests/test-hunt-ai-intelligence-v{i}.sh" for i in range(1, 15)]
 BOUNDARY_MARKERS = {
     "AI controller": ("ai/hunt-ai.py", ("ALLOWED_MODULES", "trusted_bash_path", "configured_stop_file", '"APPROVE"')),
-    "V12 non-executable preflight": ("ai/intelligence_v12.py", ('"plan_is_executable": False', '"approval_granted": False', '"target_requests": False')),
+    "V12 non-executable preflight": ("ai/intelligence_v12.py", ('"execution_started": False', '"approval_granted": False', '"target_requests": False')),
     "V14 read-only hub": ("ai/workspace_hub_v14.py", ('"authorization_status": "not_assessed"', '"active_testing_permitted": False', '"target_requests": False')),
 }
 ROUTES = {
