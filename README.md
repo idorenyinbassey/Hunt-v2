@@ -976,3 +976,6 @@ For commands, output locations, limitations and the full V1–V15 workflow,
 see [HUNT AI documentation](ai/README.md). For V15's release gates and
 interpretation, see [Release Readiness V15](docs/RELEASE_READINESS_V15.md).
 
+## AI deployment, hardware and provider policy
+
+HUNT V2 is experimental. Local inference is not a requirement for the deterministic toolkit workflows, and cloud-provider integration is being developed in stages. See [AI hardware, deployment modes and provider policy](docs/AI_PROVIDERS_AND_HARDWARE.md) for indicative hardware profiles, current implementation limits, free/freemium cloud-provider candidates, privacy requirements, and integration test gates. Hardware figures are planning estimates, not validated minimum specifications.
