@@ -289,6 +289,7 @@ ai_menu() {
   echo "14) Build execution preflight and approval packet (V12, non-executable)"
   echo "15) Manage case remediation lifecycle and generate report (V13, local-only)"
   echo "16) Open integrated workspace workflow hub (V14, local-only)"
+  echo "17) Run final architecture and release-readiness audit (V15, local-only)"
   read -r -p "Choice: " ai_choice
   case "$ai_choice" in
     1)
