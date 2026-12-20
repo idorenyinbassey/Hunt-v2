@@ -14,7 +14,7 @@ The intended provider-neutral design has three operator-selected modes:
 
 The same deterministic HUNT controls apply in every mode. Scope validation, written-authorization responsibility, STOP handling, session binding, fixed argument construction, module allowlists, rate limits, audit records, and explicit operator approval remain local HUNT responsibilities. An LLM is advisory and untrusted; it cannot grant authorization, approve an action, override STOP, select arbitrary commands, or weaken a deterministic check.
 
-**Current implementation status:** HUNT documents an Ollama-compatible provider configuration and provider-backed constrained planning/commentary. The provider manager, cloud-mode consent flow, provider-specific adapters, quota controls, and comprehensive cloud-data policy described as intended architecture are not yet a claim of implemented functionality. Do not assume that a provider can be selected safely merely because it exposes an OpenAI-compatible API.
+**Current implementation status:** HUNT has a read-only Provider Manager V1 catalog and local configuration inventory. The existing Ollama-compatible provider path remains the only supported configured provider. Cloud-mode consent and minimized transfer gates are implemented in the controller, but cloud provider setup, secure multi-provider key management, provider-specific adapters, quota controls, and provider health checks are not enabled. Do not assume that a provider can be selected safely merely because it exposes an OpenAI-compatible API.
 
 ## 2. Hardware guidance
 
@@ -72,15 +72,32 @@ Before cloud inference is enabled as a supported HUNT feature, the implementatio
 
 The existing documented provider workflow already describes minimized provider context and excludes raw URLs and session contents. However, the current provider path must not be assumed to satisfy the complete cloud-mode consent, adapter, quota, and provider-specific privacy requirements above. Until those controls are implemented and tested, use local inference or disable provider-backed features when the data disclosure is not acceptable.
 
-## 5. Provider integration and test gates
+## 5. Provider Manager V1 and integration/test gates
+
+Run the read-only provider inventory:
+
+    bash ai/hunt-ai.sh provider-manager-v1
+
+V1 lists the built-in provider catalog and summarizes the currently configured
+provider without displaying API keys. It validates local configuration file
+permissions and endpoint/mode consistency. It performs no network checks,
+changes no settings, and does not test whether an endpoint or model is online.
+Ollama remains the only supported configured provider. Gemini, Groq, OpenRouter,
+Cloudflare Workers AI, and Cerebras are catalog-only entries; they cannot be
+selected or configured in V1. Cloud inference remains unavailable through the
+provider manager until secure credential storage and provider-specific setup
+are implemented and tested.
+
+Cloud support should be delivered incrementally, not as one large provider switch.
 
 Cloud support should be delivered incrementally, not as one large provider switch. The intended sequence is:
 
 1. Document hardware, experimental status, deployment modes and privacy policy.
-2. Introduce a provider-neutral adapter/registry while retaining the current Ollama path.
-3. Add one provider adapter at a time, beginning with providers whose API and model capabilities can be tested reliably.
-4. Add capability checks, provider health checks, model evaluation, quota/error handling and operator-visible usage information.
-5. Verify cloud consent, redaction, secret exclusion, no silent paid fallback, offline behavior, and unchanged deterministic execution controls.
+2. Introduce a provider-neutral adapter/registry and read-only provider catalog while retaining the current Ollama path (implemented in stages).
+3. Add secure multi-provider configuration and credential storage with cloud disabled by default.
+4. Add one provider adapter at a time, beginning with providers whose API and model capabilities can be tested reliably.
+5. Add capability checks, provider health checks, model evaluation, quota/error handling and operator-visible usage information.
+6. Verify cloud consent, redaction, secret exclusion, no silent paid fallback, offline behavior, and unchanged deterministic execution controls.
 
 Each integration must test at least: invalid/missing credentials; malformed provider responses; timeout and network failure; rate-limit responses; provider/model switching; no-provider mode; cloud-disabled-by-default behavior; redaction of secrets; rejection of session material; no network request during local-only/read-only workflows; and unchanged scope, STOP, authorization, approval, fixed-argument and audit gates.
 
