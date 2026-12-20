@@ -110,6 +110,7 @@ if expect -c '
 fi
 echo "PASS: tampered ciphertext is rejected"
 
+cp "$TEST_ROOT/good.age" "$VAULT"
 # Credential rotation decrypts the old vault, atomically replaces it, and
 # removal deletes the encrypted vault only after a successful unlock.
 export HUNT_VAULT_TEST_NEW_SECRET="rotated-vault-test-key"
