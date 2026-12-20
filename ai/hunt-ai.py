@@ -428,8 +428,12 @@ def _require_controlling_tty():
 
 
 def _ensure_no_stale_vault_for_no_key(key):
-    if not key and (VAULT_FILE.exists() or VAULT_FILE.is_symlink()):
+    if key:
+        return
+    if VAULT_FILE.exists() or VAULT_FILE.is_symlink():
         raise SystemExit("An encrypted API key is still stored. Run provider-vault-clear before configuring a no-key provider.")
+    if SECRET_FILE.exists() or SECRET_FILE.is_symlink():
+        raise SystemExit("A legacy plaintext API key is still stored. Run provider-key-clear or provider-vault-import-legacy before configuring a no-key provider.")
 
 
 def configure():
@@ -1310,6 +1314,19 @@ def provider_key_set():
 
 
 def provider_key_clear():
+    if SECRET_FILE.exists() or SECRET_FILE.is_symlink():
+        answer = input("Type CLEAR to remove the legacy plaintext provider.secret file: ").strip()
+        if answer != "CLEAR":
+            print("Cancelled; legacy credential was not changed.")
+            return
+        try:
+            clear_provider_secret(SECRET_FILE)
+        except ProviderSecretError as exc:
+            raise SystemExit("Could not clear legacy provider credential: " + str(exc)) from exc
+        print("Legacy plaintext provider credential removed.")
+        print("File deletion cannot guarantee physical erasure from flash storage or backups.")
+        audit("provider_legacy_credential_cleared")
+        return
     print("provider-key-clear is deprecated; use provider-vault-clear.")
     provider_vault_clear()
 
