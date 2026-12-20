@@ -9,6 +9,7 @@ import stat
 from pathlib import Path
 import re
 from urllib.parse import urlparse
+from provider_secrets import ProviderSecretError, provider_secret_configured
 
 
 CATALOG = (
@@ -129,7 +130,7 @@ def _classify_config(config):
     }
 
 
-def build_provider_inventory(config_path):
+def build_provider_inventory(config_path, secret_path=None):
     """Return a safe provider catalog and configuration summary; no network I/O."""
     path = Path(config_path)
     parent = path.parent
@@ -155,9 +156,15 @@ def build_provider_inventory(config_path):
         if path.stat().st_size > 64 * 1024:
             raise ProviderManagerError("provider configuration exceeds the size limit")
         config = json.loads(path.read_text(encoding="utf-8"))
+        summary = _classify_config(config)
+        if secret_path is not None:
+            secret_configured = provider_secret_configured(secret_path)
+            if "api_key" in config and secret_configured:
+                raise ProviderManagerError("both inline and separate provider credentials exist")
+            summary["api_key_configured"] = bool(config.get("api_key")) or secret_configured
         result["configuration"] = {
             "status": "configured",
-            **_classify_config(config),
+            **summary,
         }
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         result["configuration"] = {
