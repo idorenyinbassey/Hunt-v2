@@ -428,6 +428,7 @@ def configure():
     base = input("Base URL: ").strip().rstrip("/")
     model = input("Model name: ").strip()
     key = getpass.getpass("API key (leave blank for local/no-key provider): ").strip()
+    key_configured = bool(key)
     parsed = urlparse(base)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
     try:
@@ -466,7 +467,7 @@ def configure():
         fcntl.flock(lock_fd, fcntl.LOCK_UN)
         os.close(lock_fd)
     print("Provider saved locally with private file permissions.")
-    if key:
+    if key_configured:
         print("API key stored in the age-encrypted provider vault.")
     audit("provider_configured", provider_host=parsed.hostname, model=model)
 
