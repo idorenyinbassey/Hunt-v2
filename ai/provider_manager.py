@@ -99,6 +99,8 @@ def _classify_config(config):
     mode = config.get("mode")
     if mode is None:
         mode = "local" if local else "cloud"
+    if not isinstance(mode, str):
+        raise ProviderManagerError("provider mode is invalid")
     if mode == "local" and not local:
         raise ProviderManagerError("local mode requires a loopback endpoint")
     if mode == "cloud" and (local or parsed.scheme != "https"):
@@ -106,8 +108,10 @@ def _classify_config(config):
     if mode not in {"local", "cloud"}:
         raise ProviderManagerError("unsupported provider mode")
     adapter = config.get("adapter", "openai_compatible")
-    if adapter != "openai_compatible":
+    if not isinstance(adapter, str) or adapter != "openai_compatible":
         raise ProviderManagerError("configured provider adapter is not supported")
+    if "api_key" in config and not isinstance(config["api_key"], str):
+        raise ProviderManagerError("provider API key field has an invalid type")
     provider_id = config.get("provider")
     if not isinstance(provider_id, str) or not provider_id.strip():
         provider_id = "local_openai_compatible" if local else "custom_cloud"
