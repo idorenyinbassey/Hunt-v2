@@ -448,3 +448,10 @@ device. Release readiness still requires the complete offline test suite,
 green CI for the exact reviewed commit, operator review, and post-merge
 Termux verification.
 
+## Hardware, cloud providers and experimental status
+
+HUNT V2 is experimental. Ollama is the currently documented local-provider path. The project is designed to support constrained devices without requiring local LLM inference for its deterministic workflows; cloud providers and hybrid routing are staged architecture goals, not a claim that every provider adapter is already implemented or tested.
+
+See [AI hardware, deployment modes and provider policy](../docs/AI_PROVIDERS_AND_HARDWARE.md) for indicative (unvalidated) hardware planning profiles, free/freemium provider candidates, cloud privacy and cost requirements, and the staged integration plan. Do not send sensitive workspace evidence to a remote endpoint unless the exact data disclosure and provider terms are acceptable. The future cloud implementation must enforce explicit opt-in, minimization, secret/session exclusion, and no silent paid fallback.
+
+Regardless of provider, model output remains advisory. Scope, written-authorization responsibility, STOP, session binding, fixed arguments, module allowlists, audit records, and explicit operator approval remain deterministic HUNT controls.
