@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(sys.argv[1])
+sys.path.insert(0, str(root / "ai"))
 spec = importlib.util.spec_from_file_location("provider_manager_test", root / "ai" / "provider_manager.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -42,6 +43,20 @@ with tempfile.TemporaryDirectory() as temp:
     assert active["api_key_configured"] is True
     rendered = module.render_provider_inventory(inventory)
     assert "DO_NOT_DISPLAY_THIS_SECRET" not in rendered
+    secret_path = base / "private" / "ai" / "provider.secret"
+    from provider_secrets import write_provider_secret
+    write_provider_secret(secret_path, "SEPARATE_SECRET_NEVER_RENDER")
+    config.pop("api_key")
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    config_path.chmod(0o600)
+    separate_inventory = module.build_provider_inventory(config_path, secret_path)
+    assert separate_inventory["configuration"]["api_key_configured"] is True
+    assert "SEPARATE_SECRET_NEVER_RENDER" not in module.render_provider_inventory(separate_inventory)
+    config["api_key"] = "inline-secret"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    config_path.chmod(0o600)
+    assert module.build_provider_inventory(config_path, secret_path)["configuration"]["status"] == "blocked"
+    config.pop("api_key")
     assert "Credentials displayed: **No**" in rendered
     assert "Network checks: **No**" in rendered
 
