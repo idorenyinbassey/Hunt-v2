@@ -33,9 +33,9 @@ ROUTES = {
 
 def _read(root, relative):
     path = root / relative
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_SOURCE_BYTES:
-        return None
     try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_SOURCE_BYTES:
+            return None
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         return None
@@ -117,8 +117,17 @@ def render_release_readiness_v15(report):
 
 
 def save_release_readiness_v15(root, report):
-    directory = Path(root).resolve() / "reports" / "hunt-ai-release-readiness-v15"
-    directory.mkdir(parents=True, exist_ok=True)
+    root = Path(root).resolve()
+    reports_root = root / "reports"
+    directory = reports_root / "hunt-ai-release-readiness-v15"
+    if reports_root.is_symlink() or directory.is_symlink():
+        raise ValueError("V15 report directories must not be symlinks.")
+    reports_root.mkdir(parents=True, exist_ok=True)
+    if not reports_root.is_dir() or reports_root.is_symlink():
+        raise ValueError("V15 reports path must be a regular directory.")
+    directory.mkdir(exist_ok=True)
+    if not directory.is_dir() or directory.is_symlink():
+        raise ValueError("V15 report output path must be a regular directory.")
     outputs = [
         (directory / "hunt-ai-release-readiness-v15.json", json.dumps(report, indent=2, sort_keys=True) + "\n"),
         (directory / "hunt-ai-release-readiness-v15.md", render_release_readiness_v15(report)),
