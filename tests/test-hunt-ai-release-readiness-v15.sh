@@ -22,6 +22,17 @@ assert "Final Architecture and Release Readiness" in md
 outputs=save_release_readiness_v15(tmp, report)
 assert len(outputs) == 2 and all(p.exists() for p in outputs)
 assert all(p.stat().st_mode & 0o077 == 0 for p in outputs)
+# Refuse to write reports through a symlinked reports directory.
+symlink_root=tmp/"symlink-root"
+symlink_root.mkdir()
+external=tmp/"external-reports"
+external.mkdir()
+(symlink_root/"reports").symlink_to(external, target_is_directory=True)
+try:
+    save_release_readiness_v15(symlink_root, report)
+    raise AssertionError("V15 accepted a symlinked reports directory")
+except ValueError:
+    pass
 # Fail closed when an expected component is absent or replaced with a symlink.
 fixture=tmp/"fixture"
 shutil.copytree(source, fixture, ignore=shutil.ignore_patterns(".git", "__pycache__", "reports", "runs", "targets", "private"))
