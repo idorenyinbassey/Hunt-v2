@@ -409,8 +409,8 @@ def configure():
     except ValueError:
         raise SystemExit("Invalid provider port.")
     if (not model or not parsed.hostname or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment
-            or not (parsed.scheme == "https" or (parsed.scheme == "http" and local))):
-        raise SystemExit("Invalid provider configuration. Use HTTPS or localhost HTTP, no embedded credentials, and provide a model.")
+            or not local or not (parsed.scheme == "https" or (parsed.scheme == "http" and local))):
+        raise SystemExit("This configure command currently supports loopback providers only (for example, local Ollama). Cloud provider setup is not enabled yet.")
     if AI_DIR.is_symlink():
         raise SystemExit("Private HUNT AI directory must not be a symlink.")
     AI_DIR.mkdir(parents=True, exist_ok=True)
