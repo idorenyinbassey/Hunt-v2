@@ -75,6 +75,9 @@ Security limits:
   but this is not a hardware-backed enclave.
 - A copied ciphertext permits offline passphrase guessing. Use a strong,
   unique passphrase and protect device backups.
+- There is no meaningful offline lockout: an attacker can copy the ciphertext
+  and bypass any on-device retry counter. Strong passphrase entropy is the
+  primary defence against offline guessing.
 - Malware or an attacker controlling the device/process/terminal while the
   vault is in use may still capture the decrypted credential.
 - Missing age, unsafe paths, invalid permissions, incorrect passphrases,
