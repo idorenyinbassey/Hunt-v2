@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert missing["configuration"]["status"] == "not_configured"
     assert missing["network_checks_performed"] is False
     assert {x["id"] for x in missing["catalog"]} >= {
-        "ollama", "gemini", "groq", "openrouter", "cloudflare_workers_ai", "cerebras"
+        "local_openai_compatible", "gemini", "groq", "openrouter", "cloudflare_workers_ai", "cerebras"
     }
     assert all(x["status"] == "catalog_only" for x in missing["catalog"] if x["mode"] == "cloud")
 
@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as temp:
     inventory = module.build_provider_inventory(config_path)
     active = inventory["configuration"]
     assert active["status"] == "configured"
-    assert active["provider_id"] == "ollama"
+    assert active["provider_id"] == "local_openai_compatible"
     assert active["mode"] == "local"
     assert active["model"] == "qwen2.5:1.5b"
     assert active["api_key_configured"] is True
