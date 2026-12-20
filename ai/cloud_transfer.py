@@ -34,9 +34,9 @@ def build_cloud_evidence(config, context):
             safe_summaries[filename] = {"status": "not_available"}
             continue
         status = item.get("status")
+        allowed_statuses = {"available", "empty", "unparseable", "not_available", "unsafe"}
         safe_summaries[filename] = {
-            "status": status if status in {"available", "empty", "unparseable",
-                                           "not_available", "unsafe"} else "unknown",
+            "status": status if isinstance(status, str) and status in allowed_statuses else "unknown",
             "line_count": _safe_int(item.get("line_count")),
             "exact_host_url_count": _safe_int(item.get("exact_host_url_count")),
             "exact_host_query_url_count": _safe_int(item.get("exact_host_query_url_count")),
@@ -48,6 +48,7 @@ def build_cloud_evidence(config, context):
     if isinstance(action_list, list):
         for action in action_list[:6]:
             if (isinstance(action, dict)
+                    and isinstance(action.get("module"), str)
                     and action.get("module") in {"xsstrike", "dalfox", "sstimap"}
                     and isinstance(action.get("auth"), bool)):
                 safe_actions.append({
@@ -56,8 +57,12 @@ def build_cloud_evidence(config, context):
                 })
 
     target = context.get("target_hostname")
-    if not isinstance(target, str) or not re.fullmatch(
-            r"(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?)", target.lower()):
+    if not isinstance(target, str):
+        raise ProviderPolicyError("selected target hostname is invalid")
+    labels = target.lower().split(".")
+    if (len(target) > 253 or not labels
+            or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part)
+                   for part in labels)):
         raise ProviderPolicyError("selected target hostname is invalid")
 
     evidence = {
