@@ -503,7 +503,7 @@ HUNT logs. Vault writes use a private directory, mode-0600 ciphertext,
 a lock file, atomic replacement, symlink checks, and authenticated encryption.
 Wrong passphrases and damaged ciphertext fail closed.
 
-Run `provider-vault-set` again to rotate the selected local provider key; HUNT unlocks the current vault and age prompts for the replacement encryption passphrase. If `configure` is run with a blank key while a vault exists, it aborts and requires an explicit `provider-vault-clear` first, so a stale key cannot silently remain active.
+Run `provider-vault-set` again to rotate the selected local provider key; HUNT unlocks the current vault and age prompts for the replacement encryption passphrase. If `configure` is run with a blank key while either the encrypted vault or legacy `provider.secret` exists, it aborts before changing the provider configuration. Clear the encrypted key with `provider-vault-clear`, clear the legacy file with `provider-key-clear`, or explicitly migrate the legacy file before configuring a no-key provider.
 
 The vault is **locked between commands**. `provider-vault-unlock` verifies
 the passphrase and ciphertext for that command only; it does not create a
