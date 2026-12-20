@@ -30,6 +30,10 @@ with tempfile.TemporaryDirectory() as temp:
         "not-a-url [000] [invalid]\\n", encoding="utf-8")
     (root / "targets" / "alpha" / "recon" / "gf_xss.txt").write_text(
         "https://alpha.example.test/search?q=one\n", encoding="utf-8")
+    (root / "targets" / "alpha" / "recon" / "gf_sqli.txt").write_text(
+        "", encoding="utf-8")
+    (root / "targets" / "alpha" / "recon" / "nuclei.txt").write_text(
+        "scanner output without a URL\\n", encoding="utf-8")
     (root / "private" / "sessions" / "data").mkdir(parents=True)
     (root / "private" / "sessions" / "metadata").mkdir(parents=True)
     (root / "private" / "sessions" / "data" / "alpha.age").write_text(
