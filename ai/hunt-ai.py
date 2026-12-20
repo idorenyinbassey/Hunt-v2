@@ -39,6 +39,7 @@ from release_readiness_v15 import build_release_readiness_v15, render_release_re
 from provider_adapter import adapter_for_config
 from provider_policy import ProviderPolicyError
 from cloud_transfer import build_cloud_evidence, confirm_cloud_transfer
+from provider_manager import build_provider_inventory, render_provider_inventory
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -1142,6 +1143,12 @@ def release_readiness_v15():
         raise SystemExit("V15 static architecture audit is blocked; review failed checks.")
 
 
+def provider_manager_v1():
+    """Show a local, read-only provider catalog and safe config summary."""
+    inventory = build_provider_inventory(CONFIG)
+    print(render_provider_inventory(inventory))
+
+
 def list_workspaces_v8():
     """Discover local workspaces and safe session metadata without target traffic."""
     report = build_workspace_inventory(ROOT)
@@ -1166,10 +1173,12 @@ def inspect_workspace_v8(label, selected_host=None):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh release-readiness-v15\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh provider-manager-v1\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh release-readiness-v15\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
+    elif args[0] == "provider-manager-v1" and len(args) == 1:
+        provider_manager_v1()
     elif args[0] == "analyze" and len(args) == 3:
         analyze_workspace(args[1], args[2])
     elif args[0] == "analyze-v2" and len(args) == 3:
