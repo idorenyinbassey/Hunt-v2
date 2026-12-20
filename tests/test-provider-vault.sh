@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Encrypted provider-vault integration tests. Requires age and expect.
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+command -v age >/dev/null 2>&1 || { echo "SKIP: age unavailable"; exit 0; }
+command -v expect >/dev/null 2>&1 || { echo "SKIP: expect unavailable"; exit 0; }
+TEST_ROOT="$(mktemp -d)"
+trap 'rm -rf "$TEST_ROOT"' EXIT
+export HUNT_VAULT_TEST_ROOT="$TEST_ROOT"
+export HUNT_VAULT_TEST_MODULE="$ROOT/ai/provider_vault.py"
+export HUNT_VAULT_TEST_SECRET="vault-test-api-key-never-use-real-credentials"
+export HUNT_VAULT_TEST_PASSPHRASE="correct-horse-battery-staple"
+
+python3 - "$ROOT" <<'PY'
+import importlib.util, os, pathlib, stat, sys
+root = pathlib.Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location("provider_vault_test", root / "ai" / "provider_vault.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+vault = pathlib.Path(os.environ["HUNT_VAULT_TEST_ROOT"]) / "private" / "ai" / "provider-vault.age"
+assert module.vault_status(vault)["locked"] is True
+try:
+    module._validate_provider_id("../outside")
+except module.ProviderVaultError:
+    pass
+else:
+    raise AssertionError("unsafe provider id accepted")
+try:
+    module._validate_secret("bad\nsecret")
+except module.ProviderVaultError:
+    pass
+else:
+    raise AssertionError("multiline secret accepted")
+print("PASS: vault starts locked and rejects unsafe identifiers/secrets")
+PY
+
+# Create a vault. age owns the hidden passphrase prompt; HUNT never receives it.
+expect -c '
+  set timeout 30
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.set_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible",os.environ["HUNT_VAULT_TEST_SECRET"])}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect -re "(?i).*confirm passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+' >"$TEST_ROOT/create.log" 2>&1
+VAULT="$TEST_ROOT/private/ai/provider-vault.age"
+[ -f "$VAULT" ]
+[ "$(stat -c '%a' "$VAULT")" = "600" ]
+[ "$(stat -c '%a' "$TEST_ROOT/private/ai")" = "700" ]
+if grep -q "$HUNT_VAULT_TEST_SECRET" "$VAULT"; then
+  echo "FAIL: plaintext API key found in encrypted vault"
+  exit 1
+fi
+echo "PASS: API key is encrypted at rest with private permissions"
+
+# Correct passphrase returns the expected key only to the test process.
+expect -c '
+  set timeout 30
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print("VAULT_TEST_VALUE="+m.get_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible"))}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+' >"$TEST_ROOT/read.log" 2>&1
+grep -q "VAULT_TEST_VALUE=$HUNT_VAULT_TEST_SECRET" "$TEST_ROOT/read.log"
+echo "PASS: correct passphrase decrypts the provider-bound credential"
+
+# Wrong passphrase must fail closed.
+export HUNT_VAULT_TEST_WRONG="definitely-wrong-passphrase"
+if expect -c '
+  set timeout 30
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.get_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible")}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_WRONG)\r"
+  expect eof
+' >"$TEST_ROOT/wrong.log" 2>&1; then
+  echo "FAIL: wrong passphrase was accepted"
+  exit 1
+fi
+grep -qi "unlock failed" "$TEST_ROOT/wrong.log"
+echo "PASS: wrong passphrase is rejected"
+
+# Tampering must fail authenticated decryption.
+cp "$VAULT" "$TEST_ROOT/good.age"
+python3 - "$VAULT" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1]); data=bytearray(p.read_bytes()); data[-2] = ord("A") if data[-2] != ord("A") else ord("B"); p.write_bytes(data)
+PY
+if expect -c '
+  set timeout 30
+  spawn python3 -c {import importlib.util,os; s=importlib.util.spec_from_file_location("v",os.environ["HUNT_VAULT_TEST_MODULE"]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.get_provider_credential(os.path.join(os.environ["HUNT_VAULT_TEST_ROOT"],"private","ai","provider-vault.age"),"local_openai_compatible")}
+  expect -re "(?i).*passphrase.*:"
+  send "$env(HUNT_VAULT_TEST_PASSPHRASE)\r"
+  expect eof
+' >"$TEST_ROOT/tamper.log" 2>&1; then
+  echo "FAIL: tampered ciphertext was accepted"
+  exit 1
+fi
+echo "PASS: tampered ciphertext is rejected"
+
+# Symlinked vaults and unsafe permissions are rejected before age is invoked.
+cp "$TEST_ROOT/good.age" "$VAULT"
+OUTSIDE="$TEST_ROOT/outside.age"
+cp "$VAULT" "$OUTSIDE"
+rm "$VAULT"
+ln -s "$OUTSIDE" "$VAULT"
+python3 - "$ROOT" "$VAULT" <<'PY'
+import importlib.util,pathlib,sys
+root=pathlib.Path(sys.argv[1]); p=pathlib.Path(sys.argv[2])
+s=importlib.util.spec_from_file_location("v",root/"ai"/"provider_vault.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m)
+try: m.vault_status(p)
+except m.ProviderVaultError: pass
+else: raise AssertionError("symlinked vault accepted")
+p.unlink(); p.write_bytes(pathlib.Path(str(p)+".missing").read_bytes() if pathlib.Path(str(p)+".missing").exists() else b"x")
+p.chmod(0o644)
+try: m.vault_status(p)
+except m.ProviderVaultError: pass
+else: raise AssertionError("permissive vault accepted")
+print("PASS: symlink and permissive vault files are rejected")
+PY
+
+echo "HUNT AI encrypted provider vault tests passed"
