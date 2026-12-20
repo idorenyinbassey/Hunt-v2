@@ -107,6 +107,31 @@ with mock.patch("builtins.input", return_value="CANCEL"), contextlib.redirect_st
     else:
         raise AssertionError("controller did not stop on preview cancellation")
 
+# Legacy remote HTTPS configurations must be classified as cloud and
+# rejected without opt-in; they must not inherit the local default.
+controller.load_config = lambda: ({"base_url": "https://provider.example/v1",
+                                   "model": "test-model"}, "")
+try:
+    controller.call_model(context)
+except SystemExit as exc:
+    assert "policy blocked" in str(exc).lower()
+else:
+    raise AssertionError("legacy remote configuration bypassed cloud opt-in")
+
+# Explicit local mode cannot point at a remote endpoint, and cloud mode
+# cannot disguise a loopback endpoint.
+for invalid_mode_config in (
+    {"mode": "local", "base_url": "https://provider.example/v1", "model": "test-model"},
+    {"mode": "cloud", "base_url": "http://127.0.0.1:11434/v1", "model": "test-model"},
+):
+    controller.load_config = lambda cfg=invalid_mode_config: (cfg, "")
+    try:
+        controller.call_model(context)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("provider mode/endpoint mismatch was accepted")
+
 # Unknown provider modes fail closed before network setup.
 controller.load_config = lambda: ({"mode": "hybrid", "base_url": "https://provider.example/v1",
                                    "model": "test-model"}, "")
