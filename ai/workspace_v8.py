@@ -146,8 +146,13 @@ def summarize_url_file(path, selected_host=None):
         return {"status": "unavailable", "reason": record["error"]}
     hosts = Counter()
     valid = queries = exact = exact_queries = 0
+    httpx_format = path.name == "httpx_full.txt"
     for raw in record["lines"]:
         value = raw.strip()
+        if httpx_format:
+            # httpx -status-code -title -tech emits a URL followed by
+            # whitespace-delimited bracket metadata. Parse only the URL token.
+            value = value.split(None, 1)[0] if value else ""
         if not value or len(value) > 8192:
             continue
         try:
@@ -169,7 +174,7 @@ def summarize_url_file(path, selected_host=None):
         queries += bool(parsed.query)
         exact += bool(selected_host and host == selected_host)
         exact_queries += bool(selected_host and host == selected_host and parsed.query)
-    return {"status": "available", "line_count": record["line_count"],
+    result = {"status": "available", "line_count": record["line_count"],
             "nonblank_count": record["nonblank_count"],
             "modified_at_utc": record["modified_at_utc"], "age_days": record["age_days"],
             "valid_http_urls": valid,
@@ -177,6 +182,17 @@ def summarize_url_file(path, selected_host=None):
             "exact_selected_host_urls": exact if selected_host else None,
             "exact_selected_host_query_urls": exact_queries if selected_host else None,
             "host_counts": dict(sorted(hosts.items()))}
+    if path.name in {"live.txt", "live_this_run.txt", "httpx_full.txt",
+                     "urls.txt", "gf_xss.txt", "gf_sqli.txt", "gf_ssrf.txt",
+                     "gf_redirect.txt", "gf_lfi.txt", "gf_idor.txt", "gf_rce.txt",
+                     "nuclei.txt"}:
+        if record["nonblank_count"] == 0:
+            result["content_state"] = "empty"
+        elif valid == 0:
+            result["content_state"] = "unparseable"
+        else:
+            result["content_state"] = "populated"
+    return result
 
 
 def build_workspace_inventory(root):
@@ -283,10 +299,11 @@ def render_markdown(report):
     else:
         lines.extend(["## Workspace: " + report["workspace"], "",
                       "Selected host filter: " + str(report["selected_host"] or "none"), "",
-                      "| Recon file | Status | Lines | Age (days) | Valid URLs | Query URLs |",
-                      "|---|---|---:|---:|---:|---:|"])
+                      "| Recon file | Status | Content | Lines | Age (days) | Valid URLs | Query URLs |",
+                      "|---|---|---|---:|---:|---:|---:|"])
         for name, item in report["recon_files"].items():
             lines.append("| " + name + " | " + item.get("status", "unknown") + " | "
+                         + item.get("content_state", "—") + " | "
                          + str(item.get("line_count", "—")) + " | "
                          + str(item.get("age_days", "—")) + " | "
                          + str(item.get("valid_http_urls", "—")) + " | "
