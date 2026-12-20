@@ -128,16 +128,26 @@ def _decode_vault(raw):
 
 def _decrypt(path):
     age = _trusted_age()
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
-        result = subprocess.run(
-            [age, "-d", str(path)],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=None,
-            env=_age_env(),
-            timeout=120,
-            check=False,
-        )
+        fd = os.open(str(path), flags)
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
+                or info.st_size <= 0 or info.st_size > MAX_VAULT_BYTES):
+            os.close(fd)
+            raise ProviderVaultError("provider vault file type, permissions, or size are unsafe")
+        with os.fdopen(fd, "rb") as source:
+            result = subprocess.run(
+                [age, "-d"],
+                stdin=source,
+                stdout=subprocess.PIPE,
+                stderr=None,
+                env=_age_env(),
+                timeout=120,
+                check=False,
+            )
+    except ProviderVaultError:
+        raise
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ProviderVaultError("provider vault decryption could not complete") from exc
     if result.returncode != 0:
@@ -227,15 +237,26 @@ def set_provider_credential(path, provider_id, secret):
 def get_provider_credential(path, provider_id):
     path = Path(path)
     _reject_symlink_ancestors(path.parent)
-    if not _check_existing(path):
-        raise ProviderVaultError("encrypted provider vault is not configured")
     provider_id = _validate_provider_id(provider_id)
-    credentials = _decrypt(path)
-    if provider_id not in credentials:
-        raise ProviderVaultError("no credential is stored for the selected provider")
-    # Python cannot guarantee erasure of immutable string copies. Callers must
-    # retain this value only for the active operation and never persist/log it.
-    return credentials[provider_id]
+    try:
+        parent_info = path.parent.stat()
+    except OSError as exc:
+        raise ProviderVaultError("provider vault directory is unavailable") from exc
+    if not stat.S_ISDIR(parent_info.st_mode) or stat.S_IMODE(parent_info.st_mode) != 0o700:
+        raise ProviderVaultError("provider vault directory permissions are unsafe")
+    lock_fd = _lock(path.parent)
+    try:
+        if not _check_existing(path):
+            raise ProviderVaultError("encrypted provider vault is not configured")
+        credentials = _decrypt(path)
+        if provider_id not in credentials:
+            raise ProviderVaultError("no credential is stored for the selected provider")
+        # Python cannot guarantee erasure of immutable string copies. Callers
+        # retain this value only for the active operation and never persist it.
+        return credentials[provider_id]
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
 
 
 def remove_provider_credential(path, provider_id):
