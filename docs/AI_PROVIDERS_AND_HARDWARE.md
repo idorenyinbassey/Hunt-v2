@@ -14,7 +14,7 @@ The intended provider-neutral design has three operator-selected modes:
 
 The same deterministic HUNT controls apply in every mode. Scope validation, written-authorization responsibility, STOP handling, session binding, fixed argument construction, module allowlists, rate limits, audit records, and explicit operator approval remain local HUNT responsibilities. An LLM is advisory and untrusted; it cannot grant authorization, approve an action, override STOP, select arbitrary commands, or weaken a deterministic check.
 
-**Current implementation status:** HUNT has a read-only Provider Manager V1 catalog and local configuration inventory. The existing Ollama-compatible provider path remains the only supported configured provider. Cloud-mode consent and minimized transfer gates are implemented in the controller, but cloud provider setup, secure multi-provider key management, provider-specific adapters, quota controls, and provider health checks are not enabled. Do not assume that a provider can be selected safely merely because it exposes an OpenAI-compatible API.
+**Current implementation status:** HUNT has a read-only Provider Manager V1 catalog and local configuration inventory. The local OpenAI-compatible endpoint (Ollama is the documented example) remains the only supported configured path. Cloud-mode consent and minimized transfer gates are implemented in the controller, but cloud provider setup, secure multi-provider key management, provider-specific adapters, quota controls, and provider health checks are not enabled. Do not assume that a provider can be selected safely merely because it exposes an OpenAI-compatible API.
 
 ## 2. Hardware guidance
 
@@ -87,8 +87,6 @@ Cloudflare Workers AI, and Cerebras are catalog-only entries; they cannot be
 selected or configured in V1. Cloud inference remains unavailable through the
 provider manager until secure credential storage and provider-specific setup
 are implemented and tested.
-
-Cloud support should be delivered incrementally, not as one large provider switch.
 
 Cloud support should be delivered incrementally, not as one large provider switch. The intended sequence is:
 
