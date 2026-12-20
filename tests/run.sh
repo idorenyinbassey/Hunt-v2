@@ -40,6 +40,7 @@ run_test test-nuclei-picker.sh
 run_test test-auth-hardening.sh
 run_test test-provider-adapter.sh
 run_test test-provider-policy.sh
+run_test test-cloud-transfer.sh
 run_test test-hunt-ai-controller.sh
 run_test test-hunt-ai-intelligence.sh
 run_test test-hunt-ai-intelligence-v2.sh
