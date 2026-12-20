@@ -37,6 +37,8 @@ from intelligence_v13 import build_report_v13, render_markdown_v13, save_report_
 from workspace_hub_v14 import build_workspace_hub_v14, render_workspace_hub_v14, save_workspace_hub_v14
 from release_readiness_v15 import build_release_readiness_v15, render_release_readiness_v15, save_release_readiness_v15
 from provider_adapter import adapter_for_config
+from provider_policy import ProviderPolicyError
+from cloud_transfer import build_cloud_evidence, confirm_cloud_transfer
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -628,6 +630,16 @@ def read_bounded_response(response, deadline, max_bytes=1024 * 1024, socket_obj=
 
 def call_model(context):
     cfg, key = load_config()
+    mode = cfg.get("mode", "local")
+    if mode == "cloud":
+        try:
+            cloud_evidence = build_cloud_evidence(cfg, context)
+            confirm_cloud_transfer(cfg, cloud_evidence)
+        except ProviderPolicyError as exc:
+            raise SystemExit("Cloud provider policy blocked the request: " + str(exc))
+        context = cloud_evidence
+    elif mode != "local":
+        raise SystemExit("Unsupported AI provider mode; refusing provider request.")
     if context.get("analysis_only") is True:
         system = (
             "You are HUNT AI performing read-only analysis of aggregate local recon metadata. "
