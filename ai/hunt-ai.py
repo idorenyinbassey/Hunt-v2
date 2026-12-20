@@ -385,6 +385,10 @@ def load_config():
         raise SystemExit("Provider model is missing or invalid. Reconfigure the provider.")
     if "api_key" in cfg and not isinstance(cfg["api_key"], str):
         raise SystemExit("Provider API key has an invalid type. Reconfigure the provider.")
+    try:
+        adapter_for_config(cfg)
+    except ValueError as exc:
+        raise SystemExit("Provider configuration is unsupported: " + str(exc)) from exc
     if "api_key" not in cfg and KEY_FILE.exists():
         raise SystemExit("Legacy split provider credentials detected. Reconfigure HUNT AI before using it.")
     return cfg, cfg.get("api_key", "")
