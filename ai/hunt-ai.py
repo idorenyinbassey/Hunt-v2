@@ -1177,6 +1177,8 @@ def main():
         record_case_v13(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "workspace-hub-v14" and len(args) == 3:
         workspace_hub_v14(args[1], args[2])
+    elif args[0] == "release-readiness-v15" and len(args) == 1:
+        release_readiness_v15()
     elif args[0] == "record-review-v3" and len(args) >= 7:
         record_workspace_review_v3(args[1], args[2], args[3], args[4], args[5], args[6], args[7:])
     elif args[0] == "plan" and len(args) in {3, 4}:
