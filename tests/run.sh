@@ -49,6 +49,7 @@ run_test test-persistent-budget.sh
 run_test test-provider-secrets.sh
 run_test test-provider-policy.sh
 run_test test-cloud-transfer.sh
+run_test test-cloud-request-pipeline.sh
 run_test test-hunt-ai-controller.sh
 run_test test-hunt-ai-intelligence.sh
 run_test test-hunt-ai-intelligence-v2.sh
