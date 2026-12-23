@@ -25,9 +25,10 @@ class RequestBudgetPolicy:
             raise RequestBudgetError("max_requests must be a positive integer")
         if isinstance(self.max_output_tokens, bool) or not isinstance(self.max_output_tokens, int) or self.max_output_tokens < 1:
             raise RequestBudgetError("max_output_tokens must be a positive integer")
-        if isinstance(self.timeout_seconds, bool) or not isinstance(self.timeout_seconds, (int, float))
+        if (isinstance(self.timeout_seconds, bool)
+                or not isinstance(self.timeout_seconds, (int, float))
                 or not math.isfinite(self.timeout_seconds)
-                or not 0 < self.timeout_seconds <= 300:
+                or not 0 < self.timeout_seconds <= 300):
             raise RequestBudgetError("timeout_seconds must be greater than 0 and at most 300")
         if isinstance(self.max_retries, bool) or not isinstance(self.max_retries, int) or not 0 <= self.max_retries <= 3:
             raise RequestBudgetError("max_retries must be an integer between 0 and 3")
