@@ -1410,14 +1410,14 @@ def provider_cloud_consent(action):
             raise SystemExit("Cloud credential vault status is unavailable: " + str(exc)) from exc
         if credential_status.get("configured") is not True:
             raise SystemExit("Store the selected provider API key in the encrypted cloud vault before enabling consent.")
-        print("CLOUD AI CONSENT")
-        print("Provider:", CLOUD_PROVIDERS[profile["provider_id"]]["name"])
-        print("Model:", profile["model"])
-        print("Only minimized aggregate evidence shown in a per-request preview may leave this device.")
-        print("Cookies, tokens, credentials, encrypted sessions, raw URLs and local paths are excluded.")
-        print("The provider may retain or process submitted data under its own policies.")
-        print("Usage is capped at 10 requests per UTC month and 2048 output tokens per request.")
-        print("No monetary spending ceiling is configured; provider charges may apply.")
+        _write_controlling_tty("CLOUD AI CONSENT")
+        _write_controlling_tty("Provider:", CLOUD_PROVIDERS[profile["provider_id"]]["name"])
+        _write_controlling_tty("Model:", profile["model"])
+        _write_controlling_tty("Only minimized aggregate evidence shown in a per-request preview may leave this device.")
+        _write_controlling_tty("Cookies, tokens, credentials, encrypted sessions, raw URLs and local paths are excluded.")
+        _write_controlling_tty("The provider may retain or process submitted data under its own policies.")
+        _write_controlling_tty("Usage is capped at 10 requests per UTC month and 2048 output tokens per request.")
+        _write_controlling_tty("No monetary spending ceiling is configured; provider charges may apply.")
         if _read_controlling_tty("Type ENABLE CLOUD to record this versioned opt-in: ") != "ENABLE CLOUD":
             print("Cancelled; cloud consent remains disabled.")
             return
