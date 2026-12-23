@@ -7,6 +7,7 @@ HUNT's deterministic policy or execution controller.
 """
 import json
 import urllib.request
+from urllib.parse import urlparse
 
 
 class ProviderAdapterError(ValueError):
@@ -15,17 +16,46 @@ class ProviderAdapterError(ValueError):
 
 class OpenAICompatibleAdapter:
     adapter_id = "openai_compatible"
+    MAX_REQUEST_BYTES = 256 * 1024
 
     def build_request(self, base_url, body, headers):
         if not isinstance(base_url, str) or not base_url:
             raise ProviderAdapterError("provider base URL is missing")
-        if not isinstance(body, bytes):
-            raise ProviderAdapterError("provider request body must be bytes")
+        if not isinstance(body, bytes) or len(body) > self.MAX_REQUEST_BYTES:
+            raise ProviderAdapterError("provider request body is invalid or exceeds the adapter size limit")
         if not isinstance(headers, dict):
             raise ProviderAdapterError("provider request headers are invalid")
+
+        endpoint = base_url.rstrip("/")
+        parsed = urlparse(endpoint)
+        if parsed.hostname == "openrouter.ai":
+            try:
+                port = parsed.port
+            except ValueError as exc:
+                raise ProviderAdapterError("OpenRouter endpoint is malformed") from exc
+            if (parsed.scheme != "https" or port not in (None, 443)
+                    or parsed.username or parsed.password or parsed.query
+                    or parsed.fragment or parsed.path != "/api/v1"):
+                raise ProviderAdapterError("OpenRouter endpoint must use its fixed HTTPS API origin")
+            try:
+                payload = json.loads(body.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ProviderAdapterError("OpenRouter request body must be valid JSON") from exc
+            if not isinstance(payload, dict):
+                raise ProviderAdapterError("OpenRouter request body must be a JSON object")
+            provider = payload.get("provider", {})
+            if not isinstance(provider, dict):
+                raise ProviderAdapterError("OpenRouter provider options must be an object")
+            provider = dict(provider)
+            provider["allow_fallbacks"] = False
+            payload["provider"] = provider
+            # OpenRouter's legacy model fallback list is not permitted.
+            payload.pop("models", None)
+            body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+
         safe_headers = dict(headers)
         return urllib.request.Request(
-            base_url.rstrip("/") + "/chat/completions",
+            endpoint + "/chat/completions",
             data=body,
             headers=safe_headers,
             method="POST",
@@ -33,9 +63,13 @@ class OpenAICompatibleAdapter:
 
     def parse_response(self, response_body):
         try:
+            if not isinstance(response_body, bytes) or len(response_body) > 1024 * 1024:
+                raise ProviderAdapterError("provider response is invalid or exceeds the 1 MiB limit")
             result = json.loads(response_body.decode("utf-8"))
             content = result["choices"][0]["message"]["content"]
             proposal = json.loads(content)
+        except ProviderAdapterError:
+            raise
         except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError,
                 TypeError, AttributeError) as exc:
             raise ProviderAdapterError(
@@ -55,8 +89,8 @@ class GeminiDeveloperAdapter:
         import re
         from urllib.parse import quote, urlparse
 
-        if not isinstance(base_url, str) or not isinstance(body, bytes) or not isinstance(headers, dict):
-            raise ProviderAdapterError("Gemini request inputs are invalid")
+        if not isinstance(base_url, str) or not isinstance(body, bytes) or len(body) > 256 * 1024 or not isinstance(headers, dict):
+            raise ProviderAdapterError("Gemini request inputs are invalid or exceed the adapter size limit")
         try:
             parsed = urlparse(base_url.rstrip("/"))
             parsed_port = parsed.port
@@ -109,7 +143,7 @@ class GeminiDeveloperAdapter:
             },
         }
         if system_parts:
-            payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
+            payload["systemInstruction"] = {"parts": [{"text": "\\n\\n".join(system_parts)}]}
         key = headers.get("Authorization", "")
         if (not isinstance(key, str) or not key.startswith("Bearer ") or len(key) <= 7
                 or len(key) > 4103 or any(ord(char) < 0x20 or ord(char) == 0x7f for char in key[7:])):
@@ -122,11 +156,15 @@ class GeminiDeveloperAdapter:
 
     def parse_response(self, response_body):
         try:
+            if not isinstance(response_body, bytes) or len(response_body) > 1024 * 1024:
+                raise ProviderAdapterError("Gemini response is invalid or exceeds the 1 MiB limit")
             result = json.loads(response_body.decode("utf-8"))
             candidates = result["candidates"]
             parts = candidates[0]["content"]["parts"]
             content = "".join(part["text"] for part in parts if isinstance(part, dict) and isinstance(part.get("text"), str))
             proposal = json.loads(content)
+        except ProviderAdapterError:
+            raise
         except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError,
                 TypeError, AttributeError) as exc:
             raise ProviderAdapterError("Gemini returned no valid JSON candidate") from exc
