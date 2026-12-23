@@ -55,11 +55,10 @@ Show the built-in provider catalog and inspect the currently configured provider
 
 This is a read-only, offline inventory. It does not expose API keys, contact
 providers, change configuration, or verify endpoint/model availability. The local
-OpenAI-compatible endpoint (Ollama is the documented example) remains the only
-supported configured path. Gemini, Groq, OpenRouter,
-Cloudflare Workers AI, and Cerebras are catalog-only and cannot yet be selected
-or configured. Cloud setup remains disabled pending secure credential storage
-and provider-specific integration tests.
+OpenAI-compatible endpoint (Ollama is the documented example) remains the
+only active inference path. Groq and OpenRouter support fixed-endpoint profile
+metadata and separate encrypted credential storage, but cannot yet be selected
+for inference. Gemini, Cloudflare Workers AI, and Cerebras remain catalog-only.
 
 ## Configure provider
 
@@ -526,13 +525,13 @@ if the source file is not the intended provider key. The older
 storage. `provider-key-clear` removes a legacy plaintext file when one exists;
 otherwise it delegates to the encrypted-vault clear operation.
 
-The currently configured local provider is the only profile eligible for
-credential management. Cloud provider setup, cloud key selection, cloud
-inference, and cloud fallback remain disabled. Provider IDs are kept inside
-the encrypted vault; inventory reports only whether encrypted credentials
-exist and whether the vault is locked. A missing `age` binary, unsafe path,
-wrong passphrase, or decryption failure blocks the provider request; HUNT
-never falls back to plaintext.
+The local Ollama profile and its encrypted credential vault remain
+separate from cloud profile metadata and the cloud encrypted credential vault.
+Cloud profile/key setup is supported for Groq and OpenRouter only; cloud
+inference and cloud fallback remain disabled. Provider IDs are encrypted
+inside each vault; inventory does not decrypt either vault. A missing `age`
+binary, unsafe path, wrong passphrase, or decryption failure blocks credential
+access; HUNT never falls back to plaintext.
 
 Threat-model limits: a strong unique passphrase is essential because an
 attacker with a copy of the ciphertext can attempt offline guesses.
