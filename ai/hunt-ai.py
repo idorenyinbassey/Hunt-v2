@@ -1455,7 +1455,7 @@ def provider_cloud_consent(action):
         _write_controlling_tty("This is not a provider billing cap. No monetary spending ceiling is configured; provider charges may apply.")
         if _read_controlling_tty("Type ENABLE CLOUD to record this versioned opt-in: ") != "ENABLE CLOUD":
             print("Cancelled; cloud consent remains disabled.")
-            return
+            return False
         _write_private_cloud_state(CLOUD_CONSENT_FILE, {
             "version": CONSENT_VERSION, "enabled": True,
             "provider_id": profile["provider_id"], "model": profile["model"],
@@ -1463,17 +1463,18 @@ def provider_cloud_consent(action):
         print("Cloud consent enabled. Every request still requires its own exact SEND confirmation.")
         audit("cloud_consent_enabled", provider=profile["provider_id"], model=profile["model"],
               consent_version=CONSENT_VERSION)
-        return
+        return True
 
     if _read_controlling_tty("Type DISABLE CLOUD to revoke cloud inference consent: ") != "DISABLE CLOUD":
         print("Cancelled; cloud consent was not changed.")
-        return
+        return False
     _write_private_cloud_state(CLOUD_CONSENT_FILE, {
         "version": CONSENT_VERSION, "enabled": False,
         "provider_id": None, "model": None,
     })
     print("Cloud consent disabled. HUNT will use the configured local provider.")
     audit("cloud_consent_disabled", consent_version=CONSENT_VERSION)
+    return True
 
 
 def provider_cloud_profile_set(provider_id):
@@ -1710,7 +1711,8 @@ def main():
     elif args[0] == "provider-cloud-profile-list" and len(args) == 1:
         provider_cloud_profile_list()
     elif args[0] == "provider-cloud-consent" and len(args) == 2:
-        provider_cloud_consent(args[1])
+        if provider_cloud_consent(args[1]) is False:
+            return 1
     elif args[0] == "provider-cloud-key-set" and len(args) == 2:
         provider_cloud_key_set(args[1])
     elif args[0] == "provider-cloud-key-clear" and len(args) == 2:
