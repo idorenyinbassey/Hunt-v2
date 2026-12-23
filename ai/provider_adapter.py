@@ -46,8 +46,85 @@ class OpenAICompatibleAdapter:
         return proposal
 
 
+class GeminiDeveloperAdapter:
+    """Native Gemini Developer API adapter; never uses OpenAI/Bearer auth."""
+
+    adapter_id = "google_gemini"
+
+    def build_request(self, base_url, body, headers):
+        import re
+        from urllib.parse import quote, urlparse
+
+        if not isinstance(base_url, str) or not isinstance(body, bytes) or not isinstance(headers, dict):
+            raise ProviderAdapterError("Gemini request inputs are invalid")
+        parsed = urlparse(base_url.rstrip("/"))
+        if (parsed.scheme != "https" or parsed.hostname != "generativelanguage.googleapis.com"
+                or parsed.username or parsed.password or parsed.query or parsed.fragment):
+            raise ProviderAdapterError("Gemini endpoint must be the official HTTPS Developer API host")
+        try:
+            source = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ProviderAdapterError("provider request body is invalid JSON") from exc
+        model = source.get("model")
+        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", model):
+            raise ProviderAdapterError("Gemini model identifier is invalid")
+        messages = source.get("messages")
+        if not isinstance(messages, list) or not messages or len(messages) > 16:
+            raise ProviderAdapterError("Gemini message list is invalid")
+        system_parts = []
+        contents = []
+        for message in messages:
+            if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+                raise ProviderAdapterError("Gemini supports bounded text-only messages in this adapter")
+            role = message.get("role")
+            if role == "system":
+                system_parts.append(message["content"])
+            elif role in {"user", "assistant"}:
+                contents.append({
+                    "role": "user" if role == "user" else "model",
+                    "parts": [{"text": message["content"]}],
+                })
+            else:
+                raise ProviderAdapterError("unsupported Gemini message role")
+        if not contents:
+            raise ProviderAdapterError("Gemini request requires at least one user/model message")
+        payload = {
+            "contents": contents,
+            "generationConfig": {
+                "temperature": source.get("temperature", 0.1),
+                "responseMimeType": "application/json",
+                "maxOutputTokens": 2048,
+            },
+        }
+        if system_parts:
+            payload["systemInstruction"] = {"parts": [{"text": "\\n\\n".join(system_parts)}]}
+        key = headers.get("Authorization", "")
+        if not isinstance(key, str) or not key.startswith("Bearer ") or len(key) <= 7:
+            raise ProviderAdapterError("Gemini API key is missing")
+        safe_headers = {"Content-Type": "application/json", "x-goog-api-key": key[7:]}
+        url = parsed.scheme + "://" + parsed.netloc + parsed.path.rstrip("/")
+        url += "/models/" + quote(model, safe="") + ":generateContent"
+        return urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                      headers=safe_headers, method="POST")
+
+    def parse_response(self, response_body):
+        try:
+            result = json.loads(response_body.decode("utf-8"))
+            candidates = result["candidates"]
+            parts = candidates[0]["content"]["parts"]
+            content = "".join(part["text"] for part in parts if isinstance(part, dict) and isinstance(part.get("text"), str))
+            proposal = json.loads(content)
+        except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError,
+                TypeError, AttributeError) as exc:
+            raise ProviderAdapterError("Gemini returned no valid JSON candidate") from exc
+        if not isinstance(proposal, dict):
+            raise ProviderAdapterError("Gemini response must contain a JSON object")
+        return proposal
+
+
 _ADAPTERS = {
     OpenAICompatibleAdapter.adapter_id: OpenAICompatibleAdapter,
+    GeminiDeveloperAdapter.adapter_id: GeminiDeveloperAdapter,
 }
 
 
