@@ -10,7 +10,7 @@ source "$TMP/ai-menu.sh"
 ROOT="$TMP/mock-root"
 bash() { printf 'MOCK_BASH'; printf ' <%s>' "$@"; }
 
-output="$(printf 'invalid\n' | ai_menu)"
+output="$(printf '0\n' | ai_menu)"
 grep -q 'HUNT AI — Operator Workflows' <<<"$output"
 grep -q '1) Assessment' <<<"$output"
 grep -q '2) Findings and evidence' <<<"$output"
