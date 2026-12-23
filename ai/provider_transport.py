@@ -96,6 +96,8 @@ def perform_provider_request(request, timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
             chunks = []
             total = 0
             while True:
+                if cancel_check is not None and cancel_check():
+                    raise ProviderTransportError("provider request cancelled by HUNT STOP")
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise ProviderTransportError("provider request exceeded its total deadline")
