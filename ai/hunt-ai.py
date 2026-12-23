@@ -1258,10 +1258,15 @@ def provider_vault_set():
 def _write_private_cloud_state(path, document):
     """Atomically write small, non-secret cloud selection/consent metadata."""
     path = Path(path)
-    if AI_DIR.is_symlink() or path.parent != AI_DIR or path.is_symlink():
+    if path.parent != AI_DIR or path.is_symlink():
         raise SystemExit("Private cloud state path is unsafe.")
+    for item in (AI_DIR, *AI_DIR.parents):
+        if item.is_symlink():
+            raise SystemExit("Private cloud state path must not contain symlinks.")
     AI_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(AI_DIR, 0o700)
+    if stat.S_IMODE(AI_DIR.stat().st_mode) != 0o700:
+        raise SystemExit("Private cloud state directory permissions are unsafe.")
     lock_path = AI_DIR / "cloud-state.lock"
     lock_fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
@@ -1295,11 +1300,18 @@ def _write_private_cloud_state(path, document):
 
 def _read_private_cloud_state(path):
     path = Path(path)
-    if AI_DIR.is_symlink() or path.parent != AI_DIR or path.is_symlink():
+    if path.parent != AI_DIR or path.is_symlink():
         raise SystemExit("Private cloud state path is unsafe.")
+    for item in (AI_DIR, *AI_DIR.parents):
+        if item.is_symlink():
+            raise SystemExit("Private cloud state path must not contain symlinks.")
     if not path.exists():
         return None
     try:
+        directory_info = AI_DIR.lstat()
+        if (not stat.S_ISDIR(directory_info.st_mode)
+                or stat.S_IMODE(directory_info.st_mode) != 0o700):
+            raise SystemExit("Private cloud state directory permissions are unsafe.")
         info = path.lstat()
         if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
                 or info.st_size <= 0 or info.st_size > 8192):
@@ -1432,6 +1444,8 @@ def provider_cloud_profile_list():
     print("- Network requests: **No**")
     print("- Cloud inference: **Disabled**")
     print("- Credentials displayed or decrypted: **No**")
+    consent = _read_private_cloud_state(CLOUD_CONSENT_FILE)
+    print("- Cloud consent: **" + ("enabled" if consent and consent.get("enabled") is True else "disabled") + "**")
     if not profiles:
         print("No cloud profiles configured.")
         return
@@ -1468,7 +1482,9 @@ def provider_cloud_vault_status():
     print("- Separate from local Ollama vault: **Yes**")
     print("- Vault configured: **" + str(status["configured"]) + "**")
     print("- Vault state: **locked**")
-    print("- Cloud inference: **disabled**")
+    consent = _read_private_cloud_state(CLOUD_CONSENT_FILE)
+    print("- Cloud consent: **" + ("enabled" if consent and consent.get("enabled") is True else "disabled") + "**")
+    print("- Per-request SEND confirmation: **Required**")
 
 
 def provider_cloud_key_clear(provider_id):
