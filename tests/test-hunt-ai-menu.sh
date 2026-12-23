@@ -10,12 +10,13 @@ source "$TMP/ai-menu.sh"
 ROOT="$TMP/mock-root"
 bash() { printf 'MOCK_BASH'; printf ' <%s>' "$@"; }
 
-output="$(printf '0\n' | ai_menu)"
+output="$(printf 'invalid\n' | ai_menu)"
 grep -q 'HUNT AI — Operator Workflows' <<<"$output"
 grep -q '1) Assessment' <<<"$output"
 grep -q '2) Findings and evidence' <<<"$output"
 grep -q '3) Workspace and readiness' <<<"$output"
 grep -q '4) AI settings' <<<"$output"
+grep -q 'Invalid choice.' <<<"$output"
 if grep -Eq 'V[0-9]+|architecture|release-readiness' <<<"$output"; then
   echo "FAIL: internal engine/version diagnostics leaked into operator menu" >&2
   exit 1
