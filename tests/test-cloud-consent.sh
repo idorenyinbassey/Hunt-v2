@@ -25,7 +25,8 @@ with mock.patch("builtins.input", side_effect=["llama-3.3-70b-versatile", "CONFI
 selection = controller._read_private_cloud_state(controller.CLOUD_SELECTION_FILE)
 consent = controller._read_private_cloud_state(controller.CLOUD_CONSENT_FILE)
 assert selection == {"provider_id": "groq", "model": "llama-3.3-70b-versatile"}
-assert consent == {"version": controller.CONSENT_VERSION, "enabled": False}
+assert consent == {"version": controller.CONSENT_VERSION, "enabled": False,
+                   "provider_id": "groq", "model": "llama-3.3-70b-versatile"}
 assert controller.load_cloud_request_config() is None
 
 with mock.patch("builtins.input", return_value=" ENABLE CLOUD"):
@@ -39,6 +40,18 @@ assert config["mode"] == "cloud" and config["cloud_opt_in"] is True
 assert config["provider"] == "groq"
 assert config["adapter"] == "openai_compatible"
 assert config["base_url"] == "https://api.groq.com/openai/v1"
+
+# A modified selection cannot reuse consent granted to a different provider/model.
+controller.save_cloud_profile(controller.PROFILE_FILE, "gemini", "gemini-2.5-flash")
+controller._write_private_cloud_state(controller.CLOUD_SELECTION_FILE, {
+    "provider_id": "gemini", "model": "gemini-2.5-flash",
+})
+try:
+    controller.load_cloud_request_config()
+except SystemExit as exc:
+    assert "not bound" in str(exc)
+else:
+    raise AssertionError("cloud consent was reused for a different provider")
 
 with mock.patch("builtins.input", side_effect=["gemini-2.5-flash", "CONFIGURE"]):
     controller.provider_cloud_profile_set("gemini")
@@ -58,7 +71,7 @@ for path in (controller.CLOUD_SELECTION_FILE, controller.CLOUD_CONSENT_FILE):
     assert "API_KEY" not in text and "cookie" not in text and "session" not in text
 
 controller.CLOUD_CONSENT_FILE.write_text(
-    '{"version":"1","version":"1","enabled":true}', encoding="utf-8"
+    '{"version":"1","version":"1","enabled":true,"provider_id":"gemini","model":"gemini-2.5-flash"}', encoding="utf-8"
 )
 controller.CLOUD_CONSENT_FILE.chmod(0o600)
 try:
