@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory() as temp:
     openrouter = module.save_cloud_profile(path, "openrouter", "meta-llama/llama-3.3-70b-instruct:free")
     assert module.get_cloud_profile(path, "groq")["base_url"] == "https://api.groq.com/openai/v1"
     assert module.get_cloud_profile(path, "openrouter")["base_url"] == "https://openrouter.ai/api/v1"
+    assert module._validate_model("vendor_model_v1") == "vendor_model_v1"
     profiles = module.list_cloud_profiles(path)
     assert [item["provider_id"] for item in profiles] == ["groq", "openrouter"]
     assert all(item["mode"] == "cloud" for item in profiles)
