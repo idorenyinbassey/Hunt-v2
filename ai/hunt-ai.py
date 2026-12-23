@@ -1336,7 +1336,7 @@ def load_cloud_request_config():
     consent = _read_private_cloud_state(CLOUD_CONSENT_FILE)
     if consent is None:
         return None
-    if set(consent) != {"version", "enabled"} or consent.get("version") != CONSENT_VERSION:
+    if set(consent) != {"version", "enabled", "provider_id", "model"} or consent.get("version") != CONSENT_VERSION:
         raise SystemExit("Cloud consent record is invalid or outdated; review and renew consent.")
     if type(consent.get("enabled")) is not bool:
         raise SystemExit("Cloud consent state is invalid.")
@@ -1347,6 +1347,9 @@ def load_cloud_request_config():
             or not isinstance(selection.get("provider_id"), str)
             or not isinstance(selection.get("model"), str)):
         raise SystemExit("Cloud consent is enabled but no valid provider profile is selected.")
+    if (consent.get("provider_id") != selection["provider_id"]
+            or consent.get("model") != selection["model"]):
+        raise SystemExit("Cloud consent is not bound to the currently selected provider and model; renew consent.")
     try:
         profile = get_cloud_profile(PROFILE_FILE, selection["provider_id"])
     except ProviderProfileError as exc:
@@ -1389,6 +1392,7 @@ def provider_cloud_consent(action):
             return
         _write_private_cloud_state(CLOUD_CONSENT_FILE, {
             "version": CONSENT_VERSION, "enabled": True,
+            "provider_id": profile["provider_id"], "model": profile["model"],
         })
         print("Cloud consent enabled. Every request still requires its own exact SEND confirmation.")
         audit("cloud_consent_enabled", provider=profile["provider_id"], model=profile["model"],
@@ -1399,8 +1403,10 @@ def provider_cloud_consent(action):
     if input("Type DISABLE CLOUD to revoke cloud inference consent: ") != "DISABLE CLOUD":
         print("Cancelled; cloud consent was not changed.")
         return
+    selection = _read_private_cloud_state(CLOUD_SELECTION_FILE) or {}
     _write_private_cloud_state(CLOUD_CONSENT_FILE, {
         "version": CONSENT_VERSION, "enabled": False,
+        "provider_id": selection.get("provider_id"), "model": selection.get("model"),
     })
     print("Cloud consent disabled. HUNT will use the configured local provider.")
     audit("cloud_consent_disabled", consent_version=CONSENT_VERSION)
