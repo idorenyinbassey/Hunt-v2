@@ -9,6 +9,7 @@ import json
 import pathlib
 import sqlite3
 import sys
+import weakref
 
 sys.path.insert(0, sys.argv[1])
 import cloud_request_pipeline as pipeline
@@ -99,6 +100,7 @@ def fake_transport(response):
             "authorization": request.get_header("Authorization"),
             "gemini_key": request.get_header("X-goog-api-key"),
             "data": request.data,
+            "request_ref": weakref.ref(request),
         })
         return response
     return run
@@ -134,6 +136,7 @@ assert body["messages"][1]["content"] == json.dumps(
 )
 assert requests[-1]["authorization"] == "Bearer TEST_CLOUD_PIPELINE_SECRET"
 assert lease_instances[-1]._closed is True and lease_instances[-1]._headers == {}
+assert requests[-1]["request_ref"]() is None, "provider request object was retained after lease close"
 
 # Gemini uses its native adapter and x-goog-api-key header.
 gemini_cfg = make_config("gemini")
@@ -153,6 +156,7 @@ assert gemini_request["gemini_key"] == "TEST_CLOUD_PIPELINE_SECRET"
 assert gemini_request["authorization"] is None
 assert b"TEST_CLOUD_PIPELINE_SECRET" not in gemini_request["data"]
 assert lease_instances[-1]._closed is True and lease_instances[-1]._headers == {}
+assert requests[-1]["request_ref"]() is None, "Gemini request object was retained after lease close"
 
 # OpenRouter fallback is disabled even before the adapter-level hardening lands.
 openrouter_cfg = make_config("openrouter")
