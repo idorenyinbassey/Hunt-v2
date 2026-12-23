@@ -1500,7 +1500,7 @@ def provider_cloud_profile_set(provider_id):
         raise SystemExit("Gemini model ID must contain only letters, digits, dots, underscores or hyphens.")
     if input("Type CONFIGURE to save this cloud profile: ").strip() != "CONFIGURE":
         print("Cancelled; no cloud profile was changed.")
-        return
+        return False
     _write_private_cloud_state(CLOUD_CONSENT_FILE, {
         "version": CONSENT_VERSION, "enabled": False,
         "provider_id": provider_id, "model": model,
@@ -1514,6 +1514,7 @@ def provider_cloud_profile_set(provider_id):
         raise SystemExit("Cloud provider profile was not saved or selected: " + str(exc)) from exc
     print("Cloud profile saved and selected. Cloud inference remains disabled.")
     audit("cloud_provider_profile_configured", provider=provider_id, model=model)
+    return True
 
 
 def provider_cloud_profile_list():
@@ -1714,7 +1715,8 @@ def main():
     elif args[0] == "provider-vault-clear" and len(args) == 1:
         provider_vault_clear()
     elif args[0] == "provider-cloud-profile-set" and len(args) == 2:
-        provider_cloud_profile_set(args[1])
+        if provider_cloud_profile_set(args[1]) is False:
+            return 1
     elif args[0] == "provider-cloud-profile-list" and len(args) == 1:
         provider_cloud_profile_list()
     elif args[0] == "provider-cloud-consent" and len(args) == 2:
