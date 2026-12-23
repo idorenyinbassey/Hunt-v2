@@ -1014,7 +1014,7 @@ def analyze_workspace(label, target):
             raise SystemExit("Analysis-only provider unexpectedly proposed executable actions.")
         ai_summary = proposal["summary"]
     except SystemExit as exc:
-        print("Ollama commentary unavailable; deterministic analysis is still complete: "
+        print("AI commentary unavailable; deterministic analysis is still complete: "
               + terminal_safe(exc), file=sys.stderr)
 
     written = save_report(ROOT, label, report, ai_summary)
