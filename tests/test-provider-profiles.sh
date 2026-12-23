@@ -21,16 +21,19 @@ with tempfile.TemporaryDirectory() as temp:
     assert module.list_cloud_profiles(path) == []
     groq = module.save_cloud_profile(path, "groq", "openai/gpt-oss-20b")
     openrouter = module.save_cloud_profile(path, "openrouter", "meta-llama/llama-3.3-70b-instruct:free")
+    gemini = module.save_cloud_profile(path, "gemini", "gemini-2.5-flash")
+    assert module.get_cloud_profile(path, "gemini")["base_url"] == "https://generativelanguage.googleapis.com/v1beta"
+    assert module.get_cloud_profile(path, "gemini")["adapter"] == "google_gemini"
     assert module.get_cloud_profile(path, "groq")["base_url"] == "https://api.groq.com/openai/v1"
     assert module.get_cloud_profile(path, "openrouter")["base_url"] == "https://openrouter.ai/api/v1"
     assert module._validate_model("vendor_model_v1") == "vendor_model_v1"
     profiles = module.list_cloud_profiles(path)
-    assert [item["provider_id"] for item in profiles] == ["groq", "openrouter"]
+    assert [item["provider_id"] for item in profiles] == ["gemini", "groq", "openrouter"]
     assert all(item["mode"] == "cloud" for item in profiles)
     assert all(item["credential_storage"].startswith("age_encrypted_vault") for item in profiles)
     assert path.stat().st_mode & 0o777 == 0o600
     assert path.parent.stat().st_mode & 0o777 == 0o700
-    print("PASS: fixed Groq and OpenRouter profiles save with private permissions")
+    print("PASS: fixed Gemini, Groq and OpenRouter profiles save with private permissions")
 
     for provider_id, model in (
         ("unknown", "model-x"),
@@ -128,12 +131,13 @@ controller_spec = importlib.util.spec_from_file_location("hunt_ai_profiles_contr
 controller = importlib.util.module_from_spec(controller_spec)
 controller_spec.loader.exec_module(controller)
 with mock.patch("builtins.input", side_effect=["openai/gpt-oss-20b", "CONFIGURE"]):
-    controller.provider_cloud_profile_set("groq")
+    controller.provider_cloud_profile_set("gemini")
 assert controller.PROFILE_FILE.is_file()
+assert module.get_cloud_profile(controller.PROFILE_FILE, "gemini")["adapter"] == "google_gemini"
 assert controller.VAULT_FILE != controller.CLOUD_VAULT_FILE
 with contextlib.redirect_stdout(io.StringIO()) as rendered:
     controller.provider_cloud_profile_list()
-assert "GroqCloud" in rendered.getvalue()
+assert "Google Gemini" in rendered.getvalue()
 assert "Cloud inference: **Disabled**" in rendered.getvalue()
 assert "Credentials displayed or decrypted: **No**" in rendered.getvalue()
 
