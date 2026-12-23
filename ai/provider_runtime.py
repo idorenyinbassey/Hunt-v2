@@ -71,7 +71,8 @@ def cloud_credential_lease(config, profile_path, vault_path, send_confirmed=Fals
             or profile.get("mode") != "cloud"
             or profile.get("model") != model
             or provider_id not in CLOUD_PROVIDERS
-            or profile.get("adapter") != CLOUD_PROVIDERS[provider_id]["adapter"]):
+            or profile.get("adapter") != CLOUD_PROVIDERS[provider_id]["adapter"]
+            or config.get("adapter", "openai_compatible") != profile.get("adapter")):
         raise ProviderRuntimeError("cloud provider configuration does not match its saved profile")
 
     try:
