@@ -59,7 +59,8 @@ class GeminiDeveloperAdapter:
             raise ProviderAdapterError("Gemini request inputs are invalid")
         parsed = urlparse(base_url.rstrip("/"))
         if (parsed.scheme != "https" or parsed.hostname != "generativelanguage.googleapis.com"
-                or parsed.username or parsed.password or parsed.query or parsed.fragment):
+                or parsed.port not in (None, 443) or parsed.username or parsed.password
+                or parsed.query or parsed.fragment or parsed.path.rstrip("/") not in {"/v1beta", "/v1"}):
             raise ProviderAdapterError("Gemini endpoint must be the official HTTPS Developer API host")
         try:
             source = json.loads(body.decode("utf-8"))
@@ -73,9 +74,13 @@ class GeminiDeveloperAdapter:
             raise ProviderAdapterError("Gemini message list is invalid")
         system_parts = []
         contents = []
+        total_chars = 0
         for message in messages:
             if not isinstance(message, dict) or not isinstance(message.get("content"), str):
                 raise ProviderAdapterError("Gemini supports bounded text-only messages in this adapter")
+            total_chars += len(message["content"])
+            if len(message["content"]) > 65536 or total_chars > 131072:
+                raise ProviderAdapterError("Gemini text input exceeds the adapter size limit")
             role = message.get("role")
             if role == "system":
                 system_parts.append(message["content"])
@@ -91,7 +96,7 @@ class GeminiDeveloperAdapter:
         payload = {
             "contents": contents,
             "generationConfig": {
-                "temperature": source.get("temperature", 0.1),
+                "temperature": 0.1,
                 "responseMimeType": "application/json",
                 "maxOutputTokens": 2048,
             },
