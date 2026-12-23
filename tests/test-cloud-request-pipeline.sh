@@ -96,7 +96,7 @@ def fake_transport(response):
             raise ProviderTransportError("provider request cancelled by HUNT STOP")
         assert timeout_seconds == 10
         assert max_response_bytes == 1024 * 1024
-        assert "TEST_CLOUD_PIPELINE_SECRET" not in request.data
+        assert b"TEST_CLOUD_PIPELINE_SECRET" not in request.data
         requests.append({
             "url": request.full_url,
             "authorization": request.get_header("Authorization"),
