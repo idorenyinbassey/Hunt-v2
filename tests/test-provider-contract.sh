@@ -26,6 +26,8 @@ for provider_id in ("groq", "openrouter"):
         "model": "contract-test-model",
         "messages": [{"role": "user", "content": "aggregate counts only"}],
         "temperature": 0.1,
+        "provider": {"allow_fallbacks": True},
+        "models": ["unapproved-fallback-model"],
     }
     request = adapter.build_request(
         profile["base_url"], json.dumps(payload).encode("utf-8"),
