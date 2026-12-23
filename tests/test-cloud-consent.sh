@@ -67,7 +67,7 @@ assert config["base_url"] == "https://api.groq.com/openai/v1"
 
 # Revocation remains available even when a readable consent record is stale.
 controller._write_private_cloud_state(controller.CLOUD_CONSENT_FILE, {
-    "version": controller.CONSENT_VERSION - 1, "enabled": True,
+    "version": "0", "enabled": True,
     "provider_id": "groq", "model": "llama-3.3-70b-versatile",
 })
 controller._read_controlling_tty = lambda _prompt: "DISABLE CLOUD"
