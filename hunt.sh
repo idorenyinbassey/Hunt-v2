@@ -274,6 +274,7 @@ ai_menu() {
     fi
   }
   ai_setup_wizard() {
+    local ai_mode_choice="" ai_cloud_choice="" ai_cloud_provider=""
     echo "HUNT AI operating mode"
     echo "1) Local AI — use Ollama on this device or a trusted local host"
     echo "2) Cloud AI — use Gemini, Groq or OpenRouter"
