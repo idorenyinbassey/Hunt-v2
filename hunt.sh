@@ -464,6 +464,11 @@ ai_menu_legacy() {
     17)
       bash "$ROOT/ai/hunt-ai.sh" release-readiness-v15 || echo "V15 release-readiness audit found blockers."
       ;;
+    18)
+      echo "Routing preferences: local | cloud | auto"
+      read -r -p "Preference: " ai_route_preference
+      bash "$ROOT/ai/hunt-ai.sh" routing-preference "$ai_route_preference" || echo "Routing preference was not changed."
+      ;;
     *) echo "Invalid choice." ;;
   esac
 }
@@ -533,7 +538,17 @@ ai_menu() {
         *) echo "Returning to HUNT AI menu."; return 0 ;;
       esac
       ;;
-    4) internal_choice=2 ;;
+    4)
+      echo "AI settings"
+      echo "1) Configure Local or Cloud provider"
+      echo "2) Set routing preference (Local / Cloud / Auto)"
+      read -r -p "Choose setting: " task_choice
+      case "$task_choice" in
+        1) internal_choice=2 ;;
+        2) internal_choice=18 ;;
+        *) echo "Returning to HUNT AI menu."; return 0 ;;
+      esac
+      ;;
     0) return 0 ;;
     *) echo "Invalid choice."; return 0 ;;
   esac
