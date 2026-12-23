@@ -62,10 +62,10 @@ persistent plaintext cache or indefinite unlocked state. The explicit
 unlock command is a one-command passphrase/ciphertext verification; lock is
 the default state between commands.
 
-The V3 vault does not enable cloud providers. Only the currently configured
-loopback provider profile can be assigned a key. Provider inventory never
-decrypts the vault and displays only credential-presence and locked-state
-metadata. A legacy V2 plaintext key can be migrated only through an explicit
+The V3 local vault does not enable cloud inference. It remains dedicated to
+the configured loopback provider. Cloud profiles and credentials use a
+separate metadata registry and a separate encrypted vault. Provider inventory
+never decrypts either vault. A legacy V2 plaintext key can be migrated only through an explicit
 `MIGRATE` confirmation; encryption must succeed before the old file is
 removed. File deletion is not guaranteed secure erasure on flash storage.
 
@@ -88,6 +88,42 @@ Security limits:
 The existing cloud transfer gate, explicit consent and SEND confirmation,
 minimized evidence allowlist, provider/model selection, HTTPS requirements,
 no-paid-fallback policy, and local deterministic scope/STOP/approval
-boundaries remain separate and unchanged. Cloud provider setup remains
-disabled until provider-specific integration, quota handling, privacy review,
-and independent security testing are complete.
+boundaries remain separate and unchanged. Cloud inference remains disabled until active-profile selection, provider
+request integration, quota handling, privacy review, and independent security
+testing are complete.
+
+## Cloud Provider Profiles V1 — configuration-only stage
+
+The profile registry supports two fixed HTTPS providers:
+
+- GroqCloud: `https://api.groq.com/openai/v1`
+- OpenRouter: `https://openrouter.ai/api/v1`
+
+Profile metadata is stored in `private/ai/provider-profiles.json`, with exact
+provider model IDs and no credentials. Endpoints are compiled into the
+allowlist; arbitrary remote URLs are not accepted. Profile setup requires an
+explicit `CONFIGURE` confirmation and performs no network request.
+
+Cloud API keys are entered through hidden terminal input and stored in a
+separate age-encrypted file, `private/ai/provider-cloud-vault.age`. This is
+deliberately separate from the local Ollama vault,
+`private/ai/provider-vault.age`. Cloud credential commands cannot overwrite
+or clear the local credential. Both vaults use the same passphrase-based
+age backend and retain no persistent plaintext cache.
+
+Commands:
+
+    bash ai/hunt-ai.sh provider-cloud-profile-set groq
+    bash ai/hunt-ai.sh provider-cloud-profile-set openrouter
+    bash ai/hunt-ai.sh provider-cloud-profile-list
+    bash ai/hunt-ai.sh provider-cloud-key-set <groq|openrouter>
+    bash ai/hunt-ai.sh provider-cloud-key-clear <groq|openrouter>
+    bash ai/hunt-ai.sh provider-cloud-vault-status
+
+These commands only manage profile metadata and encrypted credentials.
+They do not validate credentials, call provider endpoints, activate a cloud
+profile, grant consent, or enable inference. Provider free tiers, model
+availability, quotas, retention, and billing can change and must be checked
+against current provider terms. The next integration stage must preserve the
+versioned consent gate, exact evidence preview, per-request `SEND` approval,
+and prohibit silent model/provider or free-to-paid fallback.
