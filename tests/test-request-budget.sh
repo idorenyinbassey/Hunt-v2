@@ -58,6 +58,21 @@ except Error:
     pass
 else:
     raise AssertionError("unknown cost must fail closed when ceiling is configured")
+for bad_cost in (float("nan"), float("inf"), float("-inf")):
+    for configured_policy in (cost_policy,):
+        try:
+            Budget(configured_policy).authorize_request(10, estimated_cost=bad_cost)
+        except Error:
+            pass
+        else:
+            raise AssertionError("non-finite cost estimate must fail closed")
+    try:
+        Policy(3, 100, 10, max_estimated_cost=bad_cost)
+    except Error:
+        pass
+    else:
+        raise AssertionError("non-finite cost ceiling must be rejected")
+
 cost_budget.authorize_request(10, estimated_cost=0.6)
 try:
     cost_budget.authorize_request(10, estimated_cost=0.5)
