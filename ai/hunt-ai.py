@@ -1442,7 +1442,7 @@ def provider_cloud_profile_list():
         raise SystemExit("Cloud provider profile inventory blocked: " + str(exc)) from exc
     print("# HUNT AI Cloud Provider Profiles")
     print("- Network requests: **No**")
-    print("- Cloud inference: **Disabled**")
+    print("- Provider requests from this inventory: **None**")
     print("- Credentials displayed or decrypted: **No**")
     consent = _read_private_cloud_state(CLOUD_CONSENT_FILE)
     print("- Cloud consent: **" + ("enabled" if consent and consent.get("enabled") is True else "disabled") + "**")
@@ -1468,7 +1468,7 @@ def provider_cloud_key_set(provider_id):
     except (OSError, ValueError, ProviderVaultError, ProviderProfileError) as exc:
         raise SystemExit("Could not store cloud credential: " + str(exc)) from exc
     print("Cloud API key stored in the age-encrypted vault for " + provider_id + ".")
-    print("No cloud request was made; cloud inference remains disabled.")
+    print("No cloud request was made; the existing consent state is unchanged.")
     audit("cloud_provider_credential_updated", provider=provider_id)
 
 
