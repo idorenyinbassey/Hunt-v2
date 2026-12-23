@@ -33,6 +33,12 @@ assert consent == {"version": controller.CONSENT_VERSION, "enabled": False,
                    "provider_id": "groq", "model": "llama-3.3-70b-versatile"}
 assert controller.load_cloud_request_config() is None
 
+# Cancelling an update to an existing profile is a failed setup step.
+with mock.patch("builtins.input", side_effect=["new-model-id", "CANCEL"]):
+    assert controller.provider_cloud_profile_set("groq") is False
+assert controller.get_cloud_profile(controller.PROFILE_FILE, "groq")["model"] == "llama-3.3-70b-versatile"
+assert controller.load_cloud_request_config() is None
+
 def unexpected_consent_prompt(_prompt):
     raise AssertionError("disabled cloud consent must not require a confirmation prompt")
 controller._read_controlling_tty = unexpected_consent_prompt
