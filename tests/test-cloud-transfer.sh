@@ -47,6 +47,20 @@ context = {
     },
     "sstimap_candidate_counts": {"unauthenticated": 2, "authenticated": 1},
     "available_actions": [{"module": "xsstrike", "auth": False}],
+    "exact_host_url_count": 9,
+    "exact_host_query_url_count": 2,
+    "exact_host_gf_candidate_counts": {
+        "gf_xss.txt": 3, "gf_sqli.txt": 1, "gf_idor.txt": 4,
+        "gf_ssrf.txt": 0, "gf_redirect.txt": 0, "gf_lfi.txt": 0, "gf_rce.txt": 0,
+    },
+    "tool_readiness": {
+        "xsstrike": {"status": "ready", "candidate_count": 3,
+                     "reason": "/private/tool/path must not be sent"},
+        "dalfox": {"status": "blocked", "candidate_count": 3,
+                   "reason": "missing /private/binary/path"},
+        "sstimap": {"status": "no_candidates", "candidate_count": 0,
+                    "reason": "no candidate URLs"},
+    },
     "api_key": "SECRET_API_KEY",
     "raw_urls": ["https://app.example.com/?token=SECRET_TOKEN"],
 }
@@ -59,6 +73,17 @@ for forbidden in ("SECRET_COOKIE", "private-label", "SECRET_API_KEY",
 assert evidence["target_hostname"] == "app.example.com"
 assert evidence["recon_file_line_counts"]["urls.txt"] == 12
 assert evidence["available_actions"] == [{"module": "xsstrike", "auth": False}]
+aggregates = evidence["analysis_aggregates"]
+assert aggregates["exact_host_url_count"] == 9
+assert aggregates["exact_host_query_url_count"] == 2
+assert aggregates["exact_host_gf_candidate_counts"]["gf_idor.txt"] == 4
+assert aggregates["tool_readiness"]["xsstrike"] == {
+    "status": "ready", "candidate_count": 3
+}
+assert aggregates["tool_readiness"]["dalfox"]["status"] == "blocked"
+assert "/private/tool/path" not in serialized
+assert "/private/binary/path" not in serialized
+assert "reason" not in serialized
 assert "scope_check_passed_for_selected_host" not in serialized
 
 for bad in (
