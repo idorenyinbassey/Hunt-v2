@@ -1465,6 +1465,17 @@ def provider_cloud_consent(action):
               consent_version=CONSENT_VERSION)
         return True
 
+    current = _read_private_cloud_state(CLOUD_CONSENT_FILE)
+    if current is None:
+        print("Cloud consent is already disabled.")
+        return True
+    if (set(current) != {"version", "enabled", "provider_id", "model"}
+            or current.get("version") != CONSENT_VERSION
+            or type(current.get("enabled")) is not bool):
+        raise SystemExit("Cloud consent record is invalid or outdated; review it before changing modes.")
+    if current["enabled"] is False:
+        print("Cloud consent is already disabled.")
+        return True
     if _read_controlling_tty("Type DISABLE CLOUD to revoke cloud inference consent: ") != "DISABLE CLOUD":
         print("Cancelled; cloud consent was not changed.")
         return False
