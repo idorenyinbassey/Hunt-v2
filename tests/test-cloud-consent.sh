@@ -22,7 +22,7 @@ assert controller.load_cloud_request_config() is None
 controller._require_controlling_tty = lambda: None
 controller._read_controlling_tty = lambda _prompt: ""
 controller._write_controlling_tty = lambda _message: None
-controller.vault_status = lambda _path: {"configured": True}
+controller.get_provider_credential = lambda _path, provider_id: "test-credential-for-" + provider_id
 
 with mock.patch("builtins.input", side_effect=["llama-3.3-70b-versatile", "CONFIGURE"]):
     controller.provider_cloud_profile_set("groq")
@@ -38,18 +38,20 @@ controller.provider_cloud_consent("enable")
 assert controller.load_cloud_request_config() is None
 
 # No credential configured means consent cannot be enabled or prompted.
-controller.vault_status = lambda _path: {"configured": False}
+def missing_credential(_path, _provider_id):
+    raise controller.ProviderVaultError("no credential is stored for the selected provider")
+controller.get_provider_credential = missing_credential
 prompt_calls = []
 controller._read_controlling_tty = lambda prompt: prompt_calls.append(prompt) or "ENABLE CLOUD"
 try:
     controller.provider_cloud_consent("enable")
 except SystemExit as exc:
-    assert "encrypted cloud vault" in str(exc)
+    assert "selected provider API key" in str(exc)
 else:
     raise AssertionError("cloud consent enabled without an encrypted credential")
 assert prompt_calls == []
 
-controller.vault_status = lambda _path: {"configured": True}
+controller.get_provider_credential = lambda _path, provider_id: "test-credential-for-" + provider_id
 controller._read_controlling_tty = lambda _prompt: "ENABLE CLOUD"
 controller.provider_cloud_consent("enable")
 config = controller.load_cloud_request_config()
