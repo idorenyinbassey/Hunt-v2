@@ -7,7 +7,7 @@ opening a lease, and must keep the lease alive only around one provider request.
 from contextlib import contextmanager
 
 from provider_policy import ProviderPolicyError, require_cloud_opt_in
-from provider_profiles import ProviderProfileError, get_cloud_profile
+from provider_profiles import CLOUD_PROVIDERS, ProviderProfileError, get_cloud_profile
 from provider_vault import ProviderVaultError, get_provider_credential
 
 
@@ -70,7 +70,8 @@ def cloud_credential_lease(config, profile_path, vault_path, send_confirmed=Fals
     if (profile.get("provider_id") != provider_id
             or profile.get("mode") != "cloud"
             or profile.get("model") != model
-            or profile.get("adapter") != "openai_compatible"):
+            or provider_id not in CLOUD_PROVIDERS
+            or profile.get("adapter") != CLOUD_PROVIDERS[provider_id]["adapter"]):
         raise ProviderRuntimeError("cloud provider configuration does not match its saved profile")
 
     try:
