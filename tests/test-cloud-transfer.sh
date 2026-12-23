@@ -160,10 +160,11 @@ with tempfile.TemporaryDirectory() as state_temp:
     controller.CLOUD_SELECTION_FILE.write_text(json.dumps(selection), encoding="utf-8")
     controller.CLOUD_SELECTION_FILE.chmod(0o600)
     assert controller.load_cloud_request_config()["provider"] == "groq"
+    controller.local_provider_configured = lambda: True
     controller._read_controlling_tty = lambda prompt: "CANCEL"
     controller._write_controlling_tty = lambda message: None
     try:
-        controller.call_model(context)
+        controller.call_model(context, task="model_assisted_classification")
     except SystemExit as exc:
         assert "cancelled" in str(exc).lower()
     else:
@@ -178,7 +179,7 @@ with tempfile.TemporaryDirectory() as state_temp:
     controller.load_config = lambda: ({**config, "base_url": "https://provider.example/v1",
                                        "api_key": "SECRET_API_KEY"}, "SECRET_API_KEY")
     try:
-        controller.call_model(context)
+        controller.call_model(context, task="model_assisted_classification")
     except SystemExit as exc:
         assert "saved cloud profile" in str(exc).lower()
         assert "explicit" in str(exc).lower()
@@ -192,7 +193,7 @@ for invalid_mode_config in (
 ):
     controller.load_config = lambda cfg=invalid_mode_config: (cfg, "")
     try:
-        controller.call_model(context)
+        controller.call_model(context, task="model_assisted_classification")
     except SystemExit as exc:
         assert "saved cloud profile" in str(exc).lower()
     else:
