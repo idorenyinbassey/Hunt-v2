@@ -1403,7 +1403,8 @@ def provider_cloud_profile_set(provider_id):
     print("Endpoint:", provider["base_url"])
     print("This stores only the selected provider and exact model ID.")
     print("It does not send a request, activate cloud inference, or grant cloud consent.")
-    print("A later integration stage will require a data-transfer preview and exact SEND confirmation for each request.")
+    print("Cloud inference remains disabled until versioned consent is explicitly enabled.")
+    print("Every request requires a minimized evidence preview and exact SEND confirmation.")
     model = input("Exact model ID: ").strip()
     if input("Type CONFIGURE to save this cloud profile: ").strip() != "CONFIGURE":
         print("Cancelled; no cloud profile was changed.")
@@ -1619,6 +1620,8 @@ def main():
         provider_cloud_profile_set(args[1])
     elif args[0] == "provider-cloud-profile-list" and len(args) == 1:
         provider_cloud_profile_list()
+    elif args[0] == "provider-cloud-consent" and len(args) == 2:
+        provider_cloud_consent(args[1])
     elif args[0] == "provider-cloud-key-set" and len(args) == 2:
         provider_cloud_key_set(args[1])
     elif args[0] == "provider-cloud-key-clear" and len(args) == 2:
