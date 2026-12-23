@@ -14,7 +14,7 @@ from pathlib import Path
 
 PROFILE_VERSION = 1
 MAX_PROFILE_BYTES = 64 * 1024
-MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+@-]{0,159}$")
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+@_-]{0,159}$")
 
 CLOUD_PROVIDERS = {
     "groq": {
