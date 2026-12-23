@@ -297,7 +297,7 @@ try:
         transport_fn=broken_transport,
     )
 except pipeline.CloudPipelineError as exc:
-    assert "transport failed safely" in str(exc)
+    assert "cloud provider request failed safely" in str(exc)
 else:
     raise AssertionError("transport failure was not surfaced")
 assert lease_instances[-1]._closed is True and lease_instances[-1]._headers == {}
