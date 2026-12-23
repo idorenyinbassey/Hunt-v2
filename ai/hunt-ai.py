@@ -45,6 +45,7 @@ from provider_manager import build_provider_inventory, render_provider_inventory
 from provider_secrets import (ProviderSecretError, read_provider_secret, clear_provider_secret)
 from provider_vault import (ProviderVaultError, get_provider_credential, set_provider_credential, remove_provider_credential, vault_status, verify_vault_unlock)
 from provider_profiles import (CLOUD_PROVIDERS, ProviderProfileError, save_cloud_profile, list_cloud_profiles, get_cloud_profile)
+from hybrid_router import decide_route, HybridRoutingError
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -710,10 +711,57 @@ def read_bounded_response(response, deadline, max_bytes=1024 * 1024, socket_obj=
     return b"".join(chunks)
 
 
-def call_model(context):
+def local_provider_configured():
+    """Check local provider configuration metadata without decrypting credentials or probing a network."""
+    if AI_DIR.is_symlink() or CONFIG.is_symlink():
+        raise SystemExit("Local provider configuration path is unsafe.")
+    if not CONFIG.is_file():
+        return False
+    if CONFIG.stat().st_mode & 0o077:
+        raise SystemExit("Local provider configuration permissions are too open.")
+    try:
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise SystemExit("Local provider configuration is unreadable or malformed.") from exc
+    if not isinstance(cfg, dict) or cfg.get("mode", "local") != "local":
+        return False
+    if not isinstance(cfg.get("model"), str) or not cfg["model"].strip():
+        raise SystemExit("Local provider model configuration is invalid.")
+    parsed = urlparse(str(cfg.get("base_url", "")))
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise SystemExit("Local provider URL contains an invalid port.") from exc
+    return bool(parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+                and parsed.scheme in {"http", "https"}
+                and not parsed.username and not parsed.password
+                and not parsed.query and not parsed.fragment)
+
+
+def route_model_task(task, cloud_config=None):
+    """Resolve an explicit controller task through the deterministic Hybrid policy."""
+    local_available = local_provider_configured()
+    # A selected, consented cloud profile is the operator's explicit Cloud
+    # preference. Consent alone never bypasses the task allowlist or SEND gate.
+    preference = "cloud" if cloud_config is not None else "auto"
+    decision = decide_route(
+        task, local_available, cloud_config=cloud_config,
+        preference=preference, send_confirmed=False,
+    )
+    print("Hybrid route: " + str(decision["route"]).upper()
+          + " — " + terminal_safe(decision["reason"]))
+    return decision
+
+
+def call_model(context, task):
     # Cloud mode is entered only through a separately stored, versioned opt-in.
     cloud_config = load_cloud_request_config()
-    if cloud_config is not None:
+    decision = route_model_task(task, cloud_config)
+    if decision["route"] == "blocked":
+        raise SystemExit("Hybrid routing blocked this task: " + decision["reason"])
+    if decision["route"] in {"cloud_pending_send", "cloud"}:
+        if cloud_config is None:
+            raise SystemExit("Hybrid routing selected Cloud without a valid consent-bound profile.")
         try:
             return call_cloud_request(
                 context, cloud_config, PROFILE_FILE, CLOUD_VAULT_FILE,
@@ -839,7 +887,7 @@ def make_plan(label, host, auth_requested):
     if auth_requested and not session_exists(label, host):
         raise SystemExit("No usable session bound to this exact host exists. Re-authenticate this workspace before authenticated testing.")
     context = context_for(label, host, auth_requested)
-    proposal = validate_plan(call_model(context), context)
+    proposal = validate_plan(call_model(context, task="model_assisted_classification"), context)
     plan_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:8]
     envelope = {"plan_id": plan_id, "created_at": time.time(), "target": host,
                 "label": label, "scope_checked": True, "auth_requested": bool(auth_requested), "actions": proposal["actions"],
@@ -1029,7 +1077,7 @@ def analyze_workspace(label, target):
     }
     ai_summary = ""
     try:
-        proposal = validate_plan(call_model(provider_context), provider_context)
+        proposal = validate_plan(call_model(provider_context, task="recon_summary"), provider_context)
         if proposal["actions"]:
             raise SystemExit("Analysis-only provider unexpectedly proposed executable actions.")
         ai_summary = proposal["summary"]
