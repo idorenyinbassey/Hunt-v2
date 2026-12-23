@@ -71,6 +71,19 @@ assert config["provider"] == "groq"
 assert config["adapter"] == "openai_compatible"
 assert config["base_url"] == "https://api.groq.com/openai/v1"
 
+# A stale but disabled consent record is normalized without prompting so
+# local inference can continue under the current schema.
+controller._write_private_cloud_state(controller.CLOUD_CONSENT_FILE, {
+    "version": "0", "enabled": False,
+    "provider_id": "groq", "model": "old-model",
+})
+controller._read_controlling_tty = unexpected_consent_prompt
+assert controller.provider_cloud_consent("disable") is True
+normalized_disabled = controller._read_private_cloud_state(controller.CLOUD_CONSENT_FILE)
+assert normalized_disabled == {"version": controller.CONSENT_VERSION, "enabled": False,
+                               "provider_id": None, "model": None}
+assert controller.load_cloud_request_config() is None
+
 # Revocation remains available even when a readable consent record is stale.
 controller._write_private_cloud_state(controller.CLOUD_CONSENT_FILE, {
     "version": "0", "enabled": True,
