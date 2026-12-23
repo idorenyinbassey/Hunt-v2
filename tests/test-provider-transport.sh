@@ -29,10 +29,14 @@ class Response:
     def read(self, size=-1):
         self.read_sizes.append(size)
         return self.stream.read(size)
+    def read1(self, size=-1):
+        self.read_sizes.append(size)
+        return self.stream.read(size)
 
 class FakeOpener:
     def __init__(self, response=None, error=None):
         self.response, self.error, self.calls = response, error, []
+        self.handlers = [_NoRedirectHandler()]
     def open(self, request, timeout):
         self.calls.append((request, timeout))
         if self.error:
@@ -118,6 +122,10 @@ import provider_transport
 clock = [100.0]
 class SlowDripResponse(Response):
     def read(self, size=-1):
+        self.read_sizes.append(size)
+        clock[0] += 11.0
+        return b"x"
+    def read1(self, size=-1):
         self.read_sizes.append(size)
         clock[0] += 11.0
         return b"x"
