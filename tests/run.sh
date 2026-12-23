@@ -39,6 +39,7 @@ run_test test-recon-failure-handling.sh
 run_test test-nuclei-picker.sh
 run_test test-auth-hardening.sh
 run_test test-provider-adapter.sh
+run_test test-provider-transport.sh
 run_test test-gemini-adapter.sh
 run_test test-provider-manager.sh
 run_test test-provider-profiles.sh
