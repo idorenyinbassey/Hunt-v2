@@ -57,9 +57,14 @@ class GeminiDeveloperAdapter:
 
         if not isinstance(base_url, str) or not isinstance(body, bytes) or not isinstance(headers, dict):
             raise ProviderAdapterError("Gemini request inputs are invalid")
-        parsed = urlparse(base_url.rstrip("/"))
-        if (parsed.scheme != "https" or parsed.hostname != "generativelanguage.googleapis.com"
-                or parsed.port not in (None, 443) or parsed.username or parsed.password
+        try:
+            parsed = urlparse(base_url.rstrip("/"))
+            parsed_port = parsed.port
+            parsed_host = parsed.hostname
+        except ValueError as exc:
+            raise ProviderAdapterError("Gemini endpoint URL is malformed") from exc
+        if (parsed.scheme != "https" or parsed_host != "generativelanguage.googleapis.com"
+                or parsed_port not in (None, 443) or parsed.username or parsed.password
                 or parsed.query or parsed.fragment or parsed.path.rstrip("/") not in {"/v1beta", "/v1"}):
             raise ProviderAdapterError("Gemini endpoint must be the official HTTPS Developer API host")
         try:
