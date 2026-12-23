@@ -1470,6 +1470,14 @@ def provider_cloud_consent(action):
         print("Cloud consent is already disabled.")
         return True
     if current.get("enabled") is False:
+        # Normalize legacy disabled records so local inference is not blocked
+        # by an obsolete consent schema/version.
+        normalized = {
+            "version": CONSENT_VERSION, "enabled": False,
+            "provider_id": None, "model": None,
+        }
+        if current != normalized:
+            _write_private_cloud_state(CLOUD_CONSENT_FILE, normalized)
         print("Cloud consent is already disabled.")
         return True
     if _read_controlling_tty("Type DISABLE CLOUD to revoke cloud inference consent: ") != "DISABLE CLOUD":
