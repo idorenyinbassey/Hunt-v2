@@ -690,6 +690,7 @@ def call_model(context):
     # Cloud mode is entered only through a separately stored, versioned opt-in.
     cloud_config = load_cloud_request_config()
     if cloud_config is not None:
+        _require_controlling_tty()
         try:
             return call_cloud_request(
                 context, cloud_config, PROFILE_FILE, CLOUD_VAULT_FILE,
