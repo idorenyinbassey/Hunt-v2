@@ -81,7 +81,7 @@ Run the read-only provider inventory:
 The inventory summarizes configured providers without displaying API keys. It
 performs no network checks and does not establish whether a key, account quota
 or model is currently valid. The guided setup is available from **23. HUNT AI
--> 2. Choose AI mode and configure provider**. Local Ollama and the guarded
+-> 4. AI settings**. Local Ollama and the guarded
 Gemini, Groq and OpenRouter cloud paths are supported. Cloudflare Workers AI
 and Cerebras remain catalog/research candidates rather than selectable
 providers in the guided setup.
