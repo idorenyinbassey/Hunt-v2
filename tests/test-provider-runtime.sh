@@ -48,7 +48,10 @@ with tempfile.TemporaryDirectory() as directory:
 
     # Profile/model mismatch and missing credentials fail closed.
     for bad_config in ({**config, "model": "different-model"},
-                       {**config, "provider": "openrouter"}):
+                       {**config, "provider": "openrouter"},
+                       {**config, "provider": "gemini", "model": "gemini-2.5-flash",
+                        "adapter": "openai_compatible"},
+                       {**config, "adapter": "google_gemini"}):
         try:
             with cloud_credential_lease(bad_config, profiles, vault, True):
                 raise AssertionError("mismatched profile unexpectedly accepted")
