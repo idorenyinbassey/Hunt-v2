@@ -130,7 +130,7 @@ os.environ["HUNT_ROOT"] = temp
 controller_spec = importlib.util.spec_from_file_location("hunt_ai_profiles_controller", root / "ai" / "hunt-ai.py")
 controller = importlib.util.module_from_spec(controller_spec)
 controller_spec.loader.exec_module(controller)
-with mock.patch("builtins.input", side_effect=["openai/gpt-oss-20b", "CONFIGURE"]):
+with mock.patch("builtins.input", side_effect=["gemini-2.5-flash", "CONFIGURE"]):
     controller.provider_cloud_profile_set("gemini")
 assert controller.PROFILE_FILE.is_file()
 assert module.get_cloud_profile(controller.PROFILE_FILE, "gemini")["adapter"] == "google_gemini"
