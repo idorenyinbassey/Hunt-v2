@@ -71,6 +71,15 @@ for bad_headers in ({}, {"Authorization": "TEST_GEMINI_KEY"},
     else:
         raise AssertionError("invalid Gemini auth accepted")
 
+for bad_key in ("Bearer BAD\\nInjected: yes", "Bearer " + "X" * 5000):
+    try:
+        adapter.build_request("https://generativelanguage.googleapis.com/v1beta",
+                              json.dumps(source).encode(), {"Authorization": bad_key})
+    except ProviderAdapterError:
+        pass
+    else:
+        raise AssertionError("malformed Gemini API key header accepted")
+
 for bad_source in (
     {"model": "../bad", "messages": [{"role": "user", "content": "x"}]},
     {"model": "gemini-test", "messages": [{"role": "tool", "content": "x"}]},
