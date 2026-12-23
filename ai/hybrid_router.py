@@ -51,7 +51,7 @@ def decide_route(task, local_available, cloud_config=None,
         return _decision("blocked", "unknown", "task is not classified by the routing policy")
     if not isinstance(local_available, bool):
         raise HybridRoutingError("local availability must be an explicit boolean")
-    if preference not in PREFERENCES:
+    if not isinstance(preference, str) or preference not in PREFERENCES:
         raise HybridRoutingError("routing preference is invalid")
     if not isinstance(send_confirmed, bool):
         raise HybridRoutingError("SEND state must be an explicit boolean")
