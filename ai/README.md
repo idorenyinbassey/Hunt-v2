@@ -645,3 +645,40 @@ automatic provider switching or local/cloud fallback is implemented.
 Run the offline policy test with:
 
     bash tests/test-hybrid-router.sh
+
+### Hybrid routing controller integration — V2
+
+The V2 controller integration connects the deterministic policy in
+`hybrid_router.py` to the two existing model-backed controller workflows:
+
+- `plan` is classified as `model_assisted_classification`. With an
+  explicitly selected and consented Cloud profile, it may proceed only to
+  the existing minimized evidence preview and exact `SEND` gate.
+- `analyze` is classified as `recon_summary`. It remains local-preferred;
+  selecting Cloud does not make this task cloud-eligible.
+
+The controller checks whether a safe loopback Local provider profile is
+configured using metadata only. This is not a provider health check and does
+not decrypt credentials or make network requests. A configured but
+unreachable Local provider fails normally; HUNT never silently switches to
+Cloud. If no Local provider is configured, local-preferred or unknown tasks
+are blocked rather than promoted to Cloud.
+
+Each controller call must provide an explicit task class. Unknown task names
+fail closed. Credential, session, raw-URL, authenticated-evidence and secret
+exposure task classes remain local-only. The route and policy reason are
+printed before provider execution. A Cloud route decision is only
+`cloud_pending_send`; the existing cloud transfer pipeline still performs
+the evidence preview, exact `SEND`, budget, vault, bounded transport and
+STOP checks. The router itself does not invoke a provider or load evidence.
+
+This milestone does not add automatic fallback, a persisted Auto/Local/Cloud
+preference selector, provider health checks, or new cloud-eligible workflows.
+Those remain separate follow-up work. Scanner scope, written-authorization
+responsibility, execution approval, fixed module arguments and STOP behavior
+are unchanged.
+
+Run the controller integration tests with:
+
+    bash tests/test-hybrid-router.sh
+    bash tests/test-hybrid-controller.sh
