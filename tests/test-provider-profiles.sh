@@ -155,6 +155,14 @@ controller.remove_provider_credential = lambda path, provider_id: cleared.update
 with mock.patch("builtins.input", return_value="CLEAR"):
     controller.provider_cloud_key_clear("groq")
 assert cleared == {"path": controller.CLOUD_VAULT_FILE, "provider_id": "groq"}
+
+status_paths = []
+controller.vault_status = lambda path: status_paths.append(path) or {"configured": True, "locked": True}
+with contextlib.redirect_stdout(io.StringIO()) as vault_output:
+    controller.provider_cloud_vault_status()
+assert status_paths == [controller.CLOUD_VAULT_FILE]
+assert "Separate from local Ollama vault: **Yes**" in vault_output.getvalue()
+assert "Cloud inference: **disabled**" in vault_output.getvalue()
 print("PASS: controller keeps cloud credentials in a separate encrypted vault")
 print("HUNT AI cloud provider profile tests passed")
 PY
