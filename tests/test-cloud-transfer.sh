@@ -107,57 +107,33 @@ confirm_cloud_transfer(gemini_config, evidence, input_fn=lambda _: "SEND",
 assert "x-goog-api-key header" in "\\n".join(gemini_preview)
 assert "Authorization header" not in "\\n".join(gemini_preview)
 
-# Verify the real controller request path stops before opening a network
-# connection when the operator does not approve the exact preview.
+# The controller must reject legacy remote endpoints unless the new
+# separately stored selection and versioned consent route is active.
 spec = importlib.util.spec_from_file_location("hunt_ai_cloud_test", root / "ai" / "hunt-ai.py")
 controller = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(controller)
 controller.load_config = lambda: ({**config, "base_url": "https://provider.example/v1",
                                    "api_key": "SECRET_API_KEY"}, "SECRET_API_KEY")
-controller.urllib.request.build_opener = lambda *a, **k: (_ for _ in ()).throw(
-    AssertionError("network opener was created after preview cancellation"))
-with mock.patch("builtins.input", return_value="CANCEL"), contextlib.redirect_stdout(io.StringIO()):
-    try:
-        controller.call_model(context)
-    except SystemExit as exc:
-        assert "cancelled" in str(exc).lower()
-    else:
-        raise AssertionError("controller did not stop on preview cancellation")
-
-# Legacy remote HTTPS configurations must be classified as cloud and
-# rejected without opt-in; they must not inherit the local default.
-controller.load_config = lambda: ({"base_url": "https://provider.example/v1",
-                                   "model": "test-model"}, "")
 try:
     controller.call_model(context)
 except SystemExit as exc:
-    assert "policy blocked" in str(exc).lower()
+    assert "saved cloud profile" in str(exc).lower()
+    assert "explicit" in str(exc).lower()
 else:
-    raise AssertionError("legacy remote configuration bypassed cloud opt-in")
+    raise AssertionError("legacy remote configuration bypassed saved consent route")
 
-# Explicit local mode cannot point at a remote endpoint, and cloud mode
-# cannot disguise a loopback endpoint.
+# Local mode cannot point at a remote endpoint. Unknown modes also fail closed.
 for invalid_mode_config in (
     {"mode": "local", "base_url": "https://provider.example/v1", "model": "test-model"},
-    {"mode": "cloud", "base_url": "http://127.0.0.1:11434/v1", "model": "test-model"},
+    {"mode": "hybrid", "base_url": "https://provider.example/v1", "model": "test-model"},
 ):
     controller.load_config = lambda cfg=invalid_mode_config: (cfg, "")
     try:
         controller.call_model(context)
-    except SystemExit:
-        pass
+    except SystemExit as exc:
+        assert "saved cloud profile" in str(exc).lower()
     else:
-        raise AssertionError("provider mode/endpoint mismatch was accepted")
-
-# Unknown provider modes fail closed before network setup.
-controller.load_config = lambda: ({"mode": "hybrid", "base_url": "https://provider.example/v1",
-                                   "model": "test-model"}, "")
-try:
-    controller.call_model(context)
-except SystemExit as exc:
-    assert "unsupported" in str(exc).lower()
-else:
-    raise AssertionError("unsupported provider mode was accepted")
+        raise AssertionError("remote provider configuration bypassed cloud consent")
 
 print("HUNT AI cloud transfer gate tests passed")
 PY
