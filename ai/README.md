@@ -585,8 +585,10 @@ Remove a cloud key with:
 The cloud profile commands make no network requests and do not enable cloud
 inference. They do not validate a key, model availability, account eligibility,
 free quota, or provider billing state. Free/freemium terms and model access can
-change; check the provider's current dashboard and terms. No automatic
-provider/model fallback is configured.
+change; check the provider's current dashboard and terms. HUNT does not
+configure a fallback chain. OpenRouter itself enables provider-level failover
+by default; the future request adapter must explicitly disable it with
+`provider.allow_fallbacks=false` and must not send a model fallback list.
 
 Cloud inference will remain disabled until a separate integration change
 implements active-profile selection, explicit versioned consent, a minimized
