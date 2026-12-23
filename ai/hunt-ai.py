@@ -427,6 +427,30 @@ def load_config():
     return cfg, api_key
 
 
+def _write_controlling_tty(message):
+    try:
+        fd = os.open("/dev/tty", os.O_WRONLY | getattr(os, "O_NOCTTY", 0))
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(str(message) + "\n")
+            stream.flush()
+    except OSError as exc:
+        raise SystemExit("Cloud preview requires an interactive controlling terminal.") from exc
+
+
+def _read_controlling_tty(prompt):
+    try:
+        fd = os.open("/dev/tty", os.O_RDWR | getattr(os, "O_NOCTTY", 0))
+        with os.fdopen(fd, "r+", encoding="utf-8") as stream:
+            stream.write(prompt)
+            stream.flush()
+            line = stream.readline()
+        if line.endswith("\n"):
+            line = line[:-1]
+        return line
+    except OSError as exc:
+        raise SystemExit("Cloud confirmation requires an interactive controlling terminal.") from exc
+
+
 def _require_controlling_tty():
     try:
         fd = os.open("/dev/tty", os.O_RDWR | getattr(os, "O_NOCTTY", 0))
@@ -690,11 +714,12 @@ def call_model(context):
     # Cloud mode is entered only through a separately stored, versioned opt-in.
     cloud_config = load_cloud_request_config()
     if cloud_config is not None:
-        _require_controlling_tty()
         try:
             return call_cloud_request(
                 context, cloud_config, PROFILE_FILE, CLOUD_VAULT_FILE,
-                CLOUD_BUDGET_FILE, stop_file=configured_stop_file(),
+                CLOUD_BUDGET_FILE, input_fn=_read_controlling_tty,
+                output_fn=_write_controlling_tty,
+                stop_file=configured_stop_file(),
             )
         except (CloudPipelineError, ValueError, OSError) as exc:
             raise SystemExit("Cloud AI request blocked: " + str(exc)) from None
@@ -1393,8 +1418,7 @@ def provider_cloud_consent(action):
         print("The provider may retain or process submitted data under its own policies.")
         print("Usage is capped at 10 requests per UTC month and 2048 output tokens per request.")
         print("No monetary spending ceiling is configured; provider charges may apply.")
-        _require_controlling_tty()
-        if input("Type ENABLE CLOUD to record this versioned opt-in: ") != "ENABLE CLOUD":
+        if _read_controlling_tty("Type ENABLE CLOUD to record this versioned opt-in: ") != "ENABLE CLOUD":
             print("Cancelled; cloud consent remains disabled.")
             return
         _write_private_cloud_state(CLOUD_CONSENT_FILE, {
@@ -1406,8 +1430,7 @@ def provider_cloud_consent(action):
               consent_version=CONSENT_VERSION)
         return
 
-    _require_controlling_tty()
-    if input("Type DISABLE CLOUD to revoke cloud inference consent: ") != "DISABLE CLOUD":
+    if _read_controlling_tty("Type DISABLE CLOUD to revoke cloud inference consent: ") != "DISABLE CLOUD":
         print("Cancelled; cloud consent was not changed.")
         return
     _write_private_cloud_state(CLOUD_CONSENT_FILE, {
