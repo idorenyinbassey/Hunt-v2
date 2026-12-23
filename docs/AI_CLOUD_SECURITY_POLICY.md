@@ -125,6 +125,10 @@ These commands only manage profile metadata and encrypted credentials.
 They do not validate credentials, call provider endpoints, activate a cloud
 profile, grant consent, or enable inference. Provider free tiers, model
 availability, quotas, retention, and billing can change and must be checked
-against current provider terms. The next integration stage must preserve the
-versioned consent gate, exact evidence preview, per-request `SEND` approval,
-and prohibit silent model/provider or free-to-paid fallback.
+against current provider terms. OpenRouter's API defaults to provider-level
+failover; the integration must explicitly set `provider.allow_fallbacks=false`
+and must not send a model fallback list. Otherwise the router could move the
+same model request to another hosting provider with different pricing or data
+handling. The next integration stage must preserve the versioned consent gate,
+exact evidence preview, per-request `SEND` approval, and prohibit silent
+model/provider or free-to-paid fallback.
