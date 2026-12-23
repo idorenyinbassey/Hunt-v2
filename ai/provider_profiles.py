@@ -63,8 +63,9 @@ def _validate_model(model):
 
 def _load(path):
     path = Path(path)
-    if path.is_symlink():
-        raise ProviderProfileError("provider profile file must not be a symlink")
+    for item in (path, *path.parents):
+        if item.is_symlink():
+            raise ProviderProfileError("provider profile path must not contain symlinks")
     if not path.exists():
         return {"version": PROFILE_VERSION, "profiles": {}}
     info = path.lstat()
