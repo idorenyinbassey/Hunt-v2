@@ -535,7 +535,7 @@ ai_menu() {
       ;;
     4) internal_choice=2 ;;
     0) return 0 ;;
-    *) echo "Invalid choice."; return 1 ;;
+    *) echo "Invalid choice."; return 0 ;;
   esac
   AI_MENU_CHOICE_OVERRIDE="$internal_choice" ai_menu_legacy
 }
