@@ -36,6 +36,18 @@ controller._read_controlling_tty = lambda _prompt: " ENABLE CLOUD"
 controller.provider_cloud_consent("enable")
 assert controller.load_cloud_request_config() is None
 
+# No credential configured means consent cannot be enabled or prompted.
+controller.vault_status = lambda _path: {"configured": False}
+prompt_calls = []
+controller._read_controlling_tty = lambda prompt: prompt_calls.append(prompt) or "ENABLE CLOUD"
+try:
+    controller.provider_cloud_consent("enable")
+except SystemExit as exc:
+    assert "encrypted cloud vault" in str(exc)
+else:
+    raise AssertionError("cloud consent enabled without an encrypted credential")
+assert prompt_calls == []
+
 controller.vault_status = lambda _path: {"configured": True}
 controller._read_controlling_tty = lambda _prompt: "ENABLE CLOUD"
 controller.provider_cloud_consent("enable")
@@ -60,8 +72,8 @@ else:
 with mock.patch("builtins.input", side_effect=["gemini-2.5-flash", "CONFIGURE"]):
     controller.provider_cloud_profile_set("gemini")
 assert controller.load_cloud_request_config() is None
-with mock.patch("builtins.input", return_value="ENABLE CLOUD"):
-    controller.provider_cloud_consent("enable")
+controller._read_controlling_tty = lambda _prompt: "ENABLE CLOUD"
+controller.provider_cloud_consent("enable")
 gemini = controller.load_cloud_request_config()
 assert gemini["provider"] == "gemini" and gemini["adapter"] == "google_gemini"
 
