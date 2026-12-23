@@ -1408,12 +1408,23 @@ def provider_cloud_consent(action):
             raise SystemExit("Cloud provider selection does not match its saved model.")
         if profile["provider_id"] == "gemini" and not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", profile["model"]):
             raise SystemExit("Selected Gemini model ID is invalid for the fixed adapter.")
+        # Vault presence is global: a different provider's key must not
+        # satisfy this selection. Unlock once and verify the exact provider ID.
+        selected_credential = None
         try:
-            credential_status = vault_status(CLOUD_VAULT_FILE)
+            selected_credential = get_provider_credential(
+                CLOUD_VAULT_FILE, profile["provider_id"]
+            )
+            if not isinstance(selected_credential, str) or not selected_credential.strip():
+                raise ProviderVaultError("selected provider credential is empty")
         except ProviderVaultError as exc:
-            raise SystemExit("Cloud credential vault status is unavailable: " + str(exc)) from exc
-        if credential_status.get("configured") is not True:
-            raise SystemExit("Store the selected provider API key in the encrypted cloud vault before enabling consent.")
+            raise SystemExit(
+                "Store the selected provider API key in the encrypted cloud vault before enabling consent: "
+                + str(exc)
+            ) from exc
+        finally:
+            # Python cannot guarantee erasure of immutable string copies.
+            selected_credential = None
         _write_controlling_tty("CLOUD AI CONSENT")
         _write_controlling_tty("Provider: " + CLOUD_PROVIDERS[profile["provider_id"]]["name"])
         _write_controlling_tty("Model: " + profile["model"])
