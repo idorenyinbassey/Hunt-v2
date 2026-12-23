@@ -40,6 +40,7 @@ run_test test-nuclei-picker.sh
 run_test test-auth-hardening.sh
 run_test test-provider-adapter.sh
 run_test test-provider-manager.sh
+run_test test-provider-profiles.sh
 run_test test-provider-secrets.sh
 run_test test-provider-policy.sh
 run_test test-cloud-transfer.sh
