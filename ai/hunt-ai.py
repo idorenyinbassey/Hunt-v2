@@ -796,9 +796,9 @@ def validate_plan(proposal, context):
         reason = action.get("reason")
         if not isinstance(reason, str) or len(reason) > 500:
             raise SystemExit("AI action reason is invalid or oversized.")
-        reason = re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", reason)
+        reason = re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", reason)
         clean.append({"module": module, "auth": auth, "reason": reason})
-    safe_summary = re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", summary)
+    safe_summary = re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", summary)
     return {"summary": safe_summary, "actions": clean}
 
 
