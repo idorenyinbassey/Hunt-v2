@@ -27,8 +27,12 @@ class OpenAICompatibleAdapter:
             raise ProviderAdapterError("provider request headers are invalid")
 
         endpoint = base_url.rstrip("/")
-        parsed = urlparse(endpoint)
-        if parsed.hostname == "openrouter.ai":
+        try:
+            parsed = urlparse(endpoint)
+            parsed_host = parsed.hostname
+        except ValueError as exc:
+            raise ProviderAdapterError("provider endpoint URL is malformed") from exc
+        if parsed_host == "openrouter.ai":
             try:
                 port = parsed.port
             except ValueError as exc:
