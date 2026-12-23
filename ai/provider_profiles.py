@@ -115,48 +115,6 @@ def _load(path):
     return {"version": PROFILE_VERSION, "profiles": clean}
 
 
-def _save(path, document):
-    path, parent = _safe_path(path)
-    encoded = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
-    if len(encoded) > MAX_PROFILE_BYTES:
-        raise ProviderProfileError("provider profile registry exceeds the size limit")
-    lock_path = parent / "provider-profiles.lock"
-    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
-    try:
-        lock_fd = os.open(str(lock_path), flags, 0o600)
-        info = os.fstat(lock_fd)
-        if not stat.S_ISREG(info.st_mode):
-            raise ProviderProfileError("provider profile lock is not a regular file")
-        os.fchmod(lock_fd, 0o600)
-        fcntl.flock(lock_fd, fcntl.LOCK_EX)
-        fd, temp_name = tempfile.mkstemp(prefix="profiles.", suffix=".tmp", dir=str(parent))
-        try:
-            os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(encoded)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temp_name, path)
-            dir_fd = os.open(str(parent), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-            try:
-                os.fsync(dir_fd)
-            finally:
-                os.close(dir_fd)
-        finally:
-            if os.path.exists(temp_name):
-                os.unlink(temp_name)
-    except ProviderProfileError:
-        raise
-    except OSError as exc:
-        raise ProviderProfileError("could not safely save provider profile registry") from exc
-    finally:
-        if "lock_fd" in locals():
-            try:
-                fcntl.flock(lock_fd, fcntl.LOCK_UN)
-            finally:
-                os.close(lock_fd)
-
-
 def save_cloud_profile(path, provider_id, model):
     if provider_id not in CLOUD_PROVIDERS:
         raise ProviderProfileError("cloud provider is not supported for profile setup")
