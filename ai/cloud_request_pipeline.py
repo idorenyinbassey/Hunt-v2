@@ -103,9 +103,9 @@ def call_cloud_request(context, config, profile_path, vault_path, budget_path,
     evidence = build_cloud_evidence(config, context)
     preview_config = dict(config)
     preview_config["budget_disclosure"] = (
-        "Usage limit: at most 10 cloud requests per UTC month, 2048 output tokens per request, "
-        "20-second timeout, and no automatic retries. No monetary spending ceiling is configured; "
-        "the selected provider may charge for usage."
+        "HUNT local usage limit: at most 10 cloud requests per UTC month, 2048 output tokens per request, "
+        "20-second timeout, and no automatic retries. This is not a provider billing cap. "
+        "No monetary spending ceiling is configured; the selected provider may charge for usage."
     )
     confirmed_evidence = confirm_cloud_transfer(
         preview_config, evidence, input_fn=input_fn, output_fn=output_fn
