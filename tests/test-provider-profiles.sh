@@ -134,6 +134,8 @@ with mock.patch("builtins.input", side_effect=["gemini-2.5-flash", "CONFIGURE"])
     controller.provider_cloud_profile_set("gemini")
 assert controller.PROFILE_FILE.is_file()
 assert module.get_cloud_profile(controller.PROFILE_FILE, "gemini")["adapter"] == "google_gemini"
+# The following controller credential-management checks intentionally use Groq.
+module.save_cloud_profile(controller.PROFILE_FILE, "groq", "openai/gpt-oss-20b")
 assert controller.VAULT_FILE != controller.CLOUD_VAULT_FILE
 with contextlib.redirect_stdout(io.StringIO()) as rendered:
     controller.provider_cloud_profile_list()
