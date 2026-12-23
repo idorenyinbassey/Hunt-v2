@@ -75,9 +75,15 @@ for bad in (
         raise AssertionError("invalid cloud consent/configuration was accepted")
 
 shown = []
-assert confirm_cloud_transfer(config, evidence, input_fn=lambda _: "SEND",
-                              output_fn=shown.append) is True
-preview = "\n".join(shown)
+confirmed_payload = confirm_cloud_transfer(config, evidence, input_fn=lambda _: "SEND",
+                                           output_fn=shown.append)
+assert confirmed_payload == json.dumps(evidence, ensure_ascii=True,
+                                       separators=(",", ":"), sort_keys=True)
+preview = "\\n".join(shown)
+assert hashlib.sha256(confirmed_payload.encode("utf-8")).hexdigest() in preview
+evidence["changed_after_confirmation"] = "MUST_NOT_BE_SENT"
+assert "changed_after_confirmation" not in confirmed_payload
+assert "changed_after_confirmation" not in preview
 assert "test-provider" in preview and "test-model" in preview
 assert "app.example.com" in preview
 assert "SECRET_COOKIE" not in preview
