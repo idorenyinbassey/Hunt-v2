@@ -760,25 +760,45 @@ def call_model(context):
 
 
 def validate_plan(proposal, context):
-    if not isinstance(proposal, dict) or not isinstance(proposal.get("summary"), str):
-        raise SystemExit("AI returned an invalid plan summary.")
+    """Validate untrusted model output against the controller's fixed advisory schema."""
+    if not isinstance(proposal, dict) or set(proposal) != {"summary", "actions"}:
+        raise SystemExit("AI returned an invalid response schema.")
+    summary = proposal.get("summary")
     actions = proposal.get("actions")
+    if not isinstance(summary, str) or len(summary) > 1500:
+        raise SystemExit("AI returned an invalid or oversized plan summary.")
     if not isinstance(actions, list) or len(actions) > 3:
         raise SystemExit("AI returned an invalid action list.")
-    available = {(x["module"], x["auth"]) for x in context["available_actions"]}
+    if context.get("analysis_only") is True and actions:
+        raise SystemExit("Analysis-only AI response attempted to propose executable actions.")
+    available_items = context.get("available_actions")
+    if not isinstance(available_items, list):
+        raise SystemExit("Controller action allowlist is invalid.")
+    available = set()
+    for item in available_items:
+        if (not isinstance(item, dict) or not isinstance(item.get("module"), str)
+                or not isinstance(item.get("auth"), bool)):
+            raise SystemExit("Controller action allowlist is malformed.")
+        available.add((item["module"], item["auth"]))
     clean = []
+    seen = set()
     for action in actions:
-        if not isinstance(action, dict):
-            raise SystemExit("AI returned a malformed action.")
+        if not isinstance(action, dict) or set(action) != {"module", "auth", "reason"}:
+            raise SystemExit("AI returned a malformed action schema.")
         module, auth = action.get("module"), action.get("auth")
-        if not isinstance(module, str) or module not in ALLOWED_MODULES or not isinstance(auth, bool) or (module, auth) not in available:
+        if (not isinstance(module, str) or module not in ALLOWED_MODULES
+                or not isinstance(auth, bool) or (module, auth) not in available):
             raise SystemExit("AI proposed an action not permitted by the controller. Nothing was executed.")
-        reason = action.get("reason", "")
-        if not isinstance(reason, str):
-            raise SystemExit("AI action reason must be text.")
-        reason = re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", reason)[:500]
+        identity = (module, auth)
+        if identity in seen:
+            raise SystemExit("AI returned a duplicate proposed action.")
+        seen.add(identity)
+        reason = action.get("reason")
+        if not isinstance(reason, str) or len(reason) > 500:
+            raise SystemExit("AI action reason is invalid or oversized.")
+        reason = re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", reason)
         clean.append({"module": module, "auth": auth, "reason": reason})
-    safe_summary = re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", proposal["summary"])[:1500]
+    safe_summary = re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", " ", summary)
     return {"summary": safe_summary, "actions": clean}
 
 
