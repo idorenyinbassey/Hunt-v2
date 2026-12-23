@@ -540,15 +540,15 @@ and bypass any on-device retry counter. Use a strong, unique passphrase.
 Device compromise while the vault is unlocked, malware with access to the HUNT
 process, terminal capture, memory inspection, or insecure backups can expose
 credentials. Android/device encryption and a strong device lock remain
-recommended. Groq and OpenRouter profile metadata and encrypted credentials
-can be configured; cloud inference remains disabled. All deterministic scope,
+recommended. Gemini, Groq and OpenRouter profile metadata and encrypted credentials
+can be configured; cloud inference is opt-in and guarded by versioned consent. All deterministic scope,
 written-authorization, STOP, and approval controls remain local.
 
 ## Cloud provider setup and guarded inference
 
-HUNT can store fixed-endpoint profile metadata for two OpenAI-compatible cloud
-providers:
+HUNT can store fixed-endpoint profile metadata for three cloud providers:
 
+- **Google Gemini** — `https://generativelanguage.googleapis.com/v1beta`
 - **GroqCloud** — `https://api.groq.com/openai/v1`
 - **OpenRouter** — `https://openrouter.ai/api/v1`
 
