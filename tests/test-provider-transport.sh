@@ -6,6 +6,7 @@ import io
 import socket
 import sys
 import urllib.error
+from types import SimpleNamespace
 import urllib.request
 
 sys.path.insert(0, sys.argv[1])
@@ -18,6 +19,9 @@ class Response:
     def __init__(self, data):
         self.stream = io.BytesIO(data)
         self.read_sizes = []
+        self.socket_timeouts = []
+        self.fp = SimpleNamespace(raw=SimpleNamespace(_sock=SimpleNamespace(
+            settimeout=self.socket_timeouts.append)))
     def __enter__(self):
         return self
     def __exit__(self, *_):
@@ -108,6 +112,25 @@ for timeout, limit in ((0, 10), (121, 10), (10, 0), (10, 4 * 1024 * 1024 + 1)):
         pass
     else:
         raise AssertionError("invalid timeout/response bound accepted")
+
+# A slow-drip body cannot extend the overall deadline across multiple reads.
+import provider_transport
+clock = [100.0]
+class SlowDripResponse(Response):
+    def read(self, size=-1):
+        self.read_sizes.append(size)
+        clock[0] += 11.0
+        return b"x"
+slow = SlowDripResponse(b"")
+provider_transport.time.monotonic = lambda: clock[0]
+try:
+    perform_provider_request(req, timeout_seconds=10, max_response_bytes=100,
+                             opener=FakeOpener(slow))
+except ProviderTransportError as exc:
+    assert "total deadline" in str(exc)
+else:
+    raise AssertionError("slow-drip response exceeded total deadline")
+assert slow.socket_timeouts and slow.socket_timeouts[0] == 10.0
 
 print("HUNT AI bounded provider transport tests passed")
 PY
