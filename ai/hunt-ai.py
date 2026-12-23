@@ -1429,6 +1429,7 @@ def provider_cloud_profile_set(provider_id):
         return
     _write_private_cloud_state(CLOUD_CONSENT_FILE, {
         "version": CONSENT_VERSION, "enabled": False,
+        "provider_id": provider_id, "model": model,
     })
     try:
         save_cloud_profile(PROFILE_FILE, provider_id, model)
