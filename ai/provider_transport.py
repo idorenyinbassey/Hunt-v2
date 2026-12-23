@@ -67,6 +67,16 @@ def perform_provider_request(request, timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
 
     try:
         client = opener if opener is not None else urllib.request.build_opener(_NoRedirectHandler())
+        # Dependency-injected openers must enforce the same redirect policy;
+        # otherwise a POST could forward credentials to a redirect destination.
+        handlers = getattr(client, "handlers", None)
+        if not isinstance(handlers, list):
+            raise ProviderTransportError("provider opener does not expose a verifiable redirect policy")
+        redirect_handlers = [item for item in handlers
+                             if isinstance(item, urllib.request.HTTPRedirectHandler)]
+        if (len(redirect_handlers) != 1
+                or not isinstance(redirect_handlers[0], _NoRedirectHandler)):
+            raise ProviderTransportError("provider opener must refuse all redirects")
         deadline = time.monotonic() + float(timeout_seconds)
         with client.open(request, timeout=float(timeout_seconds)) as response:
             status = getattr(response, "status", getattr(response, "code", 200))
@@ -86,7 +96,10 @@ def perform_provider_request(request, timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
                 if remaining <= 0:
                     raise ProviderTransportError("provider request exceeded its total deadline")
                 response_socket.settimeout(remaining)
-                chunk = response.read(min(16384, max_response_bytes - total + 1))
+                read_once = getattr(response, "read1", None)
+                if not callable(read_once):
+                    raise ProviderTransportError("provider response cannot be read with bounded single-read operations")
+                chunk = read_once(min(16384, max_response_bytes - total + 1))
                 if not chunk:
                     break
                 total += len(chunk)
