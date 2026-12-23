@@ -45,7 +45,7 @@ from provider_manager import build_provider_inventory, render_provider_inventory
 from provider_secrets import (ProviderSecretError, read_provider_secret, clear_provider_secret)
 from provider_vault import (ProviderVaultError, get_provider_credential, set_provider_credential, remove_provider_credential, vault_status, verify_vault_unlock)
 from provider_profiles import (CLOUD_PROVIDERS, ProviderProfileError, save_cloud_profile, list_cloud_profiles, get_cloud_profile)
-from hybrid_router import decide_route, HybridRoutingError
+from hybrid_router import decide_route
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
