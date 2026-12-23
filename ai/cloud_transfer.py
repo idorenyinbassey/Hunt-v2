@@ -66,6 +66,47 @@ def build_cloud_evidence(config, context):
                    for part in labels)):
         raise ProviderPolicyError("selected target hostname is invalid")
 
+    # Analysis-only reports provide these aggregate fields at the top level.
+    # Copy only fixed keys, bounded integers and fixed readiness statuses;
+    # never forward free-form reasons, paths, URLs or arbitrary context.
+    analysis_aggregates = {}
+    if context.get("analysis_only") is True:
+        analysis_aggregates["exact_host_url_count"] = _safe_int(
+            context.get("exact_host_url_count")
+        )
+        analysis_aggregates["exact_host_query_url_count"] = _safe_int(
+            context.get("exact_host_query_url_count")
+        )
+        gf_counts = context.get("exact_host_gf_candidate_counts")
+        gf_counts = gf_counts if isinstance(gf_counts, dict) else {}
+        analysis_aggregates["exact_host_gf_candidate_counts"] = {
+            name: _safe_int(gf_counts.get(name))
+            for name in ("gf_xss.txt", "gf_sqli.txt", "gf_ssrf.txt",
+                         "gf_redirect.txt", "gf_lfi.txt", "gf_idor.txt",
+                         "gf_rce.txt")
+        }
+        readiness = context.get("tool_readiness")
+        readiness = readiness if isinstance(readiness, dict) else {}
+        safe_readiness = {}
+        for tool in ("xsstrike", "dalfox", "sstimap"):
+            item = readiness.get(tool)
+            if not isinstance(item, dict):
+                safe_readiness[tool] = {"status": "not_assessed", "candidate_count": None}
+                continue
+            status = item.get("status")
+            safe_readiness[tool] = {
+                "status": status if status in {
+                    "ready", "blocked", "no_candidates", "not_assessed"
+                } else "unknown",
+                "candidate_count": (
+                    _safe_int(item.get("candidate_count"))
+                    if isinstance(item.get("candidate_count"), int)
+                    and not isinstance(item.get("candidate_count"), bool)
+                    else None
+                ),
+            }
+        analysis_aggregates["tool_readiness"] = safe_readiness
+
     evidence = {
         "target_hostname": target.lower(),
         "analysis_only": context.get("analysis_only") is True,
@@ -90,6 +131,8 @@ def build_cloud_evidence(config, context):
         },
         "available_actions": safe_actions,
     }
+    if analysis_aggregates:
+        evidence["analysis_aggregates"] = analysis_aggregates
     sanitized = sanitize_cloud_evidence(evidence)
     # The generic sanitizer intentionally strips every auth-named key. Re-add
     # only this controller-generated boolean from the strict module allowlist;
