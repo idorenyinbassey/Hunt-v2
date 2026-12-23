@@ -33,6 +33,11 @@ assert consent == {"version": controller.CONSENT_VERSION, "enabled": False,
                    "provider_id": "groq", "model": "llama-3.3-70b-versatile"}
 assert controller.load_cloud_request_config() is None
 
+def unexpected_consent_prompt(_prompt):
+    raise AssertionError("disabled cloud consent must not require a confirmation prompt")
+controller._read_controlling_tty = unexpected_consent_prompt
+assert controller.provider_cloud_consent("disable") is True
+
 controller._read_controlling_tty = lambda _prompt: " ENABLE CLOUD"
 assert controller.provider_cloud_consent("enable") is False
 assert controller.load_cloud_request_config() is None
@@ -80,6 +85,9 @@ controller.provider_cloud_consent("enable")
 gemini = controller.load_cloud_request_config()
 assert gemini["provider"] == "gemini" and gemini["adapter"] == "google_gemini"
 
+controller._read_controlling_tty = lambda _prompt: "DISABLE CLOUD "
+assert controller.provider_cloud_consent("disable") is False
+assert controller.load_cloud_request_config() is not None
 controller._read_controlling_tty = lambda _prompt: "DISABLE CLOUD"
 assert controller.provider_cloud_consent("disable") is True
 assert controller.load_cloud_request_config() is None
