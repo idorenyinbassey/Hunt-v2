@@ -82,7 +82,8 @@ with tempfile.TemporaryDirectory() as directory:
     else:
         raise AssertionError("closed lease exposed credentials")
 
-    gemini_config = {**config, "provider": "gemini", "model": "gemini-2.5-flash"}
+    gemini_config = {**config, "provider": "gemini", "model": "gemini-2.5-flash",
+                     "adapter": "google_gemini"}
     with cloud_credential_lease(gemini_config, profiles, vault, True) as gemini_lease:
         assert gemini_lease.profile["adapter"] == "google_gemini"
         assert gemini_lease.profile["base_url"] == "https://generativelanguage.googleapis.com/v1beta"
