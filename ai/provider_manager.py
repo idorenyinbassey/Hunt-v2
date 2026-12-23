@@ -242,7 +242,7 @@ def render_provider_inventory(inventory):
     lines.extend([
         "",
         "Catalog entries do not imply live availability, account eligibility, a free quota, or integration support.",
-        "Cloud providers are catalog-only in V1. No cloud provider can be selected or configured through this command.",
+        "Groq and OpenRouter profile metadata and encrypted credentials can be configured; cloud inference remains disabled.",
         "",
     ])
     return "\n".join(lines)
