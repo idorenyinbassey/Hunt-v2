@@ -110,7 +110,7 @@ def confirm_cloud_transfer(config, evidence, input_fn=None, output_fn=None):
     output_fn("Model: " + model)
     budget_disclosure = config.get("budget_disclosure")
     if isinstance(budget_disclosure, str) and len(budget_disclosure) <= 1000:
-        output_fn("Request budget: " + budget_disclosure.replace("\\n", " ").replace("\\r", " "))
+        output_fn("Request budget: " + budget_disclosure.replace("\n", " ").replace("\r", " "))
     output_fn("The following minimized evidence will leave this device:")
     try:
         canonical = json.dumps(evidence, ensure_ascii=True, separators=(",", ":"),
