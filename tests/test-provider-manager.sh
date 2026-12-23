@@ -26,7 +26,8 @@ with tempfile.TemporaryDirectory() as temp:
     assert {x["id"] for x in missing["catalog"]} >= {
         "local_openai_compatible", "gemini", "groq", "openrouter", "cloudflare_workers_ai", "cerebras"
     }
-    assert all(x["status"] == "catalog_only" for x in missing["catalog"] if x["mode"] == "cloud")
+    assert {x["id"] for x in missing["catalog"] if x["status"] == "profile_setup_supported"} == {"groq", "openrouter"}
+    assert all(x["status"] == "catalog_only" for x in missing["catalog"] if x["mode"] == "cloud" and x["id"] not in {"groq", "openrouter"})
 
     config = {
         "base_url": "http://127.0.0.1:11434/v1",
