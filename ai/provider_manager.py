@@ -1,8 +1,8 @@
 """Read-only provider catalog and local configuration inventory for HUNT AI.
 
-This first provider-manager stage performs no network checks, writes no
-configuration, and never reveals provider credentials. Cloud providers are
-catalog entries only; this module does not enable or configure them.
+This inventory performs no network checks and never reveals provider
+credentials. Groq and OpenRouter profile setup is handled by a separate module;
+cloud inference remains disabled.
 """
 import json
 import stat
@@ -44,10 +44,10 @@ CATALOG = (
         "id": "openrouter",
         "name": "OpenRouter",
         "mode": "cloud",
-        "status": "catalog_only",
-        "adapter": "openai_compatible_planned",
-        "endpoint_policy": "https_only",
-        "notes": "Cloud setup, key storage, quota handling and integration are pending.",
+        "status": "profile_setup_supported",
+        "adapter": "openai_compatible",
+        "endpoint_policy": "fixed_https_only",
+        "notes": "Fixed-endpoint profile and encrypted key storage are supported; cloud inference remains disabled.",
     },
     {
         "id": "cloudflare_workers_ai",
