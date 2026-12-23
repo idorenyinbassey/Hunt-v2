@@ -176,6 +176,10 @@ def call_cloud_request(context, config, profile_path, vault_path, budget_path,
         except (ProviderAdapterError, ProviderTransportError, ProviderRuntimeError) as exc:
             raise CloudPipelineError("cloud provider request failed safely: " + str(exc)) from None
         finally:
+            if request is not None:
+                request.headers.clear()
+                request.unredirected_hdrs.clear()
+                request.data = None
             request = None
             response_body = None
             body = b""
