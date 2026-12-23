@@ -37,6 +37,14 @@ except Error:
 else:
     raise AssertionError("request quota exhaustion was not enforced")
 
+for bad_timeout in (0, -1, 301, float("inf"), float("-inf"), float("nan")):
+    try:
+        Policy(1, 10, bad_timeout)
+    except Error:
+        pass
+    else:
+        raise AssertionError("invalid/non-finite request timeout accepted")
+
 for kwargs in (
     {"max_requests": 0, "max_output_tokens": 10, "timeout_seconds": 1},
     {"max_requests": 1, "max_output_tokens": 0, "timeout_seconds": 1},
