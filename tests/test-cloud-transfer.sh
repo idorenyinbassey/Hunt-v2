@@ -107,22 +107,60 @@ confirm_cloud_transfer(gemini_config, evidence, input_fn=lambda _: "SEND",
 assert "x-goog-api-key header" in "\\n".join(gemini_preview)
 assert "Authorization header" not in "\\n".join(gemini_preview)
 
-# The controller must reject legacy remote endpoints unless the new
-# separately stored selection and versioned consent route is active.
+# Exercise the controller's real saved-profile + versioned-consent route.
+# A cancelled preview must stop before budget reservation, vault access or network.
 spec = importlib.util.spec_from_file_location("hunt_ai_cloud_test", root / "ai" / "hunt-ai.py")
 controller = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(controller)
-controller.load_config = lambda: ({**config, "base_url": "https://provider.example/v1",
-                                   "api_key": "SECRET_API_KEY"}, "SECRET_API_KEY")
-try:
-    controller.call_model(context)
-except SystemExit as exc:
-    assert "saved cloud profile" in str(exc).lower()
-    assert "explicit" in str(exc).lower()
-else:
-    raise AssertionError("legacy remote configuration bypassed saved consent route")
+from provider_profiles import save_cloud_profile
+import tempfile
 
-# Local mode cannot point at a remote endpoint. Unknown modes also fail closed.
+with tempfile.TemporaryDirectory() as state_temp:
+    state_dir = pathlib.Path(state_temp)
+    state_dir.chmod(0o700)
+    controller.AI_DIR = state_dir
+    controller.PROFILE_FILE = state_dir / "provider-profiles.json"
+    controller.CLOUD_CONSENT_FILE = state_dir / "cloud-consent.json"
+    controller.CLOUD_SELECTION_FILE = state_dir / "cloud-selection.json"
+    controller.CLOUD_VAULT_FILE = state_dir / "provider-cloud-vault.age"
+    controller.CLOUD_BUDGET_FILE = state_dir / "cloud-budget.sqlite3"
+    save_cloud_profile(controller.PROFILE_FILE, "groq", "llama-3.3-70b-versatile")
+    consent = {
+        "version": controller.CONSENT_VERSION, "enabled": True,
+        "provider_id": "groq", "model": "llama-3.3-70b-versatile",
+    }
+    selection = {"provider_id": "groq", "model": "llama-3.3-70b-versatile"}
+    controller.CLOUD_CONSENT_FILE.write_text(json.dumps(consent), encoding="utf-8")
+    controller.CLOUD_CONSENT_FILE.chmod(0o600)
+    controller.CLOUD_SELECTION_FILE.write_text(json.dumps(selection), encoding="utf-8")
+    controller.CLOUD_SELECTION_FILE.chmod(0o600)
+    assert controller.load_cloud_request_config()["provider"] == "groq"
+    controller._read_controlling_tty = lambda prompt: "CANCEL"
+    controller._write_controlling_tty = lambda message: None
+    try:
+        controller.call_model(context)
+    except SystemExit as exc:
+        assert "cancelled" in str(exc).lower()
+    else:
+        raise AssertionError("saved-consent cloud route did not stop at cancelled preview")
+    assert not controller.CLOUD_BUDGET_FILE.exists(), "cancelled preview reserved cloud budget"
+    assert not controller.CLOUD_VAULT_FILE.exists(), "cancelled preview accessed/created cloud vault"
+
+    # Revoke consent, then prove legacy remote provider configuration cannot bypass it.
+    consent["enabled"] = False
+    controller.CLOUD_CONSENT_FILE.write_text(json.dumps(consent), encoding="utf-8")
+    controller.CLOUD_CONSENT_FILE.chmod(0o600)
+    controller.load_config = lambda: ({**config, "base_url": "https://provider.example/v1",
+                                       "api_key": "SECRET_API_KEY"}, "SECRET_API_KEY")
+    try:
+        controller.call_model(context)
+    except SystemExit as exc:
+        assert "saved cloud profile" in str(exc).lower()
+        assert "explicit" in str(exc).lower()
+    else:
+        raise AssertionError("legacy remote configuration bypassed saved consent route")
+
+# Remote endpoints configured in local/hybrid mode must also fail closed.
 for invalid_mode_config in (
     {"mode": "local", "base_url": "https://provider.example/v1", "model": "test-model"},
     {"mode": "hybrid", "base_url": "https://provider.example/v1", "model": "test-model"},
