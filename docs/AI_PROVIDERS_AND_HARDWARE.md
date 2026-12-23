@@ -90,7 +90,7 @@ The cloud request path is covered by offline tests for provider request
 construction, provider/model-bound consent, minimized evidence, secret/session
 exclusion, bounded transport, request budgets, cancellation and failure
 handling. Offline tests do not make live provider requests, verify current
-model availability, or inspect account billing/quota state. Hybrid Routing V1 now provides a deterministic, metadata-only task policy. It classifies tasks as local-only, local-preferred or cloud-eligible; local remains the default, unknown tasks fail closed, and cloud requires an explicit operator preference plus current provider/model-bound consent and the existing per-request preview/SEND gates. This policy does not invoke providers or perform fallback. Provider health checks and controller-level route integration remain future work.
+model availability, or inspect account billing/quota state. Hybrid Routing V3 provides a deterministic, metadata-only task policy integrated into the controller, with a persistent Local/Cloud/Auto operator preference. Auto prefers Local and never silently fails over; Cloud requires a cloud-eligible task, current provider/model-bound consent, and the existing per-request preview/SEND gates. Sensitive tasks remain local-only and unknown tasks fail closed. The preference is stored in a versioned, permission-restricted local state file. No provider health checks, automatic switching or fallback are implemented.
 
 Future provider integrations must test at least: invalid/missing credentials;
 malformed provider responses; timeout and network failure; rate-limit
