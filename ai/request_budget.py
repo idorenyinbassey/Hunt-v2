@@ -5,6 +5,7 @@ inference. Callers must provide a trusted cost estimate when a cost ceiling
 is configured. Unknown cost fails closed.
 """
 from dataclasses import dataclass
+import math
 
 
 class RequestBudgetError(ValueError):
@@ -31,6 +32,7 @@ class RequestBudgetPolicy:
         if self.max_estimated_cost is not None:
             if (isinstance(self.max_estimated_cost, bool)
                     or not isinstance(self.max_estimated_cost, (int, float))
+                    or not math.isfinite(self.max_estimated_cost)
                     or self.max_estimated_cost <= 0):
                 raise RequestBudgetError("max_estimated_cost must be positive when configured")
 
@@ -57,6 +59,7 @@ class RequestBudget:
         if ceiling is not None:
             if (isinstance(estimated_cost, bool)
                     or not isinstance(estimated_cost, (int, float))
+                    or not math.isfinite(estimated_cost)
                     or estimated_cost <= 0):
                 raise RequestBudgetError("a trusted positive cost estimate is required")
             if self.estimated_cost_reserved + estimated_cost > ceiling:
@@ -64,6 +67,7 @@ class RequestBudget:
         elif estimated_cost is not None:
             if (isinstance(estimated_cost, bool)
                     or not isinstance(estimated_cost, (int, float))
+                    or not math.isfinite(estimated_cost)
                     or estimated_cost < 0):
                 raise RequestBudgetError("estimated cost is invalid")
 
