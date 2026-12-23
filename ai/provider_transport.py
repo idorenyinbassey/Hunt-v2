@@ -36,8 +36,8 @@ def _validate_endpoint(url):
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ProviderTransportError("provider endpoint contains forbidden URL components")
     if parsed.scheme == "https":
-        if not host or port not in (None, 443):
-            raise ProviderTransportError("remote provider endpoint must use HTTPS on port 443")
+        if host not in {"api.groq.com", "openrouter.ai", "generativelanguage.googleapis.com"} or port not in (None, 443):
+            raise ProviderTransportError("remote provider endpoint is not in the approved HTTPS host catalog")
         return
     if (parsed.scheme == "http" and host in {"127.0.0.1", "::1", "localhost"}
             and port == 11434):
