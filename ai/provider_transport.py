@@ -48,7 +48,7 @@ def _validate_endpoint(url):
 
 def perform_provider_request(request, timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
                              max_response_bytes=DEFAULT_MAX_RESPONSE_BYTES,
-                             opener=None):
+                             opener=None, cancel_check=None):
     """Perform one bounded provider request without redirects or retry loops.
 
     The caller owns request lifetime and must not retain auth headers or the
@@ -64,8 +64,12 @@ def perform_provider_request(request, timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
             or not 1 <= max_response_bytes <= MAX_RESPONSE_BYTES):
         raise ProviderTransportError("provider response limit is outside the allowed range")
     _validate_endpoint(request.full_url)
+    if cancel_check is not None and not callable(cancel_check):
+        raise ProviderTransportError("provider cancellation check is invalid")
 
     try:
+        if cancel_check is not None and cancel_check():
+            raise ProviderTransportError("provider request cancelled by HUNT STOP")
         client = opener if opener is not None else urllib.request.build_opener(_NoRedirectHandler())
         # Dependency-injected openers must enforce the same redirect policy;
         # otherwise a POST could forward credentials to a redirect destination.
