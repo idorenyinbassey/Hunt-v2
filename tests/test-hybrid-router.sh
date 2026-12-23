@@ -18,6 +18,12 @@ cloud = {
 for task in LOCAL_ONLY_TASKS | CLOUD_ELIGIBLE_TASKS:
     result = decide_route(task, True)
     assert result["route"] == "local", (task, result)
+
+# Unknown task classes must be blocked even when Local is available.
+for preference in ("auto", "local", "cloud"):
+    result = decide_route("future_unclassified_task", True, cloud_config=None,
+                          preference=preference)
+    assert result["route"] == "blocked", (preference, result)
     assert result["provider_invoked"] is False
     assert result["evidence_loaded"] is False
     assert result["automatic_fallback"] is False
