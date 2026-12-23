@@ -65,9 +65,21 @@ except ProviderTransportError as exc:
 else:
     raise AssertionError("oversized response was accepted")
 
-# Redirects are refused by the handler, not followed to another origin.
+# Redirects are refused by the handler, including dependency-injected openers.
 handler = _NoRedirectHandler()
 assert handler.redirect_request(req, None, 302, "Found", {}, "https://evil.example/") is None
+class UnsafeRedirectOpener(FakeOpener):
+    def __init__(self):
+        super().__init__(Response(b"{}"))
+        self.handlers = [urllib.request.HTTPRedirectHandler()]
+unsafe_opener = UnsafeRedirectOpener()
+try:
+    perform_provider_request(req, opener=unsafe_opener)
+except ProviderTransportError as exc:
+    assert "refuse all redirects" in str(exc)
+else:
+    raise AssertionError("opener capable of redirects was accepted")
+assert unsafe_opener.calls == [], "unsafe opener must be rejected before network activity"
 
 # URL policy: remote HTTP, nonstandard remote ports and URL credentials fail.
 for url in (
