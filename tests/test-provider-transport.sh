@@ -65,6 +65,7 @@ assert handler.redirect_request(req, None, 302, "Found", {}, "https://evil.examp
 for url in (
     "http://api.groq.com/openai/v1",
     "https://api.groq.com:8443/openai/v1",
+    "https://attacker.example/openai/v1",
     "https://user:pass@api.groq.com/openai/v1",
     "https://api.groq.com/openai/v1?token=x",
     "https://api.groq.com/openai/v1#fragment",
