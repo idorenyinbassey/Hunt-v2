@@ -6,6 +6,7 @@ versioned consent and the operator confirms the exact minimized payload.
 """
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -92,6 +93,9 @@ def call_cloud_request(context, config, profile_path, vault_path, budget_path,
     except (ProviderPolicyError, ProviderProfileError, TypeError) as exc:
         raise CloudPipelineError("cloud consent or provider profile is invalid") from exc
 
+    if (profile.get("provider_id") == "gemini"
+            and not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", profile.get("model", ""))):
+        raise CloudPipelineError("Gemini model identifier is invalid for the fixed adapter")
     if (profile.get("provider_id") != config.get("provider")
             or profile.get("mode") != "cloud"
             or profile.get("model") != config.get("model")
