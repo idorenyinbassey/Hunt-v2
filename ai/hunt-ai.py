@@ -694,10 +694,11 @@ def call_model(context):
         raise SystemExit("Local provider mode requires a loopback provider endpoint.")
     if mode == "cloud" and endpoint_is_local:
         raise SystemExit("Cloud provider mode requires a remote HTTPS provider endpoint.")
+    cloud_evidence_json = None
     if mode == "cloud":
         try:
             cloud_evidence = build_cloud_evidence(cfg, context)
-            confirm_cloud_transfer(cfg, cloud_evidence)
+            cloud_evidence_json = confirm_cloud_transfer(cfg, cloud_evidence)
         except ProviderPolicyError as exc:
             raise SystemExit("Cloud provider policy blocked the request: " + str(exc))
         context = cloud_evidence
@@ -730,7 +731,7 @@ def call_model(context):
         )
     payload = {"model": cfg["model"], "temperature": 0.1,
                "messages": [{"role": "system", "content": system},
-                            {"role": "user", "content": json.dumps(context)}],
+                            {"role": "user", "content": (cloud_evidence_json if cloud_evidence_json is not None else json.dumps(context))}],
                "response_format": {"type": "json_object"}}
     data = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
