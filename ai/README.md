@@ -544,7 +544,7 @@ recommended. Groq and OpenRouter profile metadata and encrypted credentials
 can be configured; cloud inference remains disabled. All deterministic scope,
 written-authorization, STOP, and approval controls remain local.
 
-## Cloud Provider Profiles V1 — setup only, inference disabled
+## Cloud provider setup and guarded inference
 
 HUNT can store fixed-endpoint profile metadata for two OpenAI-compatible cloud
 providers:
@@ -582,16 +582,41 @@ Remove a cloud key with:
 
     bash ai/hunt-ai.sh provider-cloud-key-clear <provider-id>
 
-The cloud profile commands make no network requests and do not enable cloud
-inference. They do not validate a key, model availability, account eligibility,
-free quota, or provider billing state. Free/freemium terms and model access can
-change; check the provider's current dashboard and terms. HUNT does not
-configure a fallback chain. OpenRouter itself enables provider-level failover
-by default; the future request adapter must explicitly disable it with
-`provider.allow_fallbacks=false` and must not send a model fallback list.
+The profile and key commands themselves make no network requests. They do
+not validate a key, model availability, account eligibility, free quota, or
+provider billing state. Free/freemium terms and model access can change; check
+the provider's current dashboard and terms.
 
-Cloud inference will remain disabled until a separate integration change
-implements active-profile selection, explicit versioned consent, a minimized
-evidence preview, per-request `SEND` confirmation, bounded retries/deadlines,
-and provider-specific error/quota handling. Local scope, authorization,
-approval, STOP, and scanner controls remain independent of cloud models.
+### Guided Local / Cloud setup
+
+From the main menu choose **23. HUNT AI**, then **2. Choose AI mode and
+configure provider**.
+
+- **Local AI:** HUNT first asks to revoke any active cloud consent using the
+  exact phrase `DISABLE CLOUD`, then opens the existing local provider setup.
+  The local provider URL must be loopback (for example Ollama at
+  `http://127.0.0.1:11434/v1`).
+- **Cloud AI:** choose Gemini, Groq or OpenRouter; enter the exact model ID;
+  confirm profile creation with `CONFIGURE`; enter the API key through hidden
+  terminal input; then review the cloud disclosure and explicitly type
+  `ENABLE CLOUD` to grant versioned consent.
+- If any step is cancelled or fails, the wizard stops. Cloud consent is not
+  enabled by profile creation or key storage alone.
+
+Cloud inference uses the guarded request pipeline. Every request displays a
+minimized evidence preview and requires the exact word `SEND` from the
+controlling terminal. Cookies, tokens, credentials, encrypted session
+contents, raw URLs, URL paths and local paths are excluded. The current local
+limits are 10 requests per UTC month, 2048 output tokens per request and a
+20-second timeout, with no automatic retries. These are local request limits,
+not a provider billing cap; no monetary spending ceiling is configured and
+provider charges may apply. OpenRouter provider-level fallback is disabled
+for HUNT requests. Provider outages and quota errors do not silently switch
+providers.
+
+The offline tests cover provider request construction, consent binding,
+minimization, transport bounds, cancellation, budget exhaustion and failure
+handling. They do not make live provider requests or verify a user's live
+account quota or billing status. Local scope, written-authorization
+responsibility, scanner approval and STOP controls remain deterministic and
+independent of cloud model output.
