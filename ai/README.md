@@ -543,3 +543,53 @@ process, terminal capture, memory inspection, or insecure backups can expose
 credentials. Android/device encryption and a strong device lock remain
 recommended. Cloud providers remain catalog-only and all deterministic
 scope, written-authorization, STOP, and approval controls remain local.
+
+## Cloud Provider Profiles V1 — setup only, inference disabled
+
+HUNT can store fixed-endpoint profile metadata for two OpenAI-compatible cloud
+providers:
+
+- **GroqCloud** — `https://api.groq.com/openai/v1`
+- **OpenRouter** — `https://openrouter.ai/api/v1`
+
+Configure a profile using the provider's exact model ID:
+
+    bash ai/hunt-ai.sh provider-cloud-profile-set groq
+    bash ai/hunt-ai.sh provider-cloud-profile-set openrouter
+
+The command asks for the model ID and requires the exact word `CONFIGURE`.
+It writes only non-secret metadata to `private/ai/provider-profiles.json`.
+Provider endpoints are fixed in HUNT; arbitrary remote endpoints cannot be
+entered through this workflow.
+
+Enter a cloud API key through hidden terminal input after configuring its
+profile:
+
+    bash ai/hunt-ai.sh provider-cloud-key-set groq
+    bash ai/hunt-ai.sh provider-cloud-key-set openrouter
+
+Cloud credentials are encrypted in the separate
+`private/ai/provider-cloud-vault.age` file. The existing local Ollama
+credential vault at `private/ai/provider-vault.age` is not reused or
+modified by cloud credential commands. Check the cloud vault without
+decrypting it:
+
+    bash ai/hunt-ai.sh provider-cloud-vault-status
+    bash ai/hunt-ai.sh provider-cloud-profile-list
+
+Rotate a cloud key by running `provider-cloud-key-set <provider-id>` again.
+Remove a cloud key with:
+
+    bash ai/hunt-ai.sh provider-cloud-key-clear <provider-id>
+
+The cloud profile commands make no network requests and do not enable cloud
+inference. They do not validate a key, model availability, account eligibility,
+free quota, or provider billing state. Free/freemium terms and model access can
+change; check the provider's current dashboard and terms. No automatic
+provider/model fallback is configured.
+
+Cloud inference will remain disabled until a separate integration change
+implements active-profile selection, explicit versioned consent, a minimized
+evidence preview, per-request `SEND` confirmation, bounded retries/deadlines,
+and provider-specific error/quota handling. Local scope, authorization,
+approval, STOP, and scanner controls remain independent of cloud models.
