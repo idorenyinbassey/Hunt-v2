@@ -37,7 +37,8 @@ from intelligence_v13 import build_report_v13, render_markdown_v13, save_report_
 from workspace_hub_v14 import build_workspace_hub_v14, render_workspace_hub_v14, save_workspace_hub_v14
 from release_readiness_v15 import build_release_readiness_v15, render_release_readiness_v15, save_release_readiness_v15
 from provider_adapter import adapter_for_config
-from provider_policy import ProviderPolicyError
+from provider_policy import ProviderPolicyError, CONSENT_VERSION
+from cloud_request_pipeline import call_cloud_request, CloudPipelineError
 from cloud_transfer import build_cloud_evidence, confirm_cloud_transfer
 from provider_manager import build_provider_inventory, render_provider_inventory
 from provider_secrets import (ProviderSecretError, read_provider_secret, clear_provider_secret)
@@ -52,6 +53,9 @@ SECRET_FILE = AI_DIR / "provider.secret"  # legacy permission-restricted file; m
 VAULT_FILE = AI_DIR / "provider-vault.age"
 PROFILE_FILE = AI_DIR / "provider-profiles.json"
 CLOUD_VAULT_FILE = AI_DIR / "provider-cloud-vault.age"
+CLOUD_SELECTION_FILE = AI_DIR / "cloud-selection.json"
+CLOUD_CONSENT_FILE = AI_DIR / "cloud-consent.json"
+CLOUD_BUDGET_FILE = AI_DIR / "cloud-budget.sqlite3"
 PLANS = AI_DIR / "plans"
 AUDIT = AI_DIR / "audit.jsonl"
 ALLOWED_MODULES = {"xsstrike", "dalfox", "sstimap"}
