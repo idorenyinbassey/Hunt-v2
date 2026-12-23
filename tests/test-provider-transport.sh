@@ -81,6 +81,33 @@ else:
     raise AssertionError("opener capable of redirects was accepted")
 assert unsafe_opener.calls == [], "unsafe opener must be rejected before network activity"
 
+# STOP is checked before opening the provider connection.
+cancelled_opener = FakeOpener(Response(b"{}"))
+try:
+    perform_provider_request(req, opener=cancelled_opener, cancel_check=lambda: True)
+except ProviderTransportError as exc:
+    assert "cancelled by HUNT STOP" in str(exc)
+else:
+    raise AssertionError("provider request ignored STOP before connection")
+assert cancelled_opener.calls == []
+
+# STOP is checked between single-chunk response reads.
+stop_state = [False]
+class StopAfterChunk(Response):
+    def read1(self, size=-1):
+        self.read_sizes.append(size)
+        stop_state[0] = True
+        return b"x"
+stopped_response = StopAfterChunk(b"")
+try:
+    perform_provider_request(req, opener=FakeOpener(stopped_response),
+                             cancel_check=lambda: stop_state[0])
+except ProviderTransportError as exc:
+    assert "cancelled by HUNT STOP" in str(exc)
+else:
+    raise AssertionError("provider response ignored STOP during streaming")
+assert len(stopped_response.read_sizes) == 1
+
 # URL policy: remote HTTP, nonstandard remote ports and URL credentials fail.
 for url in (
     "http://api.groq.com/openai/v1",
