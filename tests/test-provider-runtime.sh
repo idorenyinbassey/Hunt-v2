@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory() as directory:
     profiles = root / "private" / "ai" / "provider-profiles.json"
     vault = root / "private" / "ai" / "provider-cloud-vault.age"
     save_cloud_profile(profiles, "groq", "llama-3.3-70b-versatile")
+    save_cloud_profile(profiles, "gemini", "gemini-2.5-flash")
     config = {
         "mode": "cloud",
         "provider": "groq",
@@ -77,6 +78,12 @@ with tempfile.TemporaryDirectory() as directory:
         pass
     else:
         raise AssertionError("closed lease exposed credentials")
+
+    gemini_config = {**config, "provider": "gemini", "model": "gemini-2.5-flash"}
+    with cloud_credential_lease(gemini_config, profiles, vault, True) as gemini_lease:
+        assert gemini_lease.profile["adapter"] == "google_gemini"
+        assert gemini_lease.profile["base_url"] == "https://generativelanguage.googleapis.com/v1beta"
+        assert gemini_lease.headers == {"Authorization": "Bearer TEST_EPHEMERAL_KEY"}
 
     # The lease module never writes credentials to the profile registry.
     text = profiles.read_text(encoding="utf-8")
