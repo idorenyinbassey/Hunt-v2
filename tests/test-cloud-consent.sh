@@ -19,6 +19,8 @@ spec.loader.exec_module(controller)
 
 assert controller.load_cloud_request_config() is None
 controller._require_controlling_tty = lambda: None
+controller._read_controlling_tty = lambda _prompt: ""
+controller._write_controlling_tty = lambda _message: None
 controller.vault_status = lambda _path: {"configured": True}
 
 with mock.patch("builtins.input", side_effect=["llama-3.3-70b-versatile", "CONFIGURE"]):
@@ -30,12 +32,13 @@ assert consent == {"version": controller.CONSENT_VERSION, "enabled": False,
                    "provider_id": "groq", "model": "llama-3.3-70b-versatile"}
 assert controller.load_cloud_request_config() is None
 
-with mock.patch("builtins.input", return_value=" ENABLE CLOUD"):
-    controller.provider_cloud_consent("enable")
+controller._read_controlling_tty = lambda _prompt: " ENABLE CLOUD"
+controller.provider_cloud_consent("enable")
 assert controller.load_cloud_request_config() is None
 
-with mock.patch("builtins.input", return_value="ENABLE CLOUD"):
-    controller.provider_cloud_consent("enable")
+controller.vault_status = lambda _path: {"configured": True}
+controller._read_controlling_tty = lambda _prompt: "ENABLE CLOUD"
+controller.provider_cloud_consent("enable")
 config = controller.load_cloud_request_config()
 assert config["mode"] == "cloud" and config["cloud_opt_in"] is True
 assert config["provider"] == "groq"
@@ -62,8 +65,8 @@ with mock.patch("builtins.input", return_value="ENABLE CLOUD"):
 gemini = controller.load_cloud_request_config()
 assert gemini["provider"] == "gemini" and gemini["adapter"] == "google_gemini"
 
-with mock.patch("builtins.input", return_value="DISABLE CLOUD"):
-    controller.provider_cloud_consent("disable")
+controller._read_controlling_tty = lambda _prompt: "DISABLE CLOUD"
+controller.provider_cloud_consent("disable")
 assert controller.load_cloud_request_config() is None
 
 for path in (controller.CLOUD_SELECTION_FILE, controller.CLOUD_CONSENT_FILE):
