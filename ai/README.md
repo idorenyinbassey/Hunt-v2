@@ -623,3 +623,25 @@ handling. They do not make live provider requests or verify a user's live
 account quota or billing status. Local scope, written-authorization
 responsibility, scanner approval and STOP controls remain deterministic and
 independent of cloud model output.
+
+
+### Hybrid routing foundation — V1
+
+Hybrid Routing V1 introduces a deterministic, metadata-only task policy in
+`ai/hybrid_router.py`. It classifies tasks into local-only, local-preferred
+and explicitly cloud-eligible groups. Local is the default whenever available.
+Sensitive credential, session, raw-URL and authenticated-evidence tasks are
+local-only. Unknown or newly introduced task names fail closed and are never
+cloud eligible by default.
+
+This first milestone decides a route only; it does not invoke a provider,
+load evidence, unlock credentials, reserve budget, or perform network I/O.
+Cloud routing requires an explicitly cloud-eligible task, the operator's
+explicit Cloud preference, current provider/model-bound consent, and a
+separate exact `SEND` confirmation. The existing cloud preview, budget,
+transport, STOP and deterministic execution gates remain mandatory. No
+automatic provider switching or local/cloud fallback is implemented.
+
+Run the offline policy test with:
+
+    bash tests/test-hybrid-router.sh
