@@ -687,28 +687,26 @@ def read_bounded_response(response, deadline, max_bytes=1024 * 1024, socket_obj=
 
 
 def call_model(context):
+    # Cloud mode is entered only through a separately stored, versioned opt-in.
+    cloud_config = load_cloud_request_config()
+    if cloud_config is not None:
+        try:
+            return call_cloud_request(
+                context, cloud_config, PROFILE_FILE, CLOUD_VAULT_FILE,
+                CLOUD_BUDGET_FILE, stop_file=configured_stop_file(),
+            )
+        except (CloudPipelineError, ValueError, OSError) as exc:
+            raise SystemExit("Cloud AI request blocked: " + str(exc)) from None
+
     cfg, key = load_config()
     provider_host = urlparse(cfg["base_url"]).hostname
     endpoint_is_local = provider_host in {"127.0.0.1", "localhost", "::1"}
-    # Legacy remote HTTPS configurations are cloud by definition and must
-    # never bypass the explicit opt-in and per-request preview gate.
-    mode = cfg.get("mode")
-    if mode is None:
-        mode = "local" if endpoint_is_local else "cloud"
-    if mode == "local" and not endpoint_is_local:
-        raise SystemExit("Local provider mode requires a loopback provider endpoint.")
-    if mode == "cloud" and endpoint_is_local:
-        raise SystemExit("Cloud provider mode requires a remote HTTPS provider endpoint.")
-    cloud_evidence_json = None
-    if mode == "cloud":
-        try:
-            cloud_evidence = build_cloud_evidence(cfg, context)
-            cloud_evidence_json = confirm_cloud_transfer(cfg, cloud_evidence)
-        except ProviderPolicyError as exc:
-            raise SystemExit("Cloud provider policy blocked the request: " + str(exc))
-        context = cloud_evidence
-    elif mode != "local":
-        raise SystemExit("Unsupported AI provider mode; refusing provider request.")
+    if cfg.get("mode", "local") != "local" or not endpoint_is_local:
+        raise SystemExit(
+            "Remote AI providers require a saved cloud profile and explicit "
+            "provider-cloud-consent enable. HUNT will not use a remote endpoint "
+            "through the local provider configuration."
+        )
     if context.get("analysis_only") is True:
         system = (
             "You are HUNT AI performing read-only analysis of aggregate local recon metadata. "
@@ -736,7 +734,7 @@ def call_model(context):
         )
     payload = {"model": cfg["model"], "temperature": 0.1,
                "messages": [{"role": "system", "content": system},
-                            {"role": "user", "content": (cloud_evidence_json if cloud_evidence_json is not None else json.dumps(context))}],
+                            {"role": "user", "content": json.dumps(context)}],
                "response_format": {"type": "json_object"}}
     data = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
