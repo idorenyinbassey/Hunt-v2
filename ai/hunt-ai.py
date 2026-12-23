@@ -1403,10 +1403,9 @@ def provider_cloud_consent(action):
     if input("Type DISABLE CLOUD to revoke cloud inference consent: ") != "DISABLE CLOUD":
         print("Cancelled; cloud consent was not changed.")
         return
-    selection = _read_private_cloud_state(CLOUD_SELECTION_FILE) or {}
     _write_private_cloud_state(CLOUD_CONSENT_FILE, {
         "version": CONSENT_VERSION, "enabled": False,
-        "provider_id": selection.get("provider_id"), "model": selection.get("model"),
+        "provider_id": None, "model": None,
     })
     print("Cloud consent disabled. HUNT will use the configured local provider.")
     audit("cloud_consent_disabled", consent_version=CONSENT_VERSION)
