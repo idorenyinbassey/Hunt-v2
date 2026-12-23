@@ -34,7 +34,7 @@ assert consent == {"version": controller.CONSENT_VERSION, "enabled": False,
 assert controller.load_cloud_request_config() is None
 
 controller._read_controlling_tty = lambda _prompt: " ENABLE CLOUD"
-controller.provider_cloud_consent("enable")
+assert controller.provider_cloud_consent("enable") is False
 assert controller.load_cloud_request_config() is None
 
 # No credential configured means consent cannot be enabled or prompted.
@@ -81,7 +81,7 @@ gemini = controller.load_cloud_request_config()
 assert gemini["provider"] == "gemini" and gemini["adapter"] == "google_gemini"
 
 controller._read_controlling_tty = lambda _prompt: "DISABLE CLOUD"
-controller.provider_cloud_consent("disable")
+assert controller.provider_cloud_consent("disable") is True
 assert controller.load_cloud_request_config() is None
 
 for path in (controller.CLOUD_SELECTION_FILE, controller.CLOUD_CONSENT_FILE):
