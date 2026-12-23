@@ -166,6 +166,24 @@ assert requests[-1]["request_ref"]() is None, "Gemini request object was retaine
 assert requests[-1]["headers_ref"] == {}
 assert requests[-1]["unredirected_headers_ref"] == {}
 
+# Invalid Gemini model identifiers fail before preview, budget or vault access.
+save_cloud_profile(profiles, "gemini", "gemini/invalid")
+bad_gemini = make_config("gemini")
+events.clear()
+bad_gemini_db = private / "bad-gemini-budget.sqlite3"
+try:
+    pipeline.call_cloud_request(
+        context, bad_gemini, profiles, vault, bad_gemini_db,
+        input_fn=lambda _: events.append("send") or "SEND",
+        output_fn=lambda _: None, budget_policy=policy, period="2026-12",
+        transport_fn=fake_transport(gemini_wire),
+    )
+except pipeline.CloudPipelineError as exc:
+    assert "Gemini model identifier is invalid" in str(exc)
+else:
+    raise AssertionError("invalid Gemini model passed profile validation")
+assert events == [] and not bad_gemini_db.exists()
+
 # OpenRouter fallback is disabled even before the adapter-level hardening lands.
 openrouter_cfg = make_config("openrouter")
 openrouter_db = private / "openrouter-budget.sqlite3"
