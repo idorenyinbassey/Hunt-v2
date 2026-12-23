@@ -1416,8 +1416,8 @@ def provider_cloud_consent(action):
         _write_controlling_tty("Only minimized aggregate evidence shown in a per-request preview may leave this device.")
         _write_controlling_tty("Cookies, tokens, credentials, encrypted sessions, raw URLs and local paths are excluded.")
         _write_controlling_tty("The provider may retain or process submitted data under its own policies.")
-        _write_controlling_tty("Usage is capped at 10 requests per UTC month and 2048 output tokens per request.")
-        _write_controlling_tty("No monetary spending ceiling is configured; provider charges may apply.")
+        _write_controlling_tty("HUNT locally limits usage to 10 requests per UTC month and 2048 output tokens per request.")
+        _write_controlling_tty("This is not a provider billing cap. No monetary spending ceiling is configured; provider charges may apply.")
         if _read_controlling_tty("Type ENABLE CLOUD to record this versioned opt-in: ") != "ENABLE CLOUD":
             print("Cancelled; cloud consent remains disabled.")
             return
