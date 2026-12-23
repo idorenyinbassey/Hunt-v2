@@ -17,6 +17,13 @@ MAX_PROFILE_BYTES = 64 * 1024
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+@_-]{0,159}$")
 
 CLOUD_PROVIDERS = {
+    "gemini": {
+        "name": "Google Gemini",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta",
+        "adapter": "google_gemini",
+        "auth": "bearer",
+        "notes": "Uses the native Gemini Developer API; credentials are sent in the x-goog-api-key header.",
+    },
     "groq": {
         "name": "GroqCloud",
         "base_url": "https://api.groq.com/openai/v1",
