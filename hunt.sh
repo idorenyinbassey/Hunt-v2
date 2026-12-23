@@ -273,8 +273,58 @@ ai_menu() {
       read -r -p "Target workspace label: " AI_SELECTED_LABEL
     fi
   }
+  ai_setup_wizard() {
+    echo "HUNT AI operating mode"
+    echo "1) Local AI — use Ollama on this device or a trusted local host"
+    echo "2) Cloud AI — use Gemini, Groq or OpenRouter"
+    read -r -p "Choose mode: " ai_mode_choice
+    case "$ai_mode_choice" in
+      1)
+        echo "Local mode requires cloud consent to be disabled."
+        if ! bash "$ROOT/ai/hunt-ai.sh" provider-cloud-consent disable; then
+          echo "Local mode was not selected; cloud consent was not changed."
+          return 1
+        fi
+        bash "$ROOT/ai/hunt-ai.sh" configure || {
+          echo "Local AI configuration did not complete."
+          return 1
+        }
+        echo "Local AI setup completed. Cloud inference is disabled."
+        ;;
+      2)
+        echo "Cloud provider:"
+        echo "1) Google Gemini"
+        echo "2) Groq"
+        echo "3) OpenRouter"
+        read -r -p "Choose provider: " ai_cloud_choice
+        case "$ai_cloud_choice" in
+          1) ai_cloud_provider="gemini" ;;
+          2) ai_cloud_provider="groq" ;;
+          3) ai_cloud_provider="openrouter" ;;
+          *) echo "Invalid cloud provider selection."; return 1 ;;
+        esac
+        if ! bash "$ROOT/ai/hunt-ai.sh" provider-cloud-profile-set "$ai_cloud_provider"; then
+          echo "Cloud profile setup did not complete."
+          return 1
+        fi
+        if ! bash "$ROOT/ai/hunt-ai.sh" provider-cloud-key-set "$ai_cloud_provider"; then
+          echo "Cloud credential setup did not complete; cloud consent remains disabled."
+          return 1
+        fi
+        if ! bash "$ROOT/ai/hunt-ai.sh" provider-cloud-consent enable; then
+          echo "Cloud AI remains disabled. You can enable it later after reviewing the disclosure."
+          return 1
+        fi
+        echo "Cloud AI setup completed. Each request still requires its own evidence preview and exact SEND confirmation."
+        ;;
+      *)
+        echo "Invalid AI mode selection."
+        return 1
+        ;;
+    esac
+  }
   echo "1) Analyze recon evidence (read-only)"
-  echo "2) Configure AI provider"
+  echo "2) Choose AI mode and configure provider"
   echo "3) Propose an execution plan"
   echo "4) Execute an approved plan"
   echo "5) Snapshot local evidence integrity (read-only)"
@@ -299,7 +349,7 @@ ai_menu() {
       bash "$ROOT/ai/hunt-ai.sh" analyze "$ai_label" "$ai_domain" || echo "Evidence analysis did not complete."
       ;;
     2)
-      bash "$ROOT/ai/hunt-ai.sh" configure || echo "AI configuration failed; returning to menu."
+      ai_setup_wizard || echo "AI setup did not complete; existing provider settings were preserved where possible."
       ;;
     3)
       ai_workspace_prompt
