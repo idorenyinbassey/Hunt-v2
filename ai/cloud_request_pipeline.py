@@ -169,6 +169,7 @@ def call_cloud_request(context, config, profile_path, vault_path, budget_path,
                 request,
                 timeout_seconds=policy.timeout_seconds,
                 max_response_bytes=CLOUD_MAX_RESPONSE_BYTES,
+                cancel_check=(lambda: stop_file is not None and Path(stop_file).exists()),
             )
             if not isinstance(response_body, bytes):
                 raise CloudPipelineError("provider transport returned an invalid response")
