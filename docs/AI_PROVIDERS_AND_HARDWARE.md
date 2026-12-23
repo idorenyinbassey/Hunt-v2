@@ -14,7 +14,7 @@ The intended provider-neutral design has three operator-selected modes:
 
 The same deterministic HUNT controls apply in every mode. Scope validation, written-authorization responsibility, STOP handling, session binding, fixed argument construction, module allowlists, rate limits, audit records, and explicit operator approval remain local HUNT responsibilities. An LLM is advisory and untrusted; it cannot grant authorization, approve an action, override STOP, select arbitrary commands, or weaken a deterministic check.
 
-**Current implementation status:** HUNT has a read-only Provider Manager V1 catalog and local configuration inventory. The local OpenAI-compatible endpoint (Ollama is the documented example) remains the only supported configured path. Cloud-mode consent and minimized transfer gates are implemented in the controller, but cloud provider setup, secure multi-provider key management, provider-specific adapters, quota controls, and provider health checks are not enabled. Do not assume that a provider can be selected safely merely because it exposes an OpenAI-compatible API.
+**Current implementation status:** HUNT supports local Ollama configuration and guided setup for Gemini, Groq and OpenRouter cloud profiles. Cloud credentials use a separate age-encrypted vault. Versioned provider/model-bound consent, minimized evidence preview, exact per-request SEND confirmation, bounded provider transport, a persistent local request budget and provider-specific adapters are implemented and covered by offline tests. The current local budget is 10 requests per UTC month and 2048 output tokens per request; it is not a monetary spending ceiling. No live provider request or account billing/quota validation is performed by the offline suite. Hybrid per-task routing is still a planned capability; HUNT does not silently switch providers.
 
 ## 2. Hardware guidance
 
@@ -70,7 +70,7 @@ Before cloud inference is enabled as a supported HUNT feature, the implementatio
 9. **Provider terms awareness.** Document the provider's current retention, training-use, region, and data-processing terms where verified. Do not promise privacy properties that the provider has not documented.
 10. **Untrusted output handling.** Treat all model output as untrusted suggestions. Validate it locally against strict schemas and deterministic policy.
 
-The existing documented provider workflow already describes minimized provider context and excludes raw URLs and session contents. However, the current provider path must not be assumed to satisfy the complete cloud-mode consent, adapter, quota, and provider-specific privacy requirements above. Until those controls are implemented and tested, use local inference or disable provider-backed features when the data disclosure is not acceptable.
+The guarded cloud request path enforces explicit consent, provider/model binding, minimized evidence preview, per-request SEND confirmation, secret/session exclusion, bounded transport and a local request budget. The local request budget is not a provider billing cap. Review the selected provider's current pricing, retention and data-processing terms before enabling cloud inference.
 
 ## 5. Provider Manager V1 and integration/test gates
 
