@@ -91,10 +91,15 @@ def make_config(provider):
 def fake_transport(response):
     def run(request, timeout_seconds, max_response_bytes):
         events.append("transport")
-        requests.append(request)
         assert timeout_seconds == 10
         assert max_response_bytes == 1024 * 1024
         assert "TEST_CLOUD_PIPELINE_SECRET" not in request.data
+        requests.append({
+            "url": request.full_url,
+            "authorization": request.get_header("Authorization"),
+            "gemini_key": request.get_header("X-goog-api-key"),
+            "data": request.data,
+        })
         return response
     return run
 
@@ -122,12 +127,12 @@ assert result == valid_proposal
 assert events == ["send", "budget", "vault", "transport"], events
 assert "No monetary spending ceiling is configured" in "\n".join(preview)
 assert any("Exact evidence payload SHA-256:" in line for line in preview)
-body = json.loads(requests[-1].data)
+body = json.loads(requests[-1]["data"])
 assert body["messages"][1]["content"] == json.dumps(
     pipeline.build_cloud_evidence(groq_cfg, context),
     ensure_ascii=True, separators=(",", ":"), sort_keys=True,
 )
-assert requests[-1].get_header("Authorization") == "Bearer TEST_CLOUD_PIPELINE_SECRET"
+assert requests[-1]["authorization"] == "Bearer TEST_CLOUD_PIPELINE_SECRET"
 assert lease_instances[-1]._closed is True and lease_instances[-1]._headers == {}
 
 # Gemini uses its native adapter and x-goog-api-key header.
@@ -144,9 +149,9 @@ result = pipeline.call_cloud_request(
 )
 assert result == valid_proposal
 gemini_request = requests[-1]
-assert gemini_request.get_header("X-goog-api-key") == "TEST_CLOUD_PIPELINE_SECRET"
-assert gemini_request.get_header("Authorization") is None
-assert b"TEST_CLOUD_PIPELINE_SECRET" not in gemini_request.data
+assert gemini_request["gemini_key"] == "TEST_CLOUD_PIPELINE_SECRET"
+assert gemini_request["authorization"] is None
+assert b"TEST_CLOUD_PIPELINE_SECRET" not in gemini_request["data"]
 assert lease_instances[-1]._closed is True and lease_instances[-1]._headers == {}
 
 # OpenRouter fallback is disabled even before the adapter-level hardening lands.
@@ -161,7 +166,7 @@ pipeline.call_cloud_request(
     period="2026-12",
     transport_fn=fake_transport(groq_wire),
 )
-openrouter_body = json.loads(requests[-1].data)
+openrouter_body = json.loads(requests[-1]["data"])
 assert openrouter_body["provider"]["allow_fallbacks"] is False
 assert "models" not in openrouter_body
 
