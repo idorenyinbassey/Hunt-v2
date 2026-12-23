@@ -728,7 +728,7 @@ The HUNT AI submenu currently provides:
 | Option | Capability | Behavior |
 |---|---|---|
 | 1 | V1 evidence analysis | Local recon analysis; optional Ollama commentary from aggregate metadata |
-| 2 | Configure provider | Saves local provider configuration |
+| 2 | Choose AI mode and configure provider | Guided Local Ollama or opt-in Cloud AI setup (Gemini, Groq, OpenRouter) |
 | 3 | Propose execution plan | Calls configured provider; creates a reviewable plan only |
 | 4 | Execute a plan | Requires typing APPROVE; dispatches allowlisted modules |
 | 5 | V4 evidence integrity snapshot | Reads and hashes local evidence |
@@ -947,11 +947,16 @@ checks remain in force.
 ## HUNT AI — intelligence, analyst workflow and controlled execution
 
 The main menu's **23. HUNT AI** entry opens the HUNT AI submenu. HUNT AI
-uses a hybrid architecture: the configured Ollama-compatible provider can
-support evidence commentary and propose constrained plans, while deterministic
-local code controls scope checks, STOP handling, session binding, permitted
-modules, fixed arguments, audit records and the explicit operator approval
-gate. HUNT AI is not a general-purpose shell agent.
+supports local Ollama and opt-in cloud inference through Gemini, Groq and
+OpenRouter. Use submenu option **2** to choose Local AI or Cloud AI and follow
+the guided provider setup. Cloud consent is explicit and provider/model-bound;
+every cloud request still requires a minimized evidence preview and exact
+`SEND` confirmation. Hybrid per-task routing is a planned extension, not an
+automatic fallback.
+
+Deterministic local code controls scope checks, STOP handling, session
+binding, permitted modules, fixed arguments, audit records and the explicit
+operator approval gate. HUNT AI is not a general-purpose shell agent.
 
 The local intelligence and workflow engines provide:
 
@@ -978,4 +983,4 @@ interpretation, see [Release Readiness V15](docs/RELEASE_READINESS_V15.md).
 
 ## AI deployment, hardware and provider policy
 
-HUNT V2 is experimental. Local inference is not a requirement for the deterministic toolkit workflows, and cloud-provider integration is being developed in stages. See [AI hardware, deployment modes and provider policy](docs/AI_PROVIDERS_AND_HARDWARE.md) for indicative hardware profiles, current implementation limits, free/freemium cloud-provider candidates, privacy requirements, and integration test gates. Hardware figures are planning estimates, not validated minimum specifications.
+HUNT V2 is experimental. Local inference is not a requirement for the deterministic toolkit workflows; operators can select local Ollama or opt-in cloud inference for constrained devices. Hybrid per-task routing and additional providers remain staged work. See [AI hardware, deployment modes and provider policy](docs/AI_PROVIDERS_AND_HARDWARE.md) for indicative hardware profiles, current implementation limits, provider notes, privacy requirements, and integration test gates. Hardware figures are planning estimates, not validated minimum specifications.
