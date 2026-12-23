@@ -44,7 +44,7 @@ share. Provider integrations must use narrow, purpose-built evidence
 allowlists and show a preview before transmission. New secret formats and
 provider-specific metadata may require additional rules.
 
-The `provider-manager-v1` command displays the built-in provider catalog and a safe summary of the current configuration. It performs no network checks and never displays API keys. Provider Manager V2 isolates API keys in `private/ai/provider.secret`, with mode-0600 file permissions and mode-0700 directory permissions; hidden terminal input is used and keys are never accepted in argv. This is permission-restricted storage, not encryption at rest. Cloud providers remain catalog-only; cloud setup, encrypted credential vaulting, quota handling, and provider-specific testing remain future work.
+The `provider-manager-v1` command displays the built-in provider catalog and a safe summary of the active local configuration. It performs no network checks and never displays API keys. Provider Manager V2 introduced a permission-restricted legacy `private/ai/provider.secret` file; this format is not encrypted at rest and is retained only for explicit migration compatibility. New local credentials use the age-encrypted local vault. Groq and OpenRouter profile metadata and keys can now be configured in separate cloud-only stores, but cloud inference, quota handling, and provider-specific request integration remain future work.
 
 
 ## Provider Manager V3 — encrypted local credential vault
