@@ -43,14 +43,18 @@ grep -q 'ai/hunt-ai.sh> <workspaces-v8>' <<<"$output"
 output="$(printf '3\n7\nworkspace-label\napp.example.com\n' | ai_menu)"
 grep -q 'ai/hunt-ai.sh> <workspace-hub-v14> <workspace-label> <app.example.com>' <<<"$output"
 
-output="$(printf '4\n1\n' | ai_menu)"
+output="$(printf '4\n1\n1\n' | ai_menu)"
 grep -q 'HUNT AI operating mode' <<<"$output"
 grep -q 'ai/hunt-ai.sh> <provider-cloud-consent> <disable>' <<<"$output"
 grep -q 'ai/hunt-ai.sh> <configure>' <<<"$output"
 
-output="$(printf '4\n2\n2\n' | ai_menu)"
+output="$(printf '4\n1\n2\n2\n' | ai_menu)"
 grep -q 'ai/hunt-ai.sh> <provider-cloud-profile-set> <groq>' <<<"$output"
 grep -q 'ai/hunt-ai.sh> <provider-cloud-key-set> <groq>' <<<"$output"
 grep -q 'ai/hunt-ai.sh> <provider-cloud-consent> <enable>' <<<"$output"
+
+output="$(printf '4\n2\ncloud\n' | ai_menu)"
+grep -q 'Set routing preference' <<<"$output"
+grep -q 'ai/hunt-ai.sh> <routing-preference> <cloud>' <<<"$output"
 
 echo "PASS: HUNT AI operator menu exposes workflows and preserves existing routing"
