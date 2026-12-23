@@ -1,4 +1,5 @@
 """Minimized, previewed evidence transfer for explicitly opted-in cloud inference."""
+import hashlib
 import json
 import re
 
@@ -108,12 +109,25 @@ def confirm_cloud_transfer(config, evidence, input_fn=None, output_fn=None):
     output_fn("Provider: " + provider)
     output_fn("Model: " + model)
     output_fn("The following minimized evidence will leave this device:")
-    rendered = json.dumps(evidence, ensure_ascii=True, indent=2, sort_keys=True)
-    output_fn(rendered)
+    try:
+        canonical = json.dumps(evidence, ensure_ascii=True, separators=(",", ":"),
+                               sort_keys=True, allow_nan=False)
+        pretty = json.dumps(json.loads(canonical), ensure_ascii=True, indent=2,
+                            sort_keys=True, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ProviderPolicyError("cloud evidence cannot be safely serialized") from exc
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    output_fn(pretty)
+    output_fn("Exact evidence payload SHA-256: " + digest)
     output_fn("No target API keys, cookies, tokens, passwords, session labels, or encrypted session contents are included in the evidence.")
-    output_fn("The configured provider API key, if any, is sent only in the HTTPS Authorization header for provider authentication; it is not in the evidence body.")
+    adapter = config.get("adapter", "openai_compatible")
+    auth_location = ("x-goog-api-key header" if adapter == "google_gemini"
+                     else "Authorization header")
+    output_fn("The configured provider API key, if any, is sent only in the HTTPS " + auth_location + " for provider authentication; it is not in the evidence body.")
     output_fn("No raw URL, URL path, query value, local filesystem path, or scope file is included.")
     output_fn("Cloud provider retention and training policies are controlled by that provider.")
-    if input_fn("Type SEND to transmit this exact preview, or anything else to cancel: ").strip() != "SEND":
+    if input_fn("Type SEND to transmit this exact preview, or anything else to cancel: ") != "SEND":
         raise SystemExit("Cloud transfer cancelled; no provider request was sent.")
-    return True
+    # Return the canonical serialized evidence. The caller must use this exact
+    # string as the user message, not re-serialize a mutable evidence object.
+    return canonical
