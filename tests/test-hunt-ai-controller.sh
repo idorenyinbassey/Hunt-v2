@@ -120,6 +120,36 @@ clean = module.validate_plan({"summary": "line\x1b[2Jbreak", "actions": [
 ]}, context)
 assert "\x1b" not in clean["summary"] + clean["actions"][0]["reason"]
 
+# Strict response schema rejects extra fields, duplicates and oversized text.
+valid_action = {"module": "xsstrike", "auth": False, "reason": "bounded reason"}
+for proposal in (
+    {"summary": "ok", "actions": [], "authorization": True},
+    {"summary": "ok", "actions": [{"module": "xsstrike", "auth": False,
+                                    "reason": "ok", "command": "bash"}]},
+    {"summary": "ok", "actions": [valid_action, valid_action]},
+    {"summary": "x" * 1501, "actions": []},
+    {"summary": "ok", "actions": [{"module": "xsstrike", "auth": False,
+                                    "reason": "x" * 501}]},
+):
+    try:
+        module.validate_plan(proposal, context)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("nonconforming advisory response schema was accepted")
+
+analysis_context = {"analysis_only": True, "available_actions": []}
+try:
+    module.validate_plan({"summary": "analysis", "actions": [valid_action]},
+                         analysis_context)
+except SystemExit:
+    pass
+else:
+    raise AssertionError("analysis-only response proposed an executable action")
+assert module.validate_plan({"summary": "analysis", "actions": []},
+                            analysis_context) == {"summary": "analysis", "actions": []}
+
+
 urls = pathlib.Path(tmp) / "urls.txt"
 urls.write_text(
     "https://app.example.com/a\n"
