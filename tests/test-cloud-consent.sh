@@ -3,6 +3,7 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TMP="$(mktemp -d)"
 chmod 700 "$TMP"
+trap 'rm -rf "$TMP"' EXIT
 HUNT_ROOT="$TMP/hunt" python3 - "$ROOT/ai" <<'PY'
 import importlib.util
 import json
