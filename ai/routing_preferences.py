@@ -33,7 +33,7 @@ def save_preference(path, preference):
             os.fchmod(fd, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 json.dump({"version": 1, "preference": preference}, stream, sort_keys=True, separators=(",", ":"))
-                stream.write("\\n"); stream.flush(); os.fsync(stream.fileno())
+                stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
             os.replace(temp_name, path)
             dir_fd = os.open(str(path.parent), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
             try: os.fsync(dir_fd)
