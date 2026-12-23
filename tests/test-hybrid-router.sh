@@ -52,7 +52,7 @@ assert decide_route("recon_summary", False, cloud, "cloud", True)["route"] == "b
 assert decide_route("recon_summary", True, cloud, "cloud", True)["route"] == "local"
 assert decide_route("recon_summary", False, cloud, "local", True)["route"] == "blocked"
 assert decide_route("unknown_future_task", False, cloud, "cloud", True)["route"] == "blocked"
-assert decide_route("unknown_future_task", True, cloud, "cloud", True)["route"] == "local"
+assert decide_route("unknown_future_task", True, cloud, "cloud", True)["route"] == "blocked"
 
 for args in (
     ("large_corpus_synthesis", "yes", cloud, "cloud", True),
