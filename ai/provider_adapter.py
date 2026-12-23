@@ -104,8 +104,9 @@ class GeminiDeveloperAdapter:
         if system_parts:
             payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
         key = headers.get("Authorization", "")
-        if not isinstance(key, str) or not key.startswith("Bearer ") or len(key) <= 7:
-            raise ProviderAdapterError("Gemini API key is missing")
+        if (not isinstance(key, str) or not key.startswith("Bearer ") or len(key) <= 7
+                or len(key) > 4103 or any(ord(char) < 0x20 or ord(char) == 0x7f for char in key[7:])):
+            raise ProviderAdapterError("Gemini API key is missing or malformed")
         safe_headers = {"Content-Type": "application/json", "x-goog-api-key": key[7:]}
         url = parsed.scheme + "://" + parsed.netloc + parsed.path.rstrip("/")
         url += "/models/" + quote(model, safe="") + ":generateContent"
