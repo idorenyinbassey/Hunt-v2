@@ -7,8 +7,10 @@ trap 'rm -rf "$TMP"' EXIT
 
 python3 - "$ROOT" <<'PY'
 import contextlib
+import hashlib
 import importlib.util
 import io
+import json
 import pathlib
 import sys
 from unittest import mock
@@ -82,13 +84,22 @@ assert "SECRET_COOKIE" not in preview
 assert "provider API key" in preview
 assert "Authorization header" in preview
 
-try:
-    confirm_cloud_transfer(config, evidence, input_fn=lambda _: "NO",
-                            output_fn=lambda _: None)
-except SystemExit as exc:
-    assert "cancelled" in str(exc).lower()
-else:
-    raise AssertionError("cloud preview cancellation was ignored")
+for cancelled_input in ("NO", " SEND", "SEND ", "send", "SEND\\n", ""):
+    try:
+        confirm_cloud_transfer(config, evidence, input_fn=lambda _, value=cancelled_input: value,
+                               output_fn=lambda _: None)
+    except SystemExit as exc:
+        assert "cancelled" in str(exc).lower()
+    else:
+        raise AssertionError("non-exact cloud confirmation was accepted: " + repr(cancelled_input))
+
+# Gemini's preview must accurately identify its provider-specific API-key header.
+gemini_config = {**config, "provider": "gemini", "adapter": "google_gemini"}
+gemini_preview = []
+confirm_cloud_transfer(gemini_config, evidence, input_fn=lambda _: "SEND",
+                       output_fn=gemini_preview.append)
+assert "x-goog-api-key header" in "\\n".join(gemini_preview)
+assert "Authorization header" not in "\\n".join(gemini_preview)
 
 # Verify the real controller request path stops before opening a network
 # connection when the operator does not approve the exact preview.
