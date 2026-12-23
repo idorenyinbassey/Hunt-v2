@@ -52,6 +52,8 @@ for endpoint in (
     "https://evil.example/v1beta",
     "https://user:pass@generativelanguage.googleapis.com/v1beta",
     "https://generativelanguage.googleapis.com/v1beta?key=LEAK",
+    "https://generativelanguage.googleapis.com:invalid/v1beta",
+    "https://[invalid-ipv6/v1beta",
 ):
     try:
         adapter.build_request(endpoint, json.dumps(source).encode(),
