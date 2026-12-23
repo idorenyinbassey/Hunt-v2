@@ -1430,7 +1430,7 @@ def inspect_workspace_v8(label, selected_host=None):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh provider-manager-v1\n  bash ai/hunt-ai.sh provider-key-set\n  bash ai/hunt-ai.sh provider-key-clear\n  bash ai/hunt-ai.sh provider-vault-set\n  bash ai/hunt-ai.sh provider-vault-import-legacy\n  bash ai/hunt-ai.sh provider-vault-status\n  bash ai/hunt-ai.sh provider-vault-unlock\n  bash ai/hunt-ai.sh provider-vault-lock\n  bash ai/hunt-ai.sh provider-vault-clear\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh release-readiness-v15\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh provider-manager-v1\n  bash ai/hunt-ai.sh provider-key-set\n  bash ai/hunt-ai.sh provider-key-clear\n  bash ai/hunt-ai.sh provider-vault-set\n  bash ai/hunt-ai.sh provider-vault-import-legacy\n  bash ai/hunt-ai.sh provider-vault-status\n  bash ai/hunt-ai.sh provider-vault-unlock\n  bash ai/hunt-ai.sh provider-vault-lock\n  bash ai/hunt-ai.sh provider-vault-clear\n  bash ai/hunt-ai.sh provider-cloud-profile-set <groq|openrouter>\n  bash ai/hunt-ai.sh provider-cloud-profile-list\n  bash ai/hunt-ai.sh provider-cloud-key-set <groq|openrouter>\n  bash ai/hunt-ai.sh provider-cloud-key-clear <groq|openrouter>\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh release-readiness-v15\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
@@ -1452,6 +1452,14 @@ def main():
         provider_vault_lock()
     elif args[0] == "provider-vault-clear" and len(args) == 1:
         provider_vault_clear()
+    elif args[0] == "provider-cloud-profile-set" and len(args) == 2:
+        provider_cloud_profile_set(args[1])
+    elif args[0] == "provider-cloud-profile-list" and len(args) == 1:
+        provider_cloud_profile_list()
+    elif args[0] == "provider-cloud-key-set" and len(args) == 2:
+        provider_cloud_key_set(args[1])
+    elif args[0] == "provider-cloud-key-clear" and len(args) == 2:
+        provider_cloud_key_clear(args[1])
     elif args[0] == "analyze" and len(args) == 3:
         analyze_workspace(args[1], args[2])
     elif args[0] == "analyze-v2" and len(args) == 3:
