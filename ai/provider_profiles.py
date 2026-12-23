@@ -66,15 +66,28 @@ def _load(path):
     for item in (path, *path.parents):
         if item.is_symlink():
             raise ProviderProfileError("provider profile path must not contain symlinks")
+    if not path.parent.exists():
+        return {"version": PROFILE_VERSION, "profiles": {}}
+    parent_info = path.parent.lstat()
+    if (not stat.S_ISDIR(parent_info.st_mode) or stat.S_IMODE(parent_info.st_mode) != 0o700):
+        raise ProviderProfileError("provider profile directory permissions are unsafe")
     if not path.exists():
         return {"version": PROFILE_VERSION, "profiles": {}}
     info = path.lstat()
     if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
             or info.st_size <= 0 or info.st_size > MAX_PROFILE_BYTES):
         raise ProviderProfileError("provider profile file type, permissions, or size are unsafe")
+    def no_duplicate_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ProviderProfileError("provider profile contains duplicate fields")
+            result[key] = value
+        return result
+
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, ValueError) as exc:
+        document = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=no_duplicate_pairs)
+    except (OSError, UnicodeError, ValueError, TypeError) as exc:
         raise ProviderProfileError("provider profile file is unreadable or malformed") from exc
     if (not isinstance(document, dict) or set(document) != {"version", "profiles"}
             or type(document.get("version")) is not int
