@@ -96,6 +96,9 @@ def perform_provider_request(request, timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
                 if remaining <= 0:
                     raise ProviderTransportError("provider request exceeded its total deadline")
                 response_socket.settimeout(remaining)
+                # HTTPResponse.read1 performs at most one buffered/raw read.
+                # Do not use read(), which may loop to fill the requested size
+                # and allow a slow-drip peer to exceed the total deadline.
                 read_once = getattr(response, "read1", None)
                 if not callable(read_once):
                     raise ProviderTransportError("provider response cannot be read with bounded single-read operations")
