@@ -46,6 +46,7 @@ from provider_secrets import (ProviderSecretError, read_provider_secret, clear_p
 from provider_vault import (ProviderVaultError, get_provider_credential, set_provider_credential, remove_provider_credential, vault_status, verify_vault_unlock)
 from provider_profiles import (CLOUD_PROVIDERS, ProviderProfileError, save_cloud_profile, list_cloud_profiles, get_cloud_profile)
 from hybrid_router import decide_route
+from routing_preferences import load_preference, save_preference, RoutingPreferenceError
 
 ROOT = Path(os.environ.get("HUNT_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 AI_DIR = ROOT / "private" / "ai"
@@ -58,6 +59,7 @@ CLOUD_VAULT_FILE = AI_DIR / "provider-cloud-vault.age"
 CLOUD_SELECTION_FILE = AI_DIR / "cloud-selection.json"
 CLOUD_CONSENT_FILE = AI_DIR / "cloud-consent.json"
 CLOUD_BUDGET_FILE = AI_DIR / "cloud-budget.sqlite3"
+ROUTING_PREFERENCE_FILE = AI_DIR / "routing-preference.json"
 PLANS = AI_DIR / "plans"
 AUDIT = AI_DIR / "audit.jsonl"
 ALLOWED_MODULES = {"xsstrike", "dalfox", "sstimap"}
@@ -741,9 +743,12 @@ def local_provider_configured():
 def route_model_task(task, cloud_config=None):
     """Resolve an explicit controller task through the deterministic Hybrid policy."""
     local_available = local_provider_configured()
-    # A selected, consented cloud profile is the operator's explicit Cloud
-    # preference. Consent alone never bypasses the task allowlist or SEND gate.
-    preference = "cloud" if cloud_config is not None else "auto"
+    # Operator preference is independent of provider selection and consent.
+    # Cloud consent remains a separate mandatory gate inside decide_route.
+    try:
+        preference = load_preference(ROUTING_PREFERENCE_FILE)
+    except RoutingPreferenceError as exc:
+        raise SystemExit("Hybrid routing preference is unsafe: " + str(exc)) from exc
     decision = decide_route(
         task, local_available, cloud_config=cloud_config,
         preference=preference, send_confirmed=False,
@@ -1461,6 +1466,31 @@ def load_cloud_request_config():
     }
 
 
+def routing_preference_command(action):
+    """Show or persist the operator routing preference."""
+    if action == "show":
+        try:
+            preference = load_preference(ROUTING_PREFERENCE_FILE)
+        except RoutingPreferenceError as exc:
+            raise SystemExit("Hybrid routing preference is unsafe: " + str(exc)) from exc
+        print("Hybrid AI routing preference: " + preference.upper())
+        print("Cloud consent and per-request preview/SEND gates remain separate.")
+        return
+    if action not in {"auto", "local", "cloud"}:
+        raise SystemExit("Routing preference must be show, auto, local, or cloud.")
+    try:
+        save_preference(ROUTING_PREFERENCE_FILE, action)
+    except RoutingPreferenceError as exc:
+        raise SystemExit("Could not save Hybrid routing preference: " + str(exc)) from exc
+    print("Hybrid AI routing preference saved: " + action.upper())
+    if action == "cloud":
+        print("Cloud still requires a configured profile, enabled provider-bound consent, evidence preview, and exact SEND.")
+    elif action == "auto":
+        print("Auto prefers Local when available and never silently fails over to Cloud.")
+    else:
+        print("Local is selected. Cloud will not be used for AI tasks.")
+
+
 def provider_cloud_consent(action):
     if action not in {"enable", "disable"}:
         raise SystemExit("Cloud consent action must be enable or disable.")
@@ -1748,7 +1778,7 @@ def inspect_workspace_v8(label, selected_host=None):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help", "help"}:
-        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh provider-manager-v1\n  bash ai/hunt-ai.sh provider-key-set\n  bash ai/hunt-ai.sh provider-key-clear\n  bash ai/hunt-ai.sh provider-vault-set\n  bash ai/hunt-ai.sh provider-vault-import-legacy\n  bash ai/hunt-ai.sh provider-vault-status\n  bash ai/hunt-ai.sh provider-vault-unlock\n  bash ai/hunt-ai.sh provider-vault-lock\n  bash ai/hunt-ai.sh provider-vault-clear\n  bash ai/hunt-ai.sh provider-cloud-profile-set <gemini|groq|openrouter>\n  bash ai/hunt-ai.sh provider-cloud-profile-list\n  bash ai/hunt-ai.sh provider-cloud-key-set <gemini|groq|openrouter>\n  bash ai/hunt-ai.sh provider-cloud-key-clear <gemini|groq|openrouter>\n  bash ai/hunt-ai.sh provider-cloud-vault-status\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh release-readiness-v15\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
+        print("Usage:\n  bash ai/hunt-ai.sh configure\n  bash ai/hunt-ai.sh provider-manager-v1\n  bash ai/hunt-ai.sh provider-key-set\n  bash ai/hunt-ai.sh provider-key-clear\n  bash ai/hunt-ai.sh provider-vault-set\n  bash ai/hunt-ai.sh provider-vault-import-legacy\n  bash ai/hunt-ai.sh provider-vault-status\n  bash ai/hunt-ai.sh provider-vault-unlock\n  bash ai/hunt-ai.sh provider-vault-lock\n  bash ai/hunt-ai.sh provider-vault-clear\n  bash ai/hunt-ai.sh provider-cloud-profile-set <gemini|groq|openrouter>\n  bash ai/hunt-ai.sh provider-cloud-profile-list\n  bash ai/hunt-ai.sh routing-preference <show|auto|local|cloud>\n  bash ai/hunt-ai.sh provider-cloud-key-set <gemini|groq|openrouter>\n  bash ai/hunt-ai.sh provider-cloud-key-clear <gemini|groq|openrouter>\n  bash ai/hunt-ai.sh provider-cloud-vault-status\n  bash ai/hunt-ai.sh analyze <label> <in-scope-domain>\n  bash ai/hunt-ai.sh analyze-v2 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh review-v3 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh record-review-v3 <label> <in-scope-domain> <candidate-id> <status> <reviewer> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh evidence-v4 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh evidence-v5 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh dashboard-v6 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-dossier-v7 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh workspaces-v8\n  bash ai/hunt-ai.sh workspace-v8 <label> [host-filter]\n  bash ai/hunt-ai.sh readiness-v9 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh orchestrate-v10 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh assessment-plan-v11 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh execution-preflight-v12 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-report-v13 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh case-update-v13 <label> <in-scope-domain> <candidate-id> <status> <owner> <note> [evidence-ref ...]\n  bash ai/hunt-ai.sh workspace-hub-v14 <label> <in-scope-domain>\n  bash ai/hunt-ai.sh release-readiness-v15\n  bash ai/hunt-ai.sh plan <label> <in-scope-domain> [--auth]\n  bash ai/hunt-ai.sh execute <plan-id>")
         return 0
     if args[0] == "configure" and len(args) == 1:
         configure()
@@ -1775,6 +1805,8 @@ def main():
             return 1
     elif args[0] == "provider-cloud-profile-list" and len(args) == 1:
         provider_cloud_profile_list()
+    elif args[0] == "routing-preference" and len(args) == 2:
+        routing_preference_command(args[1])
     elif args[0] == "provider-cloud-consent" and len(args) == 2:
         if provider_cloud_consent(args[1]) is False:
             return 1

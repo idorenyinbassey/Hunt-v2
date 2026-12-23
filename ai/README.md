@@ -672,11 +672,41 @@ printed before provider execution. A Cloud route decision is only
 the evidence preview, exact `SEND`, budget, vault, bounded transport and
 STOP checks. The router itself does not invoke a provider or load evidence.
 
-This milestone does not add automatic fallback, a persisted Auto/Local/Cloud
-preference selector, provider health checks, or new cloud-eligible workflows.
-Those remain separate follow-up work. Scanner scope, written-authorization
-responsibility, execution approval, fixed module arguments and STOP behavior
-are unchanged.
+### Hybrid routing operator preferences — V3
+
+V3 adds a persistent operator-selected preference, stored separately from
+provider profiles and consent in `private/ai/routing-preference.json`.
+The file is versioned, permission-restricted, written atomically and protected
+against symlinked state. The default when no preference has been saved is
+`auto`.
+
+Choose or inspect the preference from the AI settings menu, or use:
+
+    bash ai/hunt-ai.sh routing-preference show
+    bash ai/hunt-ai.sh routing-preference local
+    bash ai/hunt-ai.sh routing-preference cloud
+    bash ai/hunt-ai.sh routing-preference auto
+
+- **Local** routes supported tasks to the configured loopback provider and
+  blocks when Local is unavailable. It never uses Cloud.
+- **Cloud** permits only explicitly cloud-eligible task classes. A configured
+  provider profile is not enough: current provider/model-bound consent,
+  minimized evidence preview, exact `SEND`, budget, vault, transport and STOP
+  checks remain mandatory. Selecting Cloud does not enable consent.
+- **Auto** prefers Local when available. It does not silently fall over to
+  Cloud when Local is absent or fails.
+
+Local-only sensitive task classes remain local regardless of preference.
+Unknown tasks remain blocked. No provider health checks, automatic retries,
+provider switching or fallback are introduced. Scanner scope,
+written-authorization responsibility, execution approval, fixed module
+arguments and STOP behavior are unchanged.
+
+Run the offline routing tests with:
+
+    bash tests/test-hybrid-router.sh
+    bash tests/test-hybrid-controller.sh
+    bash tests/test-routing-preferences.sh
 
 Run the controller integration tests with:
 
