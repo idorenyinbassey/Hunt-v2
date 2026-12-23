@@ -541,8 +541,9 @@ and bypass any on-device retry counter. Use a strong, unique passphrase.
 Device compromise while the vault is unlocked, malware with access to the HUNT
 process, terminal capture, memory inspection, or insecure backups can expose
 credentials. Android/device encryption and a strong device lock remain
-recommended. Cloud providers remain catalog-only and all deterministic
-scope, written-authorization, STOP, and approval controls remain local.
+recommended. Groq and OpenRouter profile metadata and encrypted credentials
+can be configured; cloud inference remains disabled. All deterministic scope,
+written-authorization, STOP, and approval controls remain local.
 
 ## Cloud Provider Profiles V1 — setup only, inference disabled
 
