@@ -42,7 +42,8 @@ def load_preference(path):
         raise RoutingPreferenceError("routing preference file is unreadable or malformed") from exc
     if (not isinstance(value, dict) or set(value) != {"version", "preference"}
             or type(value.get("version")) is not int or value["version"] != 1
-            or value.get("preference") not in PREFERENCES):
+            or not isinstance(value.get("preference"), str)
+            or value["preference"] not in PREFERENCES):
         raise RoutingPreferenceError("routing preference schema is invalid")
     return value["preference"]
 
