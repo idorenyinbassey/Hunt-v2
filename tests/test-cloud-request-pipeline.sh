@@ -170,7 +170,7 @@ cancel_db = private / "cancel-budget.sqlite3"
 events.clear()
 try:
     pipeline.call_cloud_request(
-        groq_cfg, groq_cfg, profiles, vault, cancel_db,
+        context, groq_cfg, profiles, vault, cancel_db,
         input_fn=lambda _: events.append("cancel") or " SEND",
         output_fn=lambda _: None,
         budget_policy=policy,
