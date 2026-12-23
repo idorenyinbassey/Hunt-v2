@@ -723,24 +723,19 @@ shell agent. Open it from the main menu:
     bash hunt.sh
     # choose 23. HUNT AI
 
-The HUNT AI submenu currently provides:
+The operator-facing AI menu groups capabilities by task rather than exposing
+internal engine version numbers:
 
-| Option | Capability | Behavior |
+| Menu group | Tasks | Behavior |
 |---|---|---|
-| 1 | V1 evidence analysis | Local recon analysis; optional Ollama commentary from aggregate metadata |
-| 2 | Choose AI mode and configure provider | Guided Local Ollama or opt-in Cloud AI setup (Gemini, Groq, OpenRouter) |
-| 3 | Propose execution plan | Calls configured provider; creates a reviewable plan only |
-| 4 | Execute a plan | Requires typing APPROVE; dispatches allowlisted modules |
-| 5 | V4 evidence integrity snapshot | Reads and hashes local evidence |
-| 6 | V5 evidence lifecycle review | Reads local evidence and review records |
-| 7 | V6 dashboard and task queue | Reads existing V1–V5 reports |
-| 8 | V7 case dossier | Reads existing V1–V6 reports |
-| 9 | V8 workspace discovery | Local-only workspace, scope-entry and safe session inventory |
-| 10 | V8 workspace inspection | Local-only recon/URL summary for one workspace |
-| 11 | V9 assessment readiness | Local-only V1–V7 report integrity and workflow-readiness review |
-| 12 | V10 analyst workflow orchestration | Read-only coordination of local analyst records |
-| 13 | V11 advisory assessment plan | Non-executable prioritized manual analyst tasks |
-| 14 | V12 execution preflight | Local scope/STOP/tool readiness packet; no approval or execution |
+| Assessment | Analyse evidence; build an assessment plan; review and approve execution | Analysis is read-only; plan creation proposes actions only; execution revalidates scope and evidence, displays the exact plan, and requires typing `APPROVE` |
+| Findings and evidence | Integrity snapshot; evidence lifecycle; analyst dashboard; case dossier; remediation case reports/updates | Local evidence review and case-management workflows |
+| Workspace and readiness | Workspace discovery/inspection; readiness; analyst orchestration; advisory plan; execution preflight; workspace hub | Local-only workspace context, readiness and workflow reporting |
+| AI settings | Guided Local AI or opt-in Cloud AI setup | Local Ollama or Gemini, Groq and OpenRouter configuration with the existing consent and per-request transfer gates |
+
+The underlying versioned engines remain available to maintainers through their
+CLI commands, but their implementation numbers and release-readiness audit are
+not presented as ordinary operator tasks.
 
 ### Workspace awareness — V8
 
@@ -948,7 +943,7 @@ checks remain in force.
 
 The main menu's **23. HUNT AI** entry opens the HUNT AI submenu. HUNT AI
 supports local Ollama and opt-in cloud inference through Gemini, Groq and
-OpenRouter. Use submenu option **2** to choose Local AI or Cloud AI and follow
+OpenRouter. Use the operator menu's **4. AI settings** group to choose Local AI or Cloud AI and follow
 the guided provider setup. Cloud consent is explicit and provider/model-bound;
 every cloud request still requires a minimized evidence preview and exact
 `SEND` confirmation. Hybrid per-task routing is a planned extension, not an
