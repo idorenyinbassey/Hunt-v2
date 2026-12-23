@@ -90,8 +90,10 @@ def make_config(provider):
     }
 
 def fake_transport(response):
-    def run(request, timeout_seconds, max_response_bytes):
+    def run(request, timeout_seconds, max_response_bytes, cancel_check=None):
         events.append("transport")
+        if cancel_check is not None and cancel_check():
+            raise ProviderTransportError("provider request cancelled by HUNT STOP")
         assert timeout_seconds == 10
         assert max_response_bytes == 1024 * 1024
         assert "TEST_CLOUD_PIPELINE_SECRET" not in request.data
@@ -301,6 +303,31 @@ else:
     raise AssertionError("STOP did not block cloud request")
 assert events == []
 assert not (private / "stopped-budget.sqlite3").exists()
+
+# STOP raised after transport setup still aborts the request and closes the lease.
+late_stop = private / "late-STOP"
+events.clear()
+before = len(lease_instances)
+def stop_during_transport(request, timeout_seconds, max_response_bytes, cancel_check=None):
+    events.append("transport")
+    late_stop.write_text("STOP")
+    assert cancel_check is not None and cancel_check() is True
+    raise ProviderTransportError("provider request cancelled by HUNT STOP")
+try:
+    pipeline.call_cloud_request(
+        context, groq_cfg, profiles, vault, private / "late-stop-budget.sqlite3",
+        input_fn=lambda _: events.append("send") or "SEND",
+        output_fn=lambda _: None, stop_file=late_stop,
+        budget_policy=policy, period="2026-12",
+        transport_fn=stop_during_transport,
+    )
+except pipeline.CloudPipelineError as exc:
+    assert "cancelled by HUNT STOP" in str(exc)
+else:
+    raise AssertionError("late STOP did not abort provider transport")
+assert lease_instances[-1]._closed is True and lease_instances[-1]._headers == {}
+assert len(lease_instances) == before + 1
+assert events == ["send", "budget", "vault", "transport"], events
 
 # The ledger stores only aggregate counters and never credentials/evidence.
 with sqlite3.connect(groq_db) as connection:
