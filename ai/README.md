@@ -589,8 +589,11 @@ the provider's current dashboard and terms.
 
 ### Guided Local / Cloud setup
 
-From the main menu choose **23. HUNT AI**, then **2. Choose AI mode and
-configure provider**.
+From the main menu choose **23. HUNT AI**, then **4. AI settings** in
+the operator-focused AI menu. Internal Intelligence Engine version labels are
+kept out of the normal operator interface; the underlying capabilities remain
+available through the grouped evidence, findings, workspace and readiness
+workflows.
 
 - **Local AI:** HUNT first asks to revoke any active cloud consent using the
   exact phrase `DISABLE CLOUD`, then opens the existing local provider setup.
