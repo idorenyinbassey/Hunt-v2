@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+TMP="$(mktemp -d)"
+chmod 700 "$TMP"
+HUNT_ROOT="$TMP/hunt" python3 - "$ROOT/ai" <<'PY'
+import importlib.util
+import json
+import os
+import pathlib
+import sys
+from unittest import mock
+
+sys.path.insert(0, sys.argv[1])
+spec = importlib.util.spec_from_file_location("hunt_ai_cloud_consent_test",
+                                               pathlib.Path(sys.argv[1]) / "hunt-ai.py")
+controller = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(controller)
+
+assert controller.load_cloud_request_config() is None
+controller._require_controlling_tty = lambda: None
+
+with mock.patch("builtins.input", side_effect=["llama-3.3-70b-versatile", "CONFIGURE"]):
+    controller.provider_cloud_profile_set("groq")
+selection = controller._read_private_cloud_state(controller.CLOUD_SELECTION_FILE)
+consent = controller._read_private_cloud_state(controller.CLOUD_CONSENT_FILE)
+assert selection == {"provider_id": "groq", "model": "llama-3.3-70b-versatile"}
+assert consent == {"version": controller.CONSENT_VERSION, "enabled": False}
+assert controller.load_cloud_request_config() is None
+
+with mock.patch("builtins.input", return_value=" ENABLE CLOUD"):
+    controller.provider_cloud_consent("enable")
+assert controller.load_cloud_request_config() is None
+
+with mock.patch("builtins.input", return_value="ENABLE CLOUD"):
+    controller.provider_cloud_consent("enable")
+config = controller.load_cloud_request_config()
+assert config["mode"] == "cloud" and config["cloud_opt_in"] is True
+assert config["provider"] == "groq"
+assert config["adapter"] == "openai_compatible"
+assert config["base_url"] == "https://api.groq.com/openai/v1"
+
+with mock.patch("builtins.input", side_effect=["gemini-2.5-flash", "CONFIGURE"]):
+    controller.provider_cloud_profile_set("gemini")
+assert controller.load_cloud_request_config() is None
+with mock.patch("builtins.input", return_value="ENABLE CLOUD"):
+    controller.provider_cloud_consent("enable")
+gemini = controller.load_cloud_request_config()
+assert gemini["provider"] == "gemini" and gemini["adapter"] == "google_gemini"
+
+with mock.patch("builtins.input", return_value="DISABLE CLOUD"):
+    controller.provider_cloud_consent("disable")
+assert controller.load_cloud_request_config() is None
+
+for path in (controller.CLOUD_SELECTION_FILE, controller.CLOUD_CONSENT_FILE):
+    assert path.stat().st_mode & 0o777 == 0o600
+    text = path.read_text(encoding="utf-8")
+    assert "API_KEY" not in text and "cookie" not in text and "session" not in text
+
+controller.CLOUD_CONSENT_FILE.write_text(
+    '{"version":"1","version":"1","enabled":true}', encoding="utf-8"
+)
+controller.CLOUD_CONSENT_FILE.chmod(0o600)
+try:
+    controller.load_cloud_request_config()
+except SystemExit:
+    pass
+else:
+    raise AssertionError("duplicate cloud consent fields were accepted")
+
+print("HUNT AI explicit cloud selection and consent tests passed")
+PY
