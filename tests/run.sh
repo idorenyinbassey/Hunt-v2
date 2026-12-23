@@ -43,6 +43,7 @@ run_test test-gemini-adapter.sh
 run_test test-provider-manager.sh
 run_test test-provider-profiles.sh
 run_test test-request-budget.sh
+run_test test-persistent-budget.sh
 run_test test-provider-secrets.sh
 run_test test-provider-policy.sh
 run_test test-cloud-transfer.sh
