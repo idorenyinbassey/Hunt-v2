@@ -163,6 +163,37 @@ with mock.patch("builtins.input", return_value="CLEAR"):
     controller.provider_cloud_key_clear("groq")
 assert cleared == {"path": controller.CLOUD_VAULT_FILE, "provider_id": "groq"}
 
+# A vault containing another provider's key must not enable consent for Groq.
+controller._write_private_cloud_state(controller.CLOUD_SELECTION_FILE, {
+    "provider_id": "groq", "model": "openai/gpt-oss-20b",
+})
+credential_lookups = []
+def missing_selected_key(path, provider_id):
+    credential_lookups.append((path, provider_id))
+    raise controller.ProviderVaultError("no credential is stored for the selected provider")
+controller.get_provider_credential = missing_selected_key
+controller._read_controlling_tty = lambda prompt: (_ for _ in ()).throw(
+    AssertionError("consent prompt shown without selected provider credential")
+)
+try:
+    controller.provider_cloud_consent("enable")
+except SystemExit as exc:
+    assert "selected provider API key" in str(exc)
+else:
+    raise AssertionError("consent enabled without the selected provider's credential")
+assert credential_lookups == [(controller.CLOUD_VAULT_FILE, "groq")]
+
+# A matching selected-provider credential reaches the explicit consent prompt.
+credential_lookups.clear()
+controller.get_provider_credential = lambda path, provider_id: (
+    credential_lookups.append((path, provider_id)) or "temporary-test-key"
+)
+controller._read_controlling_tty = lambda prompt: "CANCEL"
+controller._write_controlling_tty = lambda message: None
+controller.provider_cloud_consent("enable")
+assert credential_lookups == [(controller.CLOUD_VAULT_FILE, "groq")]
+print("PASS: cloud consent verifies the selected provider credential, not global vault presence")
+
 status_paths = []
 controller.vault_status = lambda path: status_paths.append(path) or {"configured": True, "locked": True}
 with contextlib.redirect_stdout(io.StringIO()) as vault_output:
