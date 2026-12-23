@@ -83,6 +83,18 @@ with tempfile.TemporaryDirectory() as temp:
     path.chmod(0o600)
     print("PASS: permissive profile files are rejected")
 
+    path.write_bytes(b'{"version":1,"version":1,"profiles":{}}')
+    path.chmod(0o600)
+    try:
+        module.list_cloud_profiles(path)
+    except module.ProviderProfileError:
+        pass
+    else:
+        raise AssertionError("duplicate JSON fields accepted")
+    path.write_bytes(original)
+    path.chmod(0o600)
+    print("PASS: duplicate JSON fields are rejected")
+
     outside = base / "outside"
     outside.mkdir()
     link = base / "linked"
@@ -94,6 +106,16 @@ with tempfile.TemporaryDirectory() as temp:
     else:
         raise AssertionError("symlinked profile parent accepted")
     print("PASS: symlinked profile parent directories are rejected")
+
+    path.parent.chmod(0o755)
+    try:
+        module.list_cloud_profiles(path)
+    except module.ProviderProfileError:
+        pass
+    else:
+        raise AssertionError("permissive profile directory accepted")
+    path.parent.chmod(0o700)
+    print("PASS: permissive profile directories are rejected")
 
 
 # Exercise controller command wiring without touching real credentials or
