@@ -39,10 +39,12 @@ Changing the selection invalidates consent. Enabling consent does not itself
 send a request: every request still displays a minimized evidence preview and
 requires the exact word `SEND`.
 
-The current hard limits are 10 requests per UTC month, 2048 output tokens per
-request, a 20-second transport timeout and no automatic retries. No monetary
-spending ceiling is configured. Provider charges may apply; review the
-provider's current pricing and account limits before enabling cloud use.
+HUNT locally limits usage to 10 requests per UTC month, 2048 output tokens per
+request, a 20-second transport timeout and no automatic retries. This local
+quota is not a provider billing cap and can be reset if the private ledger is
+deleted. No monetary spending ceiling is configured. Provider charges may
+apply; review current provider pricing and account spending controls before
+enabling cloud use.
 
 ## Revoke consent
 
