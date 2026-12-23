@@ -151,6 +151,7 @@ except ProviderTransportError as exc:
 else:
     raise AssertionError("slow-drip response exceeded total deadline")
 assert slow.socket_timeouts and slow.socket_timeouts[0] == 10.0
+assert len(slow.read_sizes) == 1, "deadline must be checked between single-chunk reads"
 
 print("HUNT AI bounded provider transport tests passed")
 PY
