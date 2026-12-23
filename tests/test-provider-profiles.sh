@@ -95,5 +95,44 @@ with tempfile.TemporaryDirectory() as temp:
         raise AssertionError("symlinked profile parent accepted")
     print("PASS: symlinked profile parent directories are rejected")
 
+
+# Exercise controller command wiring without touching real credentials or
+# making provider network requests.
+import contextlib
+import io
+os.environ["HUNT_ROOT"] = temp
+controller_spec = importlib.util.spec_from_file_location("hunt_ai_profiles_controller", root / "ai" / "hunt-ai.py")
+controller = importlib.util.module_from_spec(controller_spec)
+controller_spec.loader.exec_module(controller)
+with mock.patch("builtins.input", side_effect=["openai/gpt-oss-20b", "CONFIGURE"]):
+    controller.provider_cloud_profile_set("groq")
+assert controller.PROFILE_FILE.is_file()
+assert controller.VAULT_FILE != controller.CLOUD_VAULT_FILE
+with contextlib.redirect_stdout(io.StringIO()) as rendered:
+    controller.provider_cloud_profile_list()
+assert "GroqCloud" in rendered.getvalue()
+assert "Cloud inference: **Disabled**" in rendered.getvalue()
+assert "Credentials displayed or decrypted: **No**" in rendered.getvalue()
+
+controller._require_controlling_tty = lambda: None
+stored = {}
+controller.set_provider_credential = lambda path, provider_id, secret: stored.update(
+    path=path, provider_id=provider_id, secret=secret
+)
+with mock.patch("getpass.getpass", return_value="test-cloud-key"):
+    controller.provider_cloud_key_set("groq")
+assert stored["path"] == controller.CLOUD_VAULT_FILE
+assert stored["path"] != controller.VAULT_FILE
+assert stored["provider_id"] == "groq"
+assert stored["secret"] == "test-cloud-key"
+
+cleared = {}
+controller.remove_provider_credential = lambda path, provider_id: cleared.update(
+    path=path, provider_id=provider_id
+)
+with mock.patch("builtins.input", return_value="CLEAR"):
+    controller.provider_cloud_key_clear("groq")
+assert cleared == {"path": controller.CLOUD_VAULT_FILE, "provider_id": "groq"}
+print("PASS: controller keeps cloud credentials in a separate encrypted vault")
 print("HUNT AI cloud provider profile tests passed")
 PY
