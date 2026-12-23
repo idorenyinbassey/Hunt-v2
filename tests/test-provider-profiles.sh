@@ -140,7 +140,7 @@ assert controller.VAULT_FILE != controller.CLOUD_VAULT_FILE
 with contextlib.redirect_stdout(io.StringIO()) as rendered:
     controller.provider_cloud_profile_list()
 assert "Google Gemini" in rendered.getvalue()
-assert "Cloud inference: **Disabled**" in rendered.getvalue()
+assert "Cloud consent: **disabled**" in rendered.getvalue()
 assert "Credentials displayed or decrypted: **No**" in rendered.getvalue()
 
 controller._require_controlling_tty = lambda: None
