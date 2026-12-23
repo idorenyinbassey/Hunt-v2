@@ -71,6 +71,8 @@ class GeminiDeveloperAdapter:
             source = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ProviderAdapterError("provider request body is invalid JSON") from exc
+        if not isinstance(source, dict):
+            raise ProviderAdapterError("provider request body must be a JSON object")
         model = source.get("model")
         if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", model):
             raise ProviderAdapterError("Gemini model identifier is invalid")
