@@ -1382,6 +1382,8 @@ def load_cloud_request_config():
         raise SystemExit("Selected cloud provider profile is unavailable: " + str(exc)) from exc
     if profile.get("model") != selection["model"]:
         raise SystemExit("Selected cloud model no longer matches its saved provider profile.")
+    if profile["provider_id"] == "gemini" and not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", profile["model"]):
+        raise SystemExit("Selected Gemini model ID is invalid for the fixed adapter.")
     return {
         **profile,
         "provider": profile["provider_id"],
@@ -1404,6 +1406,8 @@ def provider_cloud_consent(action):
             raise SystemExit("Cloud provider selection is invalid: " + str(exc)) from exc
         if profile.get("model") != selection["model"]:
             raise SystemExit("Cloud provider selection does not match its saved model.")
+        if profile["provider_id"] == "gemini" and not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", profile["model"]):
+            raise SystemExit("Selected Gemini model ID is invalid for the fixed adapter.")
         try:
             credential_status = vault_status(CLOUD_VAULT_FILE)
         except ProviderVaultError as exc:
@@ -1453,6 +1457,8 @@ def provider_cloud_profile_set(provider_id):
     print("Cloud inference remains disabled until versioned consent is explicitly enabled.")
     print("Every request requires a minimized evidence preview and exact SEND confirmation.")
     model = input("Exact model ID: ").strip()
+    if provider_id == "gemini" and not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", model):
+        raise SystemExit("Gemini model ID must contain only letters, digits, dots, underscores or hyphens.")
     if input("Type CONFIGURE to save this cloud profile: ").strip() != "CONFIGURE":
         print("Cancelled; no cloud profile was changed.")
         return
