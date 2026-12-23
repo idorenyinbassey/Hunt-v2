@@ -9,6 +9,7 @@ import os
 import re
 import signal
 import shutil
+import stat
 import sys
 import time
 import urllib.error
@@ -1409,11 +1410,17 @@ def provider_cloud_profile_set(provider_id):
     if input("Type CONFIGURE to save this cloud profile: ").strip() != "CONFIGURE":
         print("Cancelled; no cloud profile was changed.")
         return
+    _write_private_cloud_state(CLOUD_CONSENT_FILE, {
+        "version": CONSENT_VERSION, "enabled": False,
+    })
     try:
         save_cloud_profile(PROFILE_FILE, provider_id, model)
-    except ProviderProfileError as exc:
-        raise SystemExit("Cloud provider profile was not saved: " + str(exc)) from exc
-    print("Cloud profile saved. Cloud inference remains disabled.")
+        _write_private_cloud_state(CLOUD_SELECTION_FILE, {
+            "provider_id": provider_id, "model": model,
+        })
+    except (ProviderProfileError, SystemExit) as exc:
+        raise SystemExit("Cloud provider profile was not saved or selected: " + str(exc)) from exc
+    print("Cloud profile saved and selected. Cloud inference remains disabled.")
     audit("cloud_provider_profile_configured", provider=provider_id, model=model)
 
 
