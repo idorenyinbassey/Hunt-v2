@@ -1,10 +1,11 @@
 # HUNT AI cloud-transfer security policy primitives
 
-**Status: experimental cloud controller gate, read-only provider catalog, and age-encrypted local credential vault implemented; cloud provider setup remains disabled.**
+**Status: experimental cloud transfer gate, local and cloud age-encrypted credential vaults, and fixed Groq/OpenRouter profile setup implemented; cloud inference remains disabled.**
 
-This module establishes reusable fail-closed checks for a future cloud
-provider manager. It does not enable cloud inference, send network requests,
-store provider credentials, or grant written authorization to assess a target.
+This policy module establishes reusable fail-closed checks for cloud requests.
+The profile manager can store fixed-endpoint metadata and encrypted cloud
+credentials, but no cloud inference request is enabled by the current CLI.
+Nothing here grants written authorization to assess a target.
 
 ## Required controller behaviour
 
