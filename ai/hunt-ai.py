@@ -1415,8 +1415,8 @@ def provider_cloud_consent(action):
         if credential_status.get("configured") is not True:
             raise SystemExit("Store the selected provider API key in the encrypted cloud vault before enabling consent.")
         _write_controlling_tty("CLOUD AI CONSENT")
-        _write_controlling_tty("Provider:", CLOUD_PROVIDERS[profile["provider_id"]]["name"])
-        _write_controlling_tty("Model:", profile["model"])
+        _write_controlling_tty("Provider: " + CLOUD_PROVIDERS[profile["provider_id"]]["name"])
+        _write_controlling_tty("Model: " + profile["model"])
         _write_controlling_tty("Only minimized aggregate evidence shown in a per-request preview may leave this device.")
         _write_controlling_tty("Cookies, tokens, credentials, encrypted sessions, raw URLs and local paths are excluded.")
         _write_controlling_tty("The provider may retain or process submitted data under its own policies.")
