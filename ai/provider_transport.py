@@ -4,6 +4,7 @@ This boundary is for provider inference only. It never performs target or
 scanner traffic and does not grant consent or enable cloud inference.
 """
 import socket
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
@@ -66,13 +67,25 @@ def perform_provider_request(request, timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
 
     try:
         client = opener if opener is not None else urllib.request.build_opener(_NoRedirectHandler())
+        deadline = time.monotonic() + float(timeout_seconds)
         with client.open(request, timeout=float(timeout_seconds)) as response:
             status = getattr(response, "status", getattr(response, "code", 200))
             if type(status) is not int or status < 200 or status >= 300:
                 raise ProviderTransportError("provider returned a non-success HTTP status")
+            # urllib's open timeout does not impose a total deadline on a
+            # streaming response. Tighten the underlying socket timeout before
+            # every read so slow-drip responses cannot extend the request.
+            try:
+                response_socket = response.fp.raw._sock
+            except AttributeError:
+                raise ProviderTransportError("provider response socket is unavailable; refusing unbounded read") from None
             chunks = []
             total = 0
             while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ProviderTransportError("provider request exceeded its total deadline")
+                response_socket.settimeout(remaining)
                 chunk = response.read(min(16384, max_response_bytes - total + 1))
                 if not chunk:
                     break
