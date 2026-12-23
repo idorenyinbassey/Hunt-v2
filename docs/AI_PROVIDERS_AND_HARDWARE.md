@@ -2,7 +2,7 @@
 
 **Project status: experimental.** HUNT Toolkit V2 and its AI-assisted workflows are experimental software. A passing test suite, a successful local run, or a clean V15 static audit is not a security certification, production-readiness guarantee, or authorization to test a target.
 
-This document describes deployment guidance and the intended provider architecture. Provider names below are candidates for staged integration; listing a provider does not mean that HUNT currently ships, tests, or supports its adapter.
+This document describes deployment guidance and the provider architecture. Gemini, Groq and OpenRouter have guarded adapters and setup workflows; Cloudflare Workers AI and Cerebras remain candidates for future integration.
 
 ## 1. Deployment modes
 
@@ -57,7 +57,7 @@ Potential paid providers may be added separately where useful, but the architect
 
 ## 4. Cloud privacy and cost requirements
 
-Before cloud inference is enabled as a supported HUNT feature, the implementation must provide:
+Cloud inference must continue to enforce the following controls:
 
 1. **Explicit opt-in and disclosure.** Show the selected provider/model and the exact categories of data that will leave the device. Do not infer consent from provider configuration alone.
 2. **Data minimization.** Prefer aggregate counts and narrowly selected, sanitized evidence snippets. Do not upload entire workspaces or recon files by default.
@@ -72,32 +72,33 @@ Before cloud inference is enabled as a supported HUNT feature, the implementatio
 
 The guarded cloud request path enforces explicit consent, provider/model binding, minimized evidence preview, per-request SEND confirmation, secret/session exclusion, bounded transport and a local request budget. The local request budget is not a provider billing cap. Review the selected provider's current pricing, retention and data-processing terms before enabling cloud inference.
 
-## 5. Provider Manager V1 and integration/test gates
+## 5. Provider inventory and integration/test gates
 
 Run the read-only provider inventory:
 
     bash ai/hunt-ai.sh provider-manager-v1
 
-V1 lists the built-in provider catalog and summarizes the currently configured
-provider without displaying API keys. It validates local configuration file
-permissions and endpoint/mode consistency. It performs no network checks,
-changes no settings, and does not test whether an endpoint or model is online.
-The existing local OpenAI-compatible endpoint (with Ollama as the documented example) remains the only supported configured path. Gemini, Groq, OpenRouter,
-Cloudflare Workers AI, and Cerebras are catalog-only entries; they cannot be
-selected or configured in V1. Cloud inference remains unavailable through the
-provider manager until secure credential storage and provider-specific setup
-are implemented and tested.
+The inventory summarizes configured providers without displaying API keys. It
+performs no network checks and does not establish whether a key, account quota
+or model is currently valid. The guided setup is available from **23. HUNT AI
+-> 2. Choose AI mode and configure provider**. Local Ollama and the guarded
+Gemini, Groq and OpenRouter cloud paths are supported. Cloudflare Workers AI
+and Cerebras remain catalog/research candidates rather than selectable
+providers in the guided setup.
 
-Cloud support should be delivered incrementally, not as one large provider switch. The intended sequence is:
+The cloud request path is covered by offline tests for provider request
+construction, provider/model-bound consent, minimized evidence, secret/session
+exclusion, bounded transport, request budgets, cancellation and failure
+handling. Offline tests do not make live provider requests, verify current
+model availability, or inspect account billing/quota state. Hybrid per-task
+routing and provider health checks remain future work.
 
-1. Document hardware, experimental status, deployment modes and privacy policy.
-2. Introduce a provider-neutral adapter/registry and read-only provider catalog while retaining the current Ollama path (implemented in stages).
-3. Add secure multi-provider configuration and credential storage with cloud disabled by default.
-4. Add one provider adapter at a time, beginning with providers whose API and model capabilities can be tested reliably.
-5. Add capability checks, provider health checks, model evaluation, quota/error handling and operator-visible usage information.
-6. Verify cloud consent, redaction, secret exclusion, no silent paid fallback, offline behavior, and unchanged deterministic execution controls.
-
-Each integration must test at least: invalid/missing credentials; malformed provider responses; timeout and network failure; rate-limit responses; provider/model switching; no-provider mode; cloud-disabled-by-default behavior; redaction of secrets; rejection of session material; no network request during local-only/read-only workflows; and unchanged scope, STOP, authorization, approval, fixed-argument and audit gates.
+Future provider integrations must test at least: invalid/missing credentials;
+malformed provider responses; timeout and network failure; rate-limit
+responses; provider/model switching; no-provider mode; cloud-disabled-by-
+default behavior; redaction of secrets; rejection of session material; no
+network request during local-only/read-only workflows; and unchanged scope,
+STOP, authorization, approval, fixed-argument and audit gates.
 
 Provider compatibility is not guaranteed merely because an endpoint accepts an OpenAI-style request. Model context limits, structured-output support, tool/function calling, response formats, rate limits and policy terms differ.
 
@@ -105,7 +106,7 @@ Provider compatibility is not guaranteed merely because an endpoint accepts an O
 
 HUNT V2 is an experimental security-assessment toolkit. Use it only on systems you own or where you have explicit written authorization and comply with the applicable rules. A local scope allowlist is not proof of authorization. A saved session is not proof of permission. A model recommendation, candidate match, static audit, or successful test run is not proof that a target is vulnerable or secure.
 
-Operators must review all AI-generated suggestions and scanner output. Never use an LLM as the authority for whether testing is permitted. Keep sensitive evidence local unless a future, explicitly enabled and reviewed cloud workflow clearly explains what will be disclosed.
+Operators must review all AI-generated suggestions and scanner output. Never use an LLM as the authority for whether testing is permitted. Keep sensitive evidence local unless the operator has explicitly enabled the guarded cloud workflow after reviewing its disclosure and provider terms.
 
 ---
 *Provider and hardware information is subject to change. Recheck linked official documentation before configuring a provider or relying on a quota.*
