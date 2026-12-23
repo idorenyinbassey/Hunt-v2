@@ -50,6 +50,7 @@ run_test test-persistent-budget.sh
 run_test test-provider-secrets.sh
 run_test test-provider-policy.sh
 run_test test-hybrid-router.sh
+run_test test-hybrid-controller.sh
 run_test test-cloud-transfer.sh
 run_test test-cloud-request-pipeline.sh
 run_test test-cloud-consent.sh
