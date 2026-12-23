@@ -83,6 +83,8 @@ for bad_key in ("Bearer BAD\nInjected: yes", "Bearer " + "X" * 5000):
         raise AssertionError("malformed Gemini API key header accepted")
 
 for bad_source in (
+    [],
+    "not-an-object",
     {"model": "../bad", "messages": [{"role": "user", "content": "x"}]},
     {"model": "gemini-test", "messages": [{"role": "tool", "content": "x"}]},
     {"model": "gemini-test", "messages": [{"role": "user", "content": {"text": "x"}}]},
