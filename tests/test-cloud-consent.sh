@@ -19,6 +19,7 @@ spec.loader.exec_module(controller)
 
 assert controller.load_cloud_request_config() is None
 controller._require_controlling_tty = lambda: None
+controller.vault_status = lambda _path: {"configured": True}
 
 with mock.patch("builtins.input", side_effect=["llama-3.3-70b-versatile", "CONFIGURE"]):
     controller.provider_cloud_profile_set("groq")
