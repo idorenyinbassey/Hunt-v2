@@ -116,7 +116,6 @@ class HuntWebRequestHandler(BaseHTTPRequestHandler):
                 self._reply(200, PAGE, {"Content-Type":"text/html; charset=utf-8",
                     "Content-Security-Policy":"default-src 'none'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'"})
             return
-        # Without a session, only the one-time token exchange endpoint is reachable.
         if parsed.path != "/":
             self._reply(401, b"Unauthorized\n", {"Content-Type":"text/plain; charset=utf-8"})
             return
@@ -150,6 +149,8 @@ class HuntWebRequestHandler(BaseHTTPRequestHandler):
     def do_PATCH(self) -> None: self._unsupported(True)
     def do_DELETE(self) -> None: self._unsupported(True)
     def do_HEAD(self) -> None: self._unsupported(False)
+    def do_OPTIONS(self) -> None: self._unsupported(True)
+    def do_TRACE(self) -> None: self._unsupported(False)
 
 def run_server(port: int) -> None:
     token = generate_launch_token()

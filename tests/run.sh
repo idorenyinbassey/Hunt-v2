@@ -3,19 +3,31 @@
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$ROOT"
+
 pass=0
 fail=0
 skip=0
+
 run_test() {
   local script="$1"
   echo
   echo "===== $script ====="
-  if bash "$ROOT/tests/$script"; then pass=$((pass + 1))
-  else echo "FAILED: $script" >&2; fail=$((fail + 1)); fi
+  if bash "$ROOT/tests/$script"; then
+    pass=$((pass + 1))
+  else
+    echo "FAILED: $script" >&2
+    fail=$((fail + 1))
+  fi
 }
+
+# Catch syntax errors before executing tests.
 while IFS= read -r -d '' script; do
-  if ! bash -n "$script"; then echo "Syntax check failed: $script" >&2; fail=$((fail + 1)); fi
+  if ! bash -n "$script"; then
+    echo "Syntax check failed: $script" >&2
+    fail=$((fail + 1))
+  fi
 done < <(find "$ROOT" -type f -name '*.sh' -not -path '*/.git/*' -print0)
+
 run_test test-labels.sh
 run_test test-scope.sh
 run_test test-url-scope-parser.sh
@@ -47,6 +59,7 @@ run_test test-terminal-banner.sh
 run_test test-web-server.sh
 run_test test-hybrid-router.sh
 run_test test-routing-preferences.sh
+
 if command -v age >/dev/null 2>&1 && command -v expect >/dev/null 2>&1; then
   run_test test-provider-vault.sh
   run_test test-session.sh
@@ -56,6 +69,7 @@ else
   echo "Install them to exercise authenticated encryption and passphrase handling."
   skip=$((skip + 2))
 fi
+
 echo
 echo "HUNT V2 regression summary: $pass passed, $fail failed, $skip skipped"
 [ "$fail" -eq 0 ]
