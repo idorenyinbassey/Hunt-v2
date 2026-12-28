@@ -17,15 +17,28 @@ source "$ROOT/core/runner.sh"
 hunt_stop_check
 hunt_require_cmd wpscan
 
-ARGS=(); AUTHFLAG=0
+ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+  if [ "$a" = "--auth" ]; then AUTHFLAG=1
+  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
+  else ARGS+=("$a"); fi
 done
 URL="${ARGS[0]:-}"
 [ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name] [--auth]"; exit 1; }
 H="$(hunt_url_host "$URL")" || hunt_fatal "Invalid target URL: use an absolute http(s) URL without user-info."
 T="${ARGS[1]:-$H}"
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# Use --no-auth to deliberately run without it, or --auth to require it.
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 # Independent scope check -- same as every other active module here.
 hunt_scope_require "$H"
