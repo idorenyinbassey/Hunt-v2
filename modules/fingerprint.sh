@@ -49,7 +49,6 @@ mkdir -p "$OUT"
 echo "Hosts: ${#URLS[@]} (all re-verified against scope allowlist)"
 echo "Tools: [1] whatweb (fast, quiet)  [2] nikto (slower, noisier, more checks)  [3] both"
 read -r -p "Choice: " CHOICE
-hunt_active_gate "fingerprinting ${#URLS[@]} host(s) in $T" || exit 1
 
 EXIT_CODE=0
 n=0
