@@ -552,10 +552,9 @@ verify the session; then run only the modules and request types that
 support it. Never assume that having credentials or a valid session
 expands the authorized scope.
 
-Brute-force and SQLi stay off until you deliberately flip them in
-`config/settings.conf` (`BRUTE_FORCE_ENABLED=1`, `SQLI_ENABLED=1`), and
-only after separately confirming the program's rules actually allow that
-kind of testing.
+Brute-force testing remains disabled by default through
+`BRUTE_FORCE_ENABLED=0`. SQLmap is available directly for authorized
+SQLi testing; review the program rules and testing impact before use.
 
 ### tmux sessions (menu option 1)
 
@@ -871,7 +870,7 @@ Manage Cloud credentials in the encrypted vault using hidden input:
 Cloud requests are limited to 100 per UTC month by default. Set `HUNT_CLOUD_MONTHLY_LIMIT`
 to an integer from 1 through 1000 to change the limit.
 
-- Every tool run, including discovery and fingerprinting, requires a fresh, single-use `APPROVE`. Declining approval prevents that run. sqlmap, commix, brute and crack are not available to the agent.
+- The AI can select and run available HUNT tools without a separate per-tool approval. Its tool registry includes SQLmap and Commix; brute-force and offline hash-cracking remain manual tools. The AI provides observations and recommendations; the operator makes final decisions.
 - Before each cloud request, HUNT AI displays the exact JSON request body and requires a fresh `SEND`. Declining sends nothing and does not queue the payload. Local inference needs no `SEND` and ignores environment HTTP proxies; its endpoint must be a literal loopback IP. Redaction is best-effort.
-- The agent runs unauthenticated scans only.
+- The AI automatically reuses a saved host-bound session with compatible tools. Manual modules that support authenticated requests also reuse the workspace session by default; pass `--no-auth` to run deliberately without it.
 - Model names and endpoints are in `ai/providers.json`.
