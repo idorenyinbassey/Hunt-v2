@@ -53,7 +53,7 @@ def tool_specs(mode):
             },
         )
     propose["function"]["parameters"]["required"] = ["finding_id", "title"]
-        propose["function"]["parameters"]["additionalProperties"] = False
+    propose["function"]["parameters"]["additionalProperties"] = False
     specs.append(propose)
     return specs
 
