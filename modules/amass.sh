@@ -34,7 +34,6 @@ mkdir -p "$D"
 read -r -p "Active mode (brute-force + resolution, sends real traffic)? Passive is default. (y/n): " ACTIVE
 EXIT_CODE=0
 if [ "$ACTIVE" = "y" ]; then
-  hunt_active_gate "amass ACTIVE enumeration against $DOM" || { runner_mark_done "$STAGE_DIR" 1; exit 1; }
   amass enum -active -d "$DOM" -o "$STAGE_DIR/amass_subs.txt" || EXIT_CODE=$?
 else
   hunt_info "Passive enumeration (certificate transparency, public sources)"
