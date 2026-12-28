@@ -159,7 +159,7 @@ class Tests(unittest.TestCase):
             (tmp / "private/ai/routing-preference.json").chmod(0o600)
             answers = iter(["what is bug bounty", "SEND",
                             "which finding should I check first?", "SEND",
-                            "run nmap scan on scope", "SEND", "NO", "SEND",
+                            "run nmap scan on scope", "SEND",
                             "password=TOP_SECRET", "SEND", "/quit"])
             runner_cls = tools.Runner
             with patch.dict(os.environ, {"HUNT_ROOT": str(tmp)}, clear=False), \
