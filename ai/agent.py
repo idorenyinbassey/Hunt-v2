@@ -164,6 +164,24 @@ class Agent:
                 f"Finding {finding['id']} was added to the evidence report with status Open "
                 "after operator approval."
             )
+        if name in ("capture_request", "extract_forms"):
+            try:
+                payload = json.loads(arguments or "{}")
+            except (ValueError, TypeError):
+                return "Refused: invalid request-inspection arguments."
+            if not isinstance(payload, dict) or set(payload) != {"url"} or not isinstance(payload["url"], str):
+                return "Refused: invalid request-inspection arguments."
+            if policy.configured_stop_file().exists():
+                return "Refused: the STOP switch is active."
+            try:
+                policy.scope_check(self.runner.host)
+                if name == "capture_request":
+                    result = capture_request(payload["url"], self.runner.host, self.runner.label)
+                else:
+                    result = extract_forms(payload["url"], self.runner.host, self.runner.label)
+                return json.dumps(result, ensure_ascii=False)
+            except Exception as exc:
+                return "Request inspection failed: " + redact(str(exc), 240)
         if not name.startswith("run_"):
             return "Unknown tool request."
         try:
