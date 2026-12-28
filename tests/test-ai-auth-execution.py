@@ -98,6 +98,15 @@ class AuthExecutionTests(unittest.TestCase):
                 self.assertEqual(len(self.commands), before + 1)
                 self.assertIn("--auth", self.commands[-1])
 
+    def test_manual_session_capable_wrappers_auto_attach_and_allow_override(self):
+        repo_root = Path(__file__).resolve().parent.parent
+        for module in ("fingerprint", "recon", "scan", "sqlmap", "wpscan",
+                       "xsstrike", "dalfox", "commix", "sstimap", "curl-tools"):
+            with self.subTest(module=module):
+                source = (repo_root / "modules" / (module + ".sh")).read_text(encoding="utf-8")
+                self.assertIn("AUTHFLAG=auto", source)
+                self.assertIn("--no-auth", source)
+
     def test_model_tool_registry_is_unchanged_and_has_no_auth_parameter(self):
         self.assertEqual(
             set(tools.MODULES),
