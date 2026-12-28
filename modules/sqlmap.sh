@@ -18,7 +18,7 @@ URLFILE="$ROOT/targets/$T/recon/gf_sqli.txt"
 if [ "${1:-}" ] && [[ "${1:-}" != -* ]]; then URLFILE="$1"; shift; fi
 OPTS=()
 LEVEL_SET=0; RISK_SET=0; BATCH_SET=0
-REQUEST_FILE=""; URL_OVERRIDE=""
+REQUEST_FILE=""; URL_OVERRIDE=""; REQ_HOST=""
 while (($#)); do
   case "$1" in
     --auth) AUTHFLAG=1; shift ;;
@@ -28,6 +28,7 @@ while (($#)); do
     --data|--cookie|--headers|--level|--risk|--technique|--csrf-token|--csrf-url|--tamper|-p|--dbms|--delay|--timeout|--threads|--method|--user-agent|--referer|--proxy|--safe-url|--safe-freq)
       [ "$#" -ge 2 ] || hunt_fatal "$1 requires a value"
       key="$1"; val="$2"; shift 2
+      if [ "$key" = "--headers" ] && printf "%s" "$val" | grep -Eiq "(^|[[:space:]])(Cookie|Authorization):"; then hunt_fatal "Cookie/Authorization values must come from the encrypted HUNT session or a protected file, not --headers argv."; fi
       case "$key" in
         --level) LEVEL_SET=1 ;;
         --risk) RISK_SET=1 ;;
@@ -66,7 +67,7 @@ if [ -n "$REQUEST_FILE" ]; then
   REQ_HOST="$(python3 - "$REQUEST_FILE" <<'PY'
 import re,sys
 raw=open(sys.argv[1],encoding="utf-8",errors="replace").read(65536)
-m=re.search(r"(?im)^Host:\\s*([^\\r\\n]+)",raw)
+m=re.search(r"(?im)^Host:\s*([^\r\n]+)",raw)
 print(m.group(1).split(":")[0].strip().lower() if m else "")
 PY
 )"
