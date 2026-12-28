@@ -25,11 +25,16 @@ source "$ROOT/core/nuclei_picker.sh"
 
 hunt_stop_check
 
-ARGS=(); AUTHFLAG=auto
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1
-  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
-  else ARGS+=("$a"); fi
+ARGS=(); AUTHFLAG=auto; NUCLEI_ARGS=()
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    --no-auth) AUTHFLAG=0; shift ;;
+    -t|--templates|-severity|--severity)
+      [ "$#" -ge 2 ] || hunt_fatal "$1 requires a value"
+      NUCLEI_ARGS+=("$1" "$2"); shift 2 ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 DOM="${ARGS[0]:-}"; T="${ARGS[1]:-$DOM}"
 [ -z "$DOM" ] && { echo "Usage: recon.sh <domain> [target-name] [--auth]"; exit 1; }
@@ -435,8 +440,8 @@ PYEOF
   # exact -severity behavior this module always had.
   NUCLEI_STAGE_DIR="$(runner_stage_dir "$RUN_DIR" nuclei)"
   runner_mark_start "$NUCLEI_STAGE_DIR"
-  NUCLEI_TEMPLATE_ARGS=()
-  nuclei_template_picker || true
+  NUCLEI_TEMPLATE_ARGS=("${NUCLEI_ARGS[@]}")
+  if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -eq 0 ]; then nuclei_template_picker || true; fi
   NUCLEI_AUTH_ARGS=()
   if [ -n "$AUTH_HEADER_FILE" ]; then
     NUCLEI_HELP="$(nuclei -h 2>&1 || true)"
@@ -446,8 +451,8 @@ PYEOF
     NUCLEI_AUTH_ARGS=(-H "$AUTH_HEADER_FILE")
   fi
   if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -gt 0 ]; then
-    run_step "Nuclei (templates)" 0 -- \
-      nuclei_run_with_empty_category_fallback "$SEV" live_this_run.txt "$NRL" "${NUCLEI_TEMPLATE_ARGS[@]}"
+    run_step "Nuclei (custom templates/severity)" 0 -- \
+      nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" "${NUCLEI_AUTH_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
   else
     run_step "Nuclei ($SEV)" 0 -- \
       nuclei -l live_this_run.txt -severity "$SEV" "${NUCLEI_AUTH_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
