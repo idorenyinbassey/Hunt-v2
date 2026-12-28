@@ -121,4 +121,6 @@ def extract_forms(url, host, label):
         _checked_url(action, host)
         forms.append({"action": action, "method": form["method"],
                       "fields": form["fields"], "csrf_field": form["csrf_field"]})
+    if len(forms) == 1:
+        return {"url": result["url"], **forms[0], "forms": forms}
     return {"url": result["url"], "forms": forms}
