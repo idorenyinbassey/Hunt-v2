@@ -1,0 +1,27 @@
+name: HUNT VulnCorp SQLmap integration
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  vulncorp-post-sqli-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install SQLmap and curl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sqlmap curl
+      - name: Exercise HUNT SQLmap wrapper against VulnCorp lab
+        env:
+          VULNCORP_BASE_URL: https://vulncorp-helpdesk.wasmer.app
+        run: bash tests/test-vulncorp-sqli-smoke.sh
