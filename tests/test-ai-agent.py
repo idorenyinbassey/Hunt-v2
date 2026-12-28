@@ -8,7 +8,7 @@ os.environ.pop("HUNT_STOP_FILE", None)
 os.environ.pop("HUNT_SCOPE_FILE", None)
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ai"))
-import agent, findings, llm, tools  # noqa: E402
+import agent, findings, llm, tools, request_tools  # noqa: E402
 
 HOST = "app.example.com"
 
@@ -80,10 +80,27 @@ class Tests(unittest.TestCase):
     def test_both_modes_expose_existing_tools_without_selection_gating(self):
         ask_tools = {item["function"]["name"] for item in agent.tool_specs("ask")}
         agent_tools = {item["function"]["name"] for item in agent.tool_specs("agent")}
-        for name in ("run_sqlmap", "run_commix", "run_recon", "run_dalfox"):
+        for name in ("run_sqlmap", "run_commix", "run_recon", "run_dalfox",
+                     "capture_request", "extract_forms"):
             self.assertIn(name, ask_tools)
             self.assertIn(name, agent_tools)
+        sqlmap = next(item for item in agent.tool_specs("agent")
+                      if item["function"]["name"] == "run_sqlmap")
+        self.assertTrue({"url", "data", "request_file", "level", "risk", "technique"}
+                        <= set(sqlmap["function"]["parameters"]["properties"]))
         self.assertEqual(ask_tools, agent_tools)
+
+    def test_form_extractor_identifies_post_fields_and_csrf(self):
+        parser = request_tools._Forms()
+        parser.feed('<form method="POST" action="/login"><input name="username">'
+                    '<input type="password" name="password">'
+                    '<input type="hidden" name="csrf_token"></form>')
+        self.assertEqual(len(parser.forms), 1)
+        form = parser.forms[0]
+        self.assertEqual(form["method"], "POST")
+        self.assertEqual([field["name"] for field in form["fields"]],
+                         ["username", "password", "csrf_token"])
+        self.assertEqual(form["csrf_field"], "csrf_token")
 
     def test_exit_commands_are_local_and_case_insensitive(self):
         for command in ("/quit", "/exit", "/QUIT", "/EXIT", "exit"):
