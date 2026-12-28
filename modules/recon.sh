@@ -203,10 +203,10 @@ PYEOF
     # Capture help output before searching it. With pipefail enabled, grep -q
     # can close the pipe early and make the help command appear to fail (SIGPIPE).
     HTTPX_HELP="$(httpx -h 2>&1 || true)"
-    if ! grep -q -- '-sf' <<<"$HTTPX_HELP"; then
+    if ! grep -Eq '(^|[[:space:],])-sf([[:space:],]|$)' <<<"$HTTPX_HELP"; then
       hunt_fatal "This httpx build lacks -sf secret-file support. Update httpx before running authenticated recon; HUNT will not put the cookie in command arguments."
     fi
-    if ! grep -q -- '-nfs' <<<"$HTTPX_HELP"; then
+    if ! grep -Eq '(^|[[:space:],])-nfs([[:space:],]|$)' <<<"$HTTPX_HELP"; then
       hunt_fatal "This httpx build lacks -nfs (no-fallback-scheme). Update httpx before running authenticated recon so the saved session cannot be sent over cleartext HTTP."
     fi
     unset COOKIE_LINE
