@@ -255,7 +255,7 @@ class Tests(unittest.TestCase):
 
     def test_unknown_and_out_of_scope_tools_are_refused(self):
         runner = tools.Runner("t", HOST, ask=lambda _: "APPROVE")
-        self.assertIn("Cannot run", runner.run("sqlmap"))
+        self.assertIn("Cannot run", runner.run("nonexistent_tool"))
         self.assertIn("Refused", tools.Runner("t", "evil.test").run("fingerprint"))
 
     def test_stop_refuses_without_prompt_or_execution(self):
