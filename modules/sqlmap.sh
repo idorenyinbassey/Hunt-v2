@@ -17,7 +17,7 @@ AUTHFLAG=auto
 URLFILE="$ROOT/targets/$T/recon/gf_sqli.txt"
 if [ "${1:-}" ] && [[ "${1:-}" != -* ]]; then URLFILE="$1"; shift; fi
 OPTS=()
-LEVEL_SET=0; RISK_SET=0; BATCH_SET=0
+LEVEL_SET=0; RISK_SET=0; BATCH_SET=0; DATA_SET=0
 REQUEST_FILE=""; URL_OVERRIDE=""; REQ_HOST=""
 while (($#)); do
   case "$1" in
@@ -30,6 +30,7 @@ while (($#)); do
       key="$1"; val="$2"; shift 2
       if [ "$key" = "--headers" ] && printf "%s" "$val" | grep -Eiq "(^|[[:space:]])(Cookie|Authorization):"; then hunt_fatal "Cookie/Authorization values must come from the encrypted HUNT session or a protected file, not --headers argv."; fi
       case "$key" in
+        --data) DATA_SET=1 ;;
         --level) LEVEL_SET=1 ;;
         --risk) RISK_SET=1 ;;
         --cookie)
@@ -41,6 +42,7 @@ while (($#)); do
       esac ;;
     --data=*|--headers=*|--csrf-token=*|--csrf-url=*|--tamper=*|-p=*|--dbms=*)
       key="${1%%=*}"; val="${1#*=}"
+      [ "$key" = "--data" ] && DATA_SET=1
       if [ "$key" = "--headers" ] && printf "%s" "$val" | grep -Eiq "(^|[[:space:]])(Cookie|Authorization):"; then hunt_fatal "Cookie/Authorization values must come from the encrypted HUNT session or a protected file, not --headers argv."; fi
       OPTS+=("$key" "$val"); shift ;;
     --cookie=*)
@@ -63,6 +65,8 @@ hunt_require_cmd sqlmap
 
 D="$ROOT/targets/$T"
 [ -n "$REQUEST_FILE" ] && { [ -f "$REQUEST_FILE" ] && [ ! -L "$REQUEST_FILE" ] || hunt_fatal "Raw request file not found or unsafe."; }
+[ -n "$REQUEST_FILE" ] && [ -n "$URL_OVERRIDE" ] && hunt_fatal "Use either -r/--request or -u/--url, not both."
+[ -n "$REQUEST_FILE" ] && [ "$DATA_SET" = 1 ] && hunt_fatal "Do not combine -r/--request with --data; the raw request already contains its body."
 if [ "${HUNT_AI_EXECUTION:-0}" = "1" ] && [ -n "$REQUEST_FILE" ]; then
   python3 - "$REQUEST_FILE" "$ROOT/private/ai/requests" <<'PYEOF' || hunt_fatal "AI raw requests must be regular files inside private/ai/requests."
 import pathlib, sys
