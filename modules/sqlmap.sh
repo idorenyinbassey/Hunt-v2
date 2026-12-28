@@ -63,6 +63,22 @@ hunt_require_cmd sqlmap
 
 D="$ROOT/targets/$T"
 [ -n "$REQUEST_FILE" ] && { [ -f "$REQUEST_FILE" ] && [ ! -L "$REQUEST_FILE" ] || hunt_fatal "Raw request file not found or unsafe."; }
+if [ "${HUNT_AI_EXECUTION:-0}" = "1" ] && [ -n "$REQUEST_FILE" ]; then
+  python3 - "$REQUEST_FILE" "$ROOT/private/ai/requests" <<'PYEOF' || hunt_fatal "AI raw requests must be regular files inside private/ai/requests."
+import pathlib, sys
+request = pathlib.Path(sys.argv[1])
+allowed = pathlib.Path(sys.argv[2])
+try:
+    if request.is_symlink() or not request.is_file():
+        raise SystemExit(1)
+    resolved = request.resolve(strict=True)
+    root = allowed.resolve(strict=True)
+    if root not in resolved.parents:
+        raise SystemExit(1)
+except OSError:
+    raise SystemExit(1)
+PYEOF
+fi
 [ -n "$URL_OVERRIDE" ] && URLS=("$URL_OVERRIDE") || URLS=()
 if [ -z "$REQUEST_FILE" ] && [ "${#URLS[@]}" -eq 0 ]; then
   [ -f "$URLFILE" ] || hunt_fatal "URL file not found: $URLFILE"
