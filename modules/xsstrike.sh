@@ -39,7 +39,8 @@ ARGS=(); CRAWLFLAG=0; AUTHFLAG=auto
 for a in "$@"; do
   case "$a" in
     --crawl) CRAWLFLAG=1 ;;
-    --auth) AUTHFLAG=1 ;;\n    --no-auth) AUTHFLAG=0 ;;
+    --auth) AUTHFLAG=1 ;;
+    --no-auth) AUTHFLAG=0 ;;
     *) ARGS+=("$a") ;;
   esac
 done
