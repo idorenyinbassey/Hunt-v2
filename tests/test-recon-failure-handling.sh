@@ -213,6 +213,9 @@ if [ "$CODE" -ne 0 ]; then
 fi
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "authenticated recon: runs after creating a fresh resolved.txt"
 check $(grep -q "skipping authenticated crawling" "$OUT_NORMAL" && echo 0 || echo 1) "authenticated recon: unsupported Katana header-file auth degrades to a crawler skip"
+check $(grep -q "skipping authenticated template scanning" "$OUT_NORMAL" && echo 0 || echo 1) "authenticated recon: unsupported Nuclei header-file auth degrades to a template-scan skip"
+NUCLEI_AUTH_STATUS="$(find "$ROOT/runs/$LABEL" -path '*/nuclei/.status' -type f -exec cat {} \\; | tail -n1)"
+check $([ "$NUCLEI_AUTH_STATUS" = "SKIPPED" ] && echo 0 || echo 1) "authenticated recon: skipped Nuclei stage is recorded as SKIPPED (got: $NUCLEI_AUTH_STATUS)"
 check $(grep -qx 'https://fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains the root host"
 check $(grep -qx 'https://sub1.fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains newly resolved subdomains"
 check $(! grep -q 'outside.invalid' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input excludes out-of-scope hosts"
