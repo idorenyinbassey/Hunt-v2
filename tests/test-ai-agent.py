@@ -77,6 +77,14 @@ class Tests(unittest.TestCase):
         self.assertNotIn("evil.test", encoded)
         self.assertNotIn("TOP_SECRET", encoded)
 
+    def test_both_modes_expose_existing_tools_without_selection_gating(self):
+        ask_tools = {item["function"]["name"] for item in agent.tool_specs("ask")}
+        agent_tools = {item["function"]["name"] for item in agent.tool_specs("agent")}
+        for name in ("run_sqlmap", "run_commix", "run_recon", "run_dalfox"):
+            self.assertIn(name, ask_tools)
+            self.assertIn(name, agent_tools)
+        self.assertEqual(ask_tools, agent_tools)
+
     def test_exit_commands_are_local_and_case_insensitive(self):
         for command in ("/quit", "/exit", "/QUIT", "/EXIT", "exit"):
             self.assertTrue(agent.is_exit_command(command))
