@@ -42,6 +42,8 @@ def spec(name, description, properties=None):
 
 def tool_specs(mode):
     specs = [spec("list_findings", "List findings, most severe first, 20 per page.", {"page": {"type": "integer"}})]
+    if mode != "agent":
+        return specs
     specs += [spec(f"run_{n}", (f"{tier}: {text}" + (
         ". Accepts URL/body options. Prefer a captured raw HTTP request (-r) or POST --data; "
         "use --level 5 --risk 3 --technique=BEUSTQ --batch for a deeper follow-up. "
