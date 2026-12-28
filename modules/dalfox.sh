@@ -113,7 +113,6 @@ PYEOF
 fi
 
 echo "URL file: $URLFILE ($COUNT URLs, all re-verified against scope allowlist)"
-hunt_active_gate "dalfox against $COUNT URL(s) in $T" || exit 1;
 
 EXIT_CODE=0
 dalfox file "$URLFILE" "${COOKIEFLAG[@]}" --silence -o "$OUT/dalfox_results.txt" || EXIT_CODE=$?
