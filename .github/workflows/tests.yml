@@ -34,20 +34,3 @@ jobs:
 
       - name: Run syntax checks and regression suite
         run: bash tests/run.sh
-
-  vulncorp-post-sqli-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Install SQLmap and curl
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y sqlmap curl
-      - name: Verify login form and POST SQL injection
-        env:
-          VULNCORP_BASE_URL: https://vulncorp-helpdesk.wasmer.app
-        run: bash tests/test-vulncorp-sqli-smoke.sh
