@@ -51,7 +51,6 @@ hunt_log_init "$STAGE_DIR/module.log"
 runner_mark_start "$STAGE_DIR"
 
 echo "Hosts: $COUNT (all re-verified against scope allowlist)"
-hunt_active_gate "Corsy CORS check against $COUNT URL(s) in $T" || exit 1
 
 EXIT_CODE=0
 python3 "$CORSY_PATH" -i "$URLFILE" -o "$STAGE_DIR/corsy.json" || EXIT_CODE=$?
