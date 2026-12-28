@@ -91,7 +91,7 @@ class AuthExecutionTests(unittest.TestCase):
 
     def test_all_session_capable_tools_receive_saved_session_automatically(self):
         save_session()
-        for name in ("recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"):
+        for name in ("fingerprint", "recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"):
             with self.subTest(tool=name):
                 before = len(self.commands)
                 self.run_tool(name, [])
@@ -106,7 +106,7 @@ class AuthExecutionTests(unittest.TestCase):
         )
         self.assertEqual(
             tools.AUTH_CAPABLE,
-            frozenset({"recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"}),
+            frozenset({"fingerprint", "recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"}),
         )
 
 
