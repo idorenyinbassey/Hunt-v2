@@ -3,7 +3,7 @@
 # for when httpx's -tech-detect in recon.sh comes up thin. Both are
 # noisier/slower than httpx, so this is an explicit follow-up step, not
 # something recon.sh runs automatically.
-# Usage: bash modules/fingerprint.sh <target-name> [url]
+# Usage: bash modules/fingerprint.sh <target-name> [url] [--auth|--no-auth]
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -16,9 +16,26 @@ source "$ROOT/core/runner.sh"
 
 hunt_stop_check
 
-T="${1:-}"; SINGLE_URL="${2:-}"
-[ -z "$T" ] && { echo "Usage: fingerprint.sh <target-name> [single-url]"; exit 1; }
+ARGS=(); AUTHFLAG=auto
+for a in "$@"; do
+  case "$a" in
+    --auth) AUTHFLAG=1 ;;
+    --no-auth) AUTHFLAG=0 ;;
+    *) ARGS+=("$a") ;;
+  esac
+done
+T="${ARGS[0]:-}"; SINGLE_URL="${ARGS[1]:-}"
+[ -z "$T" ] && { echo "Usage: fingerprint.sh <target-name> [single-url] [--auth|--no-auth]"; exit 1; }
 hunt_validate_label "$T"
+
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 D="$ROOT/targets/$T"
 if [ -n "$SINGLE_URL" ]; then
@@ -36,6 +53,30 @@ for URL in "${URLS[@]}"; do
 done
 if [ "${#BAD_HOSTS[@]}" -gt 0 ]; then
   hunt_fatal "Refusing to run: host(s) not in scope: ${BAD_HOSTS[*]}"
+fi
+
+COOKIE_TMP=""
+COOKIE_JAR=""
+if [ "$AUTHFLAG" = "1" ]; then
+  SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
+  SESSION_DATA="$ROOT/private/sessions/data/$T.age"
+  [ ! -L "$SESSION_META" ] && [ ! -L "$SESSION_DATA" ] && [ -s "$SESSION_META" ] && [ -s "$SESSION_DATA" ] || hunt_fatal "Authenticated fingerprinting requires a complete saved session."
+  SESSION_HOST="$(awk -F= '$1=="host" {print $2; exit}' "$SESSION_META")"
+  [ -n "$SESSION_HOST" ] || hunt_fatal "Saved session has no host binding."
+  for URL in "${URLS[@]}"; do
+    URL_HOST="$(hunt_url_auth_host "$URL")" || hunt_fatal "Authenticated fingerprinting requires HTTPS on the standard port."
+    [ "$URL_HOST" = "$SESSION_HOST" ] || hunt_fatal "Fingerprint URL host '$URL_HOST' does not match saved session host '$SESSION_HOST'."
+  done
+  hunt_log "Auth enabled: decrypting saved session for '$T'"
+  umask 077
+  COOKIE_TMP="$(mktemp -d)"
+  chmod 700 "$COOKIE_TMP"
+  trap 'rm -rf "$COOKIE_TMP"' EXIT
+  COOKIE_JAR="$COOKIE_TMP/whatweb.cookies"
+  COOKIE_LINE="$(bash "$ROOT/core/session.sh" get "$T" "$SESSION_HOST")" || hunt_fatal "Failed to decrypt saved session."
+  printf '%s\n' "${COOKIE_LINE#Cookie: }" > "$COOKIE_JAR"
+  chmod 600 "$COOKIE_JAR"
+  unset COOKIE_LINE
 fi
 
 RUN_ID="$(hunt_run_id)"
@@ -60,7 +101,9 @@ for URL in "${URLS[@]}"; do
 
   if [ "$CHOICE" = "1" ] || [ "$CHOICE" = "3" ]; then
     if command -v whatweb >/dev/null 2>&1; then
-      whatweb -a 3 "$URL" --log-json="$OUT/whatweb_${HOST_SAFE}.json" || EXIT_CODE=$?
+      WHATWEB_AUTH=()
+      [ -z "$COOKIE_JAR" ] || WHATWEB_AUTH=(--cookiejar="$COOKIE_JAR")
+      whatweb -a 3 "$URL" "${WHATWEB_AUTH[@]}" --log-json="$OUT/whatweb_${HOST_SAFE}.json" || EXIT_CODE=$?
     else
       hunt_warn "whatweb not installed -- skipping for $URL"
     fi
@@ -68,6 +111,9 @@ for URL in "${URLS[@]}"; do
 
   if [ "$CHOICE" = "2" ] || [ "$CHOICE" = "3" ]; then
     if command -v nikto >/dev/null 2>&1; then
+      if [ -n "$COOKIE_JAR" ]; then
+        hunt_warn "Nikto stage has no file-based session-cookie input in this wrapper; this stage runs unauthenticated."
+      fi
       nikto -h "$URL" -output "$OUT/nikto_${HOST_SAFE}.txt" || EXIT_CODE=$?
     else
       hunt_warn "nikto not installed -- skipping for $URL"
