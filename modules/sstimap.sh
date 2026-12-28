@@ -152,7 +152,6 @@ echo "SSTImap actively sends template-injection payloads. A confirmed hit on"
 echo "several engines (Jinja2, Mako, Python/Ruby eval contexts) means remote"
 echo "code execution on the target, not just a detection -- treat it like"
 echo "commix's severity, not like a plain reflected-parameter finding."
-hunt_active_gate "SSTImap against $COUNT URL(s) in $T" || exit 1
 
 EXIT_CODE=0
 n=0
