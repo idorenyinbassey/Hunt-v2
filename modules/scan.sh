@@ -136,6 +136,8 @@ echo " Auth session: $AUTH_STATUS"
 echo "=============================================="
 echo "nmap and ffuf send real traffic and probe beyond passive recon."
 [ ! -f "$WORDLIST" ] && hunt_fatal "Wordlist not found: $WORDLIST"
+POST_ARGS=(); ARJUN_POST_ARGS=()
+if [ -n "$SCAN_DATA" ]; then POST_ARGS=(-X POST -d "$SCAN_DATA"); ARJUN_POST_ARGS=(-m POST -d "$SCAN_DATA"); fi
 
 mkdir -p "$D/loot/nmap" "$D/loot/ffuf" "$D/loot/arjun"
 ask(){ read -r -p "$1 (y/n): " a; [ "$a" = "y" ]; }
@@ -179,7 +181,7 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run ffuf directory fuzzing on all $COUNT hosts
         REQ_PROTO="$(build_raw_request "$URL" "$REQ_FILE" yes)"
         chmod 600 "$REQ_FILE"
         ffuf -request "$REQ_FILE" -request-proto "$REQ_PROTO" -w "$WORDLIST" \
-          ${SCAN_DATA:+-X POST -d "$SCAN_DATA"} -mc 200,204,301,302,307,401,403 -t 20 -s \
+          "${POST_ARGS[@]}" -mc 200,204,301,302,307,401,403 -t 20 -s \
           -o "$D/loot/ffuf/${HOST_SAFE}.json" -of json || {
             EXIT_CODE=$?
             hunt_err "ffuf failed for $URL (exit $EXIT_CODE); stopping remaining scan stages"
@@ -217,7 +219,7 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run arjun parameter discovery on all $COUNT ho
       REQ_FILE="$AUTH_TMP/arjun-$n.request"
       build_raw_request "$URL" "$REQ_FILE" no >/dev/null
       chmod 600 "$REQ_FILE"
-      arjun -i "$REQ_FILE" ${SCAN_DATA:+-m POST -d "$SCAN_DATA"} -oT "$D/loot/arjun/${HOST_SAFE}.txt" 2>/dev/null
+      arjun -i "$REQ_FILE" "${ARJUN_POST_ARGS[@]}" -oT "$D/loot/arjun/${HOST_SAFE}.txt" 2>/dev/null
     else
       arjun -u "$URL" ${SCAN_DATA:+-m POST -d "$SCAN_DATA"} -oT "$D/loot/arjun/${HOST_SAFE}.txt" 2>/dev/null
     fi
