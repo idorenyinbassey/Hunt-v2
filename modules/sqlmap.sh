@@ -31,8 +31,8 @@ while (($#)); do
       if [ "$key" = "--headers" ] && printf "%s" "$val" | grep -Eiq "(^|[[:space:]])(Cookie|Authorization):"; then hunt_fatal "Cookie/Authorization values must come from the encrypted HUNT session or a protected file, not --headers argv."; fi
       case "$key" in
         --data) DATA_SET=1; OPTS+=("$key" "$val") ;;
-        --level) LEVEL_SET=1 ;;
-        --risk) RISK_SET=1 ;;
+        --level) LEVEL_SET=1; OPTS+=("$key" "$val") ;;
+        --risk) RISK_SET=1; OPTS+=("$key" "$val") ;;
         --cookie)
           # HUNT never puts a bearer-cookie value in process argv. Here --cookie
           # deliberately means a path to a protected cookie/header file.
