@@ -15,11 +15,15 @@ source "$ROOT/core/recommend.sh"
 
 hunt_stop_check
 
-ARGS=(); AUTHFLAG=auto
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1
-  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
-  else ARGS+=("$a"); fi
+ARGS=(); AUTHFLAG=auto; SCAN_DATA=""
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    --no-auth) AUTHFLAG=0; shift ;;
+    --data) [ "$#" -ge 2 ] || hunt_fatal "--data requires a POST body"; SCAN_DATA="$2"; shift 2 ;;
+    --data=*) SCAN_DATA="${1#*=}"; shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: scan.sh <target-name> [--auth]"; exit 1; }
@@ -164,9 +168,6 @@ fi
 # --- Stage 2: ffuf directory fuzzing ---
 if [ "$EXIT_CODE" -eq 0 ] && ask "Run ffuf directory fuzzing on all $COUNT hosts?"; then
   hunt_stop_check
-  read -r -p "Rate limit (req/sec, default 20, lower if program has strict limits): " FRATE
-  FRATE="${FRATE:-20}"
-  hunt_rate_limit_ok "$FRATE" "${MAX_FFUF_RATE:-30}" "ffuf rate" || EXIT_CODE=1
   if [ "$EXIT_CODE" -eq 0 ]; then
     n=0
     while IFS= read -r URL; do
@@ -178,7 +179,7 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run ffuf directory fuzzing on all $COUNT hosts
         REQ_PROTO="$(build_raw_request "$URL" "$REQ_FILE" yes)"
         chmod 600 "$REQ_FILE"
         ffuf -request "$REQ_FILE" -request-proto "$REQ_PROTO" -w "$WORDLIST" \
-          -mc 200,204,301,302,307,401,403 -rate "$FRATE" -t 20 -s \
+          ${SCAN_DATA:+-X POST -d "$SCAN_DATA"} -mc 200,204,301,302,307,401,403 -t 20 -s \
           -o "$D/loot/ffuf/${HOST_SAFE}.json" -of json || {
             EXIT_CODE=$?
             hunt_err "ffuf failed for $URL (exit $EXIT_CODE); stopping remaining scan stages"
@@ -186,7 +187,7 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run ffuf directory fuzzing on all $COUNT hosts
           }
       else
         ffuf -u "${URL%/}/FUZZ" -w "$WORDLIST" \
-          -mc 200,204,301,302,307,401,403 -rate "$FRATE" -t 20 -s \
+          ${SCAN_DATA:+-X POST -d "$SCAN_DATA"} -mc 200,204,301,302,307,401,403 -rate "$FRATE" -t 20 -s \
           -o "$D/loot/ffuf/${HOST_SAFE}.json" -of json || {
             EXIT_CODE=$?
             hunt_err "ffuf failed for $URL (exit $EXIT_CODE); stopping remaining scan stages"
@@ -216,9 +217,9 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run arjun parameter discovery on all $COUNT ho
       REQ_FILE="$AUTH_TMP/arjun-$n.request"
       build_raw_request "$URL" "$REQ_FILE" no >/dev/null
       chmod 600 "$REQ_FILE"
-      arjun -i "$REQ_FILE" -oT "$D/loot/arjun/${HOST_SAFE}.txt" -t 5 2>/dev/null
+      arjun -i "$REQ_FILE" ${SCAN_DATA:+-m POST -d "$SCAN_DATA"} -oT "$D/loot/arjun/${HOST_SAFE}.txt" 2>/dev/null
     else
-      arjun -u "$URL" -oT "$D/loot/arjun/${HOST_SAFE}.txt" -t 5 2>/dev/null
+      arjun -u "$URL" ${SCAN_DATA:+-m POST -d "$SCAN_DATA"} -oT "$D/loot/arjun/${HOST_SAFE}.txt" 2>/dev/null
     fi
   done < "$LIVE"
   hunt_info "arjun done: $D/loot/arjun/"
