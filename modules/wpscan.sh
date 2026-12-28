@@ -17,11 +17,15 @@ source "$ROOT/core/runner.sh"
 hunt_stop_check
 hunt_require_cmd wpscan
 
-ARGS=(); AUTHFLAG=auto
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1
-  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
-  else ARGS+=("$a"); fi
+ARGS=(); AUTHFLAG=auto; ENUM_OVERRIDE=""
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    --no-auth) AUTHFLAG=0; shift ;;
+    --enumerate) [ "$#" -ge 2 ] || hunt_fatal "--enumerate requires WPScan enumeration selectors"; ENUM_OVERRIDE="$2"; shift 2 ;;
+    --enumerate=*) ENUM_OVERRIDE="${1#*=}"; shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 URL="${ARGS[0]:-}"
 [ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name] [--auth]"; exit 1; }
@@ -110,8 +114,8 @@ echo " Output:   $OUT"
 echo "=============================================="
 echo "WPScan actively probes the site (plugin/theme/user enumeration, vuln lookups)."
 
-read -r -p "Enumerate what? [vp=vuln plugins, vt=vuln themes, u=users, ap=all plugins, at=all themes] (default vp,vt,u): " ENUM
-ENUM="${ENUM:-vp,vt,u}"
+ENUM="${ENUM_OVERRIDE:-}"
+if [ -z "$ENUM" ]; then read -r -p "Enumerate what? [vp=vuln plugins, vt=vuln themes, u=users, ap=all plugins, at=all themes] (default vp,vt,u): " ENUM; ENUM="${ENUM:-vp,vt,u}"; fi
 read -r -p "Request timeout seconds (default 10): " TIMEOUT
 TIMEOUT="${TIMEOUT:-10}"
 read -r -p "Throttle between requests, ms (default 0, raise if rate-limited): " THROTTLE
