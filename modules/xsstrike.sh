@@ -39,13 +39,24 @@ ARGS=(); CRAWLFLAG=0; AUTHFLAG=0
 for a in "$@"; do
   case "$a" in
     --crawl) CRAWLFLAG=1 ;;
-    --auth) AUTHFLAG=1 ;;
+    --auth) AUTHFLAG=1 ;;\n    --no-auth) AUTHFLAG=0 ;;
     *) ARGS+=("$a") ;;
   esac
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: xsstrike.sh <target-name> [url-file] [--crawl] [--auth]"; exit 1; }
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# Use --no-auth to deliberately run without it, or --auth to require it.
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 D="$ROOT/targets/$T"
 URLFILE="${ARGS[1]:-$D/recon/gf_xss.txt}"
