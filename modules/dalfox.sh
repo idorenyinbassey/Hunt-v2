@@ -17,10 +17,17 @@ hunt_stop_check
 hunt_require_cmd dalfox
 
 ARGS=(); OPTS=(); AUTHFLAG=auto
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1
-  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
-  else ARGS+=("$a"); fi
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    --no-auth) AUTHFLAG=0; shift ;;
+    --data|--method|--header|--param|--worker|--timeout|--delay)
+      [ "$#" -ge 2 ] || hunt_fatal "$1 requires a value"
+      OPTS+=("$1" "$2"); shift 2 ;;
+    --data=*|--method=*|--header=*|--param=*|--worker=*|--timeout=*|--delay=*)
+      OPTS+=("$1"); shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: dalfox.sh <target-name> [url-file] [--auth]"; exit 1; }
