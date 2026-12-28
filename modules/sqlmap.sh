@@ -30,7 +30,7 @@ while (($#)); do
       key="$1"; val="$2"; shift 2
       if [ "$key" = "--headers" ] && printf "%s" "$val" | grep -Eiq "(^|[[:space:]])(Cookie|Authorization):"; then hunt_fatal "Cookie/Authorization values must come from the encrypted HUNT session or a protected file, not --headers argv."; fi
       case "$key" in
-        --data) DATA_SET=1 ;;
+        --data) DATA_SET=1; OPTS+=("$key" "$val") ;;
         --level) LEVEL_SET=1 ;;
         --risk) RISK_SET=1 ;;
         --cookie)
