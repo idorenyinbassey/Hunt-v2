@@ -406,15 +406,21 @@ PYEOF
   # Avoid grep -q closing katana's help pipe early under pipefail.
   KATANA_HELP="$(katana -h scope 2>&1 || true)"
   KATANA_AUTH_ARG=""
+  KATANA_AUTH_SUPPORTED=1
   if [ -n "$AUTH_HEADER_FILE" ]; then
     KATANA_CONFIG_HELP="$(katana -h config 2>&1 || true)"
     if ! grep -q -- '-H' <<<"$KATANA_CONFIG_HELP"; then
-      hunt_fatal "This Katana build lacks file-based -H header support; authenticated crawling cannot proceed safely."
+      # Do not expose decrypted cookies in argv as a fallback. Authenticated
+      # HTTPX probing has already run; skip only Katana and continue the
+      # remaining scoped recon stages without authentication.
+      hunt_warn "This Katana build lacks file-based -H header support; skipping authenticated crawling. HTTPX results and remaining recon stages will be retained."
+      KATANA_AUTH_SUPPORTED=0
+    else
+      # Katana reads the cookie from a mode-600 file; never place it in argv.
+      KATANA_AUTH_ARG="-H \"$AUTH_HEADER_FILE\""
     fi
-    # Katana reads the cookie from a mode-600 file; never place it in argv.
-    KATANA_AUTH_ARG="-H \"$AUTH_HEADER_FILE\""
   fi
-  if [ -s "$KATANA_SCOPE_FILE" ] && grep -q -- '-cs' <<<"$KATANA_HELP"; then
+  if [ "$KATANA_AUTH_SUPPORTED" = "1" ] && [ -s "$KATANA_SCOPE_FILE" ] && grep -q -- '-cs' <<<"$KATANA_HELP"; then
     run_piped_step "Crawling (katana)" 0 -- \
       "katana -list live_this_run.txt -d 2 -jc -silent -rl \"$RL\" -c 10 -cs \"$KATANA_SCOPE_FILE\" $KATANA_AUTH_ARG | anew urls.txt"
   else
