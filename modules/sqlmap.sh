@@ -39,6 +39,14 @@ while (($#)); do
           OPTS+=(--live-cookies "$val");;
         *) OPTS+=("$key" "$val") ;;
       esac ;;
+    --data=*|--headers=*|--csrf-token=*|--csrf-url=*|--tamper=*|-p=*|--dbms=*)
+      key="${1%%=*}"; val="${1#*=}"
+      if [ "$key" = "--headers" ] && printf "%s" "$val" | grep -Eiq "(^|[[:space:]])(Cookie|Authorization):"; then hunt_fatal "Cookie/Authorization values must come from the encrypted HUNT session or a protected file, not --headers argv."; fi
+      OPTS+=("$key" "$val"); shift ;;
+    --cookie=*)
+      val="${1#*=}"
+      [ -f "$val" ] && [ ! -L "$val" ] || hunt_fatal "--cookie expects a regular cookie file; plaintext cookie values are not accepted in argv."
+      OPTS+=(--live-cookies "$val"); shift ;;
     --level=*) LEVEL_SET=1; OPTS+=("$1"); shift ;;
     --risk=*) RISK_SET=1; OPTS+=("$1"); shift ;;
     --batch) BATCH_SET=1; OPTS+=(--batch); shift ;;
