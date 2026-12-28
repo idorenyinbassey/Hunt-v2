@@ -66,7 +66,7 @@ exit 2
 EOF
 cat > "$FAKEBIN/katana" << 'EOF'
 #!/bin/bash
-if [ "${1:-}" = "-h" ] && [ "${2:-}" = "config" ]; then echo "-H, --header"; exit 0; fi
+if [ "${1:-}" = "-h" ] && [ "${2:-}" = "config" ]; then echo "Katana configuration options (no file header support)"; exit 0; fi
 if [ "${1:-}" = "-h" ]; then echo "-cs, -crawl-scope"; exit 0; fi
 while [ $# -gt 0 ]; do
   if [ "$1" = "-cs" ]; then cp "$2" "$FAKE_KATANA_SCOPE_CAPTURE"; shift 2
@@ -212,6 +212,7 @@ if [ "$CODE" -ne 0 ]; then
   cat "$OUT_NORMAL"
 fi
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "authenticated recon: runs after creating a fresh resolved.txt"
+check $(grep -q "skipping authenticated crawling" "$OUT_NORMAL" && echo 0 || echo 1) "authenticated recon: unsupported Katana header-file auth degrades to a crawler skip"
 check $(grep -qx 'https://fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains the root host"
 check $(grep -qx 'https://sub1.fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains newly resolved subdomains"
 check $(! grep -q 'outside.invalid' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input excludes out-of-scope hosts"
