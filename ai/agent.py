@@ -119,6 +119,8 @@ class Agent:
             except (ValueError, TypeError, AttributeError):
                 number = 1
             return page(found, number)
+        if self.mode != "agent":
+            return "Refused: execution and request-inspection tools are available only in Agent mode."
         if name == "propose_finding":
             try:
                 payload = json.loads(arguments or "{}")
