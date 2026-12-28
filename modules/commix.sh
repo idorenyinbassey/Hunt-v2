@@ -33,11 +33,15 @@ fi
 [ -z "$COMMIX_PATH" ] && hunt_fatal "commix not found. Clone it yourself (git clone https://github.com/commixproject/commix) and either place it at \$HOME/commix/commix.py or set: export COMMIX_PATH=/path/to/commix.py"
 hunt_require_cmd python3
 
-ARGS=(); AUTHFLAG=auto
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1
-  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
-  else ARGS+=("$a"); fi
+ARGS=(); AUTHFLAG=auto; DATA_ARG=()
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    --no-auth) AUTHFLAG=0; shift ;;
+    --data) [ "$#" -ge 2 ] || hunt_fatal "--data requires a POST body"; DATA_ARG=(--data="$2"); shift 2 ;;
+    --data=*) DATA_ARG=("$1"); shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: commix.sh <target-name> [url-file] [--auth]"; exit 1; }
@@ -121,10 +125,7 @@ while IFS= read -r URL; do
   n=$((n+1))
   hunt_stop_check
   echo "---- [$n/$COUNT] $URL ----"
-  read -r -p "Test this URL? (y/n/stop): " go
-  [ "$go" = "stop" ] && { echo "Stopped by user."; break; }
-  [ "$go" != "y" ] && continue
-  python3 "$COMMIX_PATH" --url="$URL" --batch "${COOKIEFLAG[@]}" \
+  python3 "$COMMIX_PATH" --url="$URL" --batch "${DATA_ARG[@]}" "${COOKIEFLAG[@]}" \
     --output-dir="$OUT" | tee -a "$OUT/run_log.txt" || EXIT_CODE=$?
 done < "$URLFILE"
 unset COOKIEFLAG
