@@ -15,13 +15,26 @@ source "$ROOT/core/recommend.sh"
 
 hunt_stop_check
 
-ARGS=(); AUTHFLAG=0
+ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+  if [ "$a" = "--auth" ]; then AUTHFLAG=1
+  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
+  else ARGS+=("$a"); fi
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: scan.sh <target-name> [--auth]"; exit 1; }
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# Use --no-auth to deliberately run without it, or --auth to require it.
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 # nmap is recommended-but-not-required: a missing/broken nmap shouldn't
 # block ffuf/arjun from running, it should point at naabu instead.
