@@ -124,7 +124,11 @@ nuclei_run_with_empty_category_fallback() {
   local severity="$1" live_file="$2" rate="$3"
   shift 3
   local template_args=("$@") output code=0 i path
-  if output="$(nuclei -l "$live_file" "${template_args[@]}" -rl "$rate" -c 10 -silent -o nuclei.txt 2>&1)"; then
+  local auth_header_args=()
+  if [ -n "${AUTH_HEADER_FILE:-}" ] && [ -s "$AUTH_HEADER_FILE" ]; then
+    auth_header_args=(-H "$AUTH_HEADER_FILE")
+  fi
+  if output="$(nuclei -l "$live_file" "${template_args[@]}" "${auth_header_args[@]}" -rl "$rate" -c 10 -silent -o nuclei.txt 2>&1)"; then
     [ -z "$output" ] || printf '%s\n' "$output"
     return 0
   else
@@ -148,7 +152,7 @@ nuclei_run_with_empty_category_fallback() {
 
   hunt_warn "Nuclei category '${empty_categories[*]}' has no runnable templates; retrying with default -severity $severity filter."
   rm -f nuclei.txt
-  if output="$(nuclei -l "$live_file" -severity "$severity" -rl "$rate" -c 10 -silent -o nuclei.txt 2>&1)"; then
+  if output="$(nuclei -l "$live_file" -severity "$severity" "${auth_header_args[@]}" -rl "$rate" -c 10 -silent -o nuclei.txt 2>&1)"; then
     [ -z "$output" ] || printf '%s\n' "$output"
     return 0
   else
