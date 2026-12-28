@@ -35,7 +35,7 @@ fi
 [ -z "$XSSTRIKE_PATH" ] && hunt_fatal "XSStrike not found. Clone it yourself and either place it at \$HOME/XSStrike/xsstrike.py or set: export XSSTRIKE_PATH=/path/to/xsstrike.py"
 hunt_require_cmd python3
 
-ARGS=(); CRAWLFLAG=0; AUTHFLAG=0
+ARGS=(); CRAWLFLAG=0; AUTHFLAG=auto
 for a in "$@"; do
   case "$a" in
     --crawl) CRAWLFLAG=1 ;;
