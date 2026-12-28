@@ -127,7 +127,6 @@ echo " Auth:      $AUTH_STATUS"
 echo " Output:    $OUT"
 echo "=============================================="
 echo "XSStrike actively sends crafted payloads, not just probes."
-hunt_active_gate "XSStrike against $COUNT URL(s) in $T" || exit 1
 
 EXIT_CODE=0
 n=0
