@@ -114,7 +114,6 @@ echo "=============================================="
 echo "commix actively sends command-injection payloads, including ones that"
 echo "execute commands if successful. This is higher-impact than SQLi testing:"
 echo "a hit means arbitrary command execution on the target, not just a query."
-hunt_active_gate "commix against $COUNT URL(s) in $T" || exit 1;
 
 EXIT_CODE=0
 n=0
