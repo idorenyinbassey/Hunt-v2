@@ -66,9 +66,13 @@ exit 2
 EOF
 cat > "$FAKEBIN/katana" << 'EOF'
 #!/bin/bash
+if [ "${1:-}" = "-h" ] && [ "${2:-}" = "config" ]; then echo "-H, --header"; exit 0; fi
 if [ "${1:-}" = "-h" ]; then echo "-cs, -crawl-scope"; exit 0; fi
 while [ $# -gt 0 ]; do
-  if [ "$1" = "-cs" ]; then cp "$2" "$FAKE_KATANA_SCOPE_CAPTURE"; shift 2; else shift; fi
+  if [ "$1" = "-cs" ]; then cp "$2" "$FAKE_KATANA_SCOPE_CAPTURE"; shift 2
+  elif [ "$1" = "-H" ]; then [ -f "$2" ] || exit 2; shift 2
+  else shift
+  fi
 done
 echo "[katana ran]" >&2; exit 0
 EOF
