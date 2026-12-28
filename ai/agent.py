@@ -48,6 +48,8 @@ def tool_specs(mode):
         "Saved HUNT session is attached automatically. If level 1 says not injectable, retry "
         "at level 5/risk 3; never put cookie values in arguments."
         if n == "sqlmap" else ""))) for n, (tier, _, text) in MODULES.items()]
+    sqlmap_spec = next(item for item in specs if item["function"]["name"] == "run_sqlmap")
+    sqlmap_spec["function"]["parameters"] = {"type": "object", "properties": {k: {"type": "string"} for k in ("url", "data", "request_file", "level", "risk", "technique")}, "additionalProperties": False}
     for tool_name, description in (
         ("capture_request", "Fetch a scoped URL and save a protected raw HTTP request template. Returns {url, method, headers, cookies, body, request_file}; cookie values are redacted. This captures GET only, not browser traffic."),
         ("extract_forms", "Fetch a scoped page and extract form action, method, named fields and likely CSRF field. Use this to identify POST parameters before injection testing."),
@@ -164,7 +166,13 @@ class Agent:
             )
         if not name.startswith("run_"):
             return "Unknown tool request."
-        result = self.runner.run(name[4:])
+        try:
+            payload = json.loads(arguments or "{}")
+            if not isinstance(payload, dict):
+                payload = {}
+        except (ValueError, TypeError):
+            payload = {}
+        result = self.runner.run(name[4:], payload)
         audit("tool", name=name, host=self.runner.host, result=result[:120])
         new = [f for key, f in collect(self.runner.label, self.runner.host).items() if key not in found]
         return result + f" New findings: {len(new)}.\n" + page({f["id"]: f for f in new[:20]})
