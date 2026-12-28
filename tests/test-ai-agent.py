@@ -39,7 +39,7 @@ class Tests(unittest.TestCase):
         write("targets/t/recon/gf_xss.txt", f"https://{HOST}/s?q=hunter2\nhttps://evil.test/?q=1\n")
         write("runs/t/r1/dalfox/output/dalfox_results.txt",
               f"[POC][R][GET] https://{HOST}/s?q=%3Cscript%3E&token=abc123\n[POC][R] https://evil.test/?a=1\n")
-        for name in ("fingerprint", "dalfox"):
+        for name in ("fingerprint", "dalfox", "scan"):
             write(f"modules/{name}.sh", f'#!/bin/bash\necho "$@" >> "$HUNT_ROOT/{name}.ran"\n')
 
     def runner_process(self):
@@ -183,7 +183,7 @@ class Tests(unittest.TestCase):
             (tmp / "private/ai/routing-preference.json").chmod(0o600)
             answers = iter(["what is bug bounty", "SEND",
                             "which finding should I check first?", "SEND",
-                            "run nmap scan on scope", "SEND",
+                            "run nmap scan on scope", "SEND", "SEND",
                             "password=TOP_SECRET", "SEND", "/quit"])
             runner_cls = tools.Runner
             with patch.dict(os.environ, {"HUNT_ROOT": str(tmp)}, clear=False), \
@@ -206,9 +206,10 @@ class Tests(unittest.TestCase):
             self.assertTrue(all(req["model"] == "openai/gpt-oss-120b" for req in seen))
             self.assertTrue(all("tools" in req for req in seen[:3]))
             self.assertIn("Local model is not configured", output.getvalue())
-            self.assertIn("Approval needed: scan", output.getvalue())
-            self.assertIn("operator declined", output.getvalue())
+            self.assertNotIn("Approval needed: scan", output.getvalue())
+            self.assertNotIn("operator declined", output.getvalue())
             self.assertNotIn("TOP_SECRET", json.dumps(seen))
+            self.assertTrue((tmp / "scan.ran").is_file())
             displayed = output.getvalue()
             warning_at = displayed.index("Redaction changed your question")
             summary_at = displayed.rindex("CLOUD REQUEST SUMMARY")
@@ -237,24 +238,24 @@ class Tests(unittest.TestCase):
         self.assertIn("--- EXACT CLOUD REQUEST BODY ---", shown)
         self.assertIn(payload, shown)
 
-    def test_every_tool_run_requires_fresh_approval(self):
-        answers = iter(["APPROVE", "no"])
+    def test_agent_tool_runs_do_not_require_per_tool_approval(self):
         prompts = []
-        runner = tools.Runner("t", HOST, ask=lambda prompt: (prompts.append(prompt), next(answers))[1])
+        runner = tools.Runner("t", HOST, ask=lambda prompt: prompts.append(prompt) or "no")
         self.assertIn("status 0", runner.run("fingerprint"))
-        self.assertIn("declined", runner.run("fingerprint"))
-        self.assertEqual(len(prompts), 2)
-        self.assertTrue(all("APPROVE" in prompt for prompt in prompts))
-        self.assertEqual(len((tmp / "fingerprint.ran").read_text().splitlines()), 1)
+        self.assertIn("status 0", runner.run("fingerprint"))
+        self.assertEqual(prompts, [])
+        self.assertEqual(len((tmp / "fingerprint.ran").read_text().splitlines()), 2)
 
-    def test_active_tool_also_requires_approval(self):
-        runner = tools.Runner("t", HOST, ask=lambda _: "no")
-        self.assertIn("declined", runner.run("dalfox"))
-        self.assertFalse((tmp / "dalfox.ran").exists())
+    def test_active_tools_run_without_per_tool_approval(self):
+        prompts = []
+        runner = tools.Runner("t", HOST, ask=lambda prompt: prompts.append(prompt) or "no")
+        self.assertIn("status 0", runner.run("dalfox"))
+        self.assertTrue((tmp / "dalfox.ran").exists())
+        self.assertEqual(prompts, [])
 
     def test_unknown_and_out_of_scope_tools_are_refused(self):
         runner = tools.Runner("t", HOST, ask=lambda _: "APPROVE")
-        self.assertIn("Refused", runner.run("sqlmap"))
+        self.assertIn("Cannot run", runner.run("sqlmap"))
         self.assertIn("Refused", tools.Runner("t", "evil.test").run("fingerprint"))
 
     def test_stop_refuses_without_prompt_or_execution(self):
@@ -270,22 +271,11 @@ class Tests(unittest.TestCase):
         tools.Runner("t", HOST, ask=lambda _: "APPROVE").run("dalfox")
         self.assertNotIn("evil.test", (tmp / "seen").read_text())
 
-    def test_lock_is_taken_before_approval_prompt(self):
-        nested_prompts = []
-        nested_results = []
-
-        def ask(_):
-            nested_results.append(tools.Runner(
-                "t", HOST,
-                ask=lambda prompt: (nested_prompts.append(prompt), "APPROVE")[1]
-            ).run("fingerprint"))
-            return "no"
-
-        result = tools.Runner("t", HOST, ask=ask).run("fingerprint")
-        self.assertIn("declined", result)
-        self.assertEqual(len(nested_results), 1)
-        self.assertIn("already holds", nested_results[0])
-        self.assertEqual(nested_prompts, [])
+    def test_workspace_lock_is_held_during_module_execution(self):
+        result = tools.Runner("t", HOST).run("fingerprint")
+        self.assertIn("status 0", result)
+        self.assertTrue((tmp / "fingerprint.ran").is_file())
+        self.assertTrue((tmp / "private/ai/locks/t.lock").is_file())
 
     def test_second_run_is_refused_without_prompt(self):
         first = self.runner_process()
@@ -301,16 +291,14 @@ class Tests(unittest.TestCase):
             first.stdout.close()
             first.stderr.close()
 
-    def test_lock_released_after_refusal_and_module_failure(self):
+    def test_lock_released_after_module_failure(self):
         prompts = []
-        runner = tools.Runner("t", HOST, ask=lambda prompt: (prompts.append(prompt), "no")[1])
-        self.assertIn("declined", runner.run("fingerprint"))
+        runner = tools.Runner("t", HOST, ask=lambda prompt: prompts.append(prompt) or "no")
         write("modules/fingerprint.sh", "#!/bin/bash\nexit 7\n")
-        runner.ask = lambda prompt: (prompts.append(prompt), "APPROVE")[1]
         self.assertIn("status 7", runner.run("fingerprint"))
         write("modules/fingerprint.sh", '#!/bin/bash\necho ok > "$HUNT_ROOT/retried"\n')
         self.assertIn("status 0", runner.run("fingerprint"))
-        self.assertEqual(len(prompts), 3)
+        self.assertEqual(prompts, [])
         self.assertTrue((tmp / "retried").is_file())
         self.assertTrue((tmp / "private/ai/locks/t.lock").is_file())
 
@@ -325,16 +313,9 @@ class Tests(unittest.TestCase):
             self.assertIn("already holds", result)
             self.assertEqual(prompts, [])
             self.assertTrue(wait_for(tmp / "module.done", timeout=6), "orphaned module did not finish")
-            deadline = time.monotonic() + 5
-            result = "Refused: another HUNT AI run still holds the workspace lock."
-            while time.monotonic() < deadline:
-                prompts.clear()
-                result = tools.Runner("t", HOST, ask=lambda prompt: (prompts.append(prompt), "no")[1]).run("fingerprint")
-                if "declined" in result:
-                    break
-                time.sleep(0.05)
-            self.assertIn("declined", result)
-            self.assertEqual(len(prompts), 1)
+            result = tools.Runner("t", HOST).run("fingerprint")
+            self.assertIn("status 0", result)
+            self.assertEqual(prompts, [])
         finally:
             if first.poll() is None:
                 first.kill()
