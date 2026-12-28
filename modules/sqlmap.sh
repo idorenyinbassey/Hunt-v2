@@ -22,13 +22,26 @@ if [ "$SQLI_ENABLED" != "1" ]; then
   hunt_fatal "SQLi testing is disabled (config/settings.conf: SQLI_ENABLED=0). Set it to 1 yourself only after separately confirming the program's rules explicitly permit active SQL injection testing."
 fi
 
-ARGS=(); AUTHFLAG=0
+ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+  if [ "$a" = "--auth" ]; then AUTHFLAG=1
+  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
+  else ARGS+=("$a"); fi
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: sqlmap.sh <target-name> [url-file] [--auth]"; exit 1; }
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# Use --no-auth to deliberately run without it, or --auth to require it.
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 hunt_require_cmd sqlmap
 
 D="$ROOT/targets/$T"
