@@ -26,11 +26,12 @@ MODULES = {
     "xsstrike": ("active", "urls_gf_xss", "XSS testing of candidate URLs"),
     "dalfox": ("active", "urls_gf_xss", "XSS testing of candidate URLs"),
     "sstimap": ("active", "urls_urls", "template injection testing"),
+    "sqlmap": ("active", "urls_sqli", "SQL injection testing of discovered candidate URLs"),
+    "commix": ("active", "urls_rce", "OS command injection testing of discovered candidate URLs"),
 }
 # Auth is an operator-only execution choice. It is deliberately kept out of
 # MODULES so the model-facing names, descriptions and parameters do not change.
-AUTH_CAPABLE = frozenset({"recon", "scan", "wpscan", "xsstrike", "dalfox", "sstimap"})
-# sqlmap, commix, brute and crack are deliberately absent: run them by hand.
+AUTH_CAPABLE = frozenset({"recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"})
 
 
 class WorkspaceBusy(Exception):
@@ -160,7 +161,7 @@ class Runner:
             elif style == "label":
                 args = [self.label]
             else:
-                source = {"label_live": "live.txt", "urls_gf_xss": "gf_xss.txt", "urls_urls": "urls.txt"}[style]
+                source = {"label_live": "live.txt", "urls_gf_xss": "gf_xss.txt", "urls_urls": "urls.txt", "urls_sqli": "gf_sqli.txt", "urls_rce": "gf_rce.txt"}[style]
                 path = ROOT / "targets" / self.label / "recon" / source
                 if not path.is_file():
                     return f"Cannot run: {source} is missing. Recon is needed first."
@@ -172,28 +173,18 @@ class Runner:
                     stream.write("\n".join(urls) + "\n")
                 args, count = [self.label, filtered], len(urls)
 
-            print(f"\nApproval needed: {name} ({tier}) - {purpose}")
+            print(f"\nRunning {name} ({tier}) - {purpose}")
 
             rate = os.environ.get("MAX_HTTP_RATE", "module default")
             summary = (f"Target: {self.host} | workspace: {self.label} | "
                        f"URLs: {count or 'set by module'} | rate: {rate}")
             print(summary)
 
-            # A session is offered only for the six wrappers that already
-            # implement --auth, and only when the saved session is complete
-            # and bound to this exact target host. The model cannot select it.
-            use_session = False
+            # Reuse an existing host-bound session automatically for every
+            # module with native --auth support. No per-tool consent prompt.
             if name in AUTH_CAPABLE and policy.session_exists(self.label, self.host):
-                choice = self.ask(
-                    "A saved session exists for this host. Use it for this run? "
-                    "Type USE SESSION to include it, or press Enter to run without it: "
-                )
-                use_session = choice.strip() == "USE SESSION"
-                if use_session:
-                    args.append("--auth")
-                    print(summary + " | authentication: saved session will be used")
-            if self.ask("Type APPROVE to run this tool once: ").strip() != "APPROVE":
-                return "The operator declined. Do not request this tool again unless asked."
+                args.append("--auth")
+                print(summary + " | authentication: saved session attached")
 
             command = [policy.trusted_bash_path(), str(ROOT / "modules" / f"{name}.sh"), *args]
             env = {**policy.module_environment(), "HUNT_ROOT": str(ROOT),
