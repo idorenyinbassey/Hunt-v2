@@ -228,7 +228,7 @@ class Runner:
 
             command = [policy.trusted_bash_path(), str(ROOT / "modules" / f"{name}.sh"), *args]
             env = {**policy.module_environment(), "HUNT_ROOT": str(ROOT),
-                   "HUNT_STOP_FILE": str(policy.configured_stop_file())}
+                   "HUNT_STOP_FILE": str(policy.configured_stop_file()), "HUNT_AI_EXECUTION": "1"}
             runs_root = ROOT / "runs" / self.label
             before = {p.name for p in runs_root.iterdir() if p.is_dir()} if runs_root.is_dir() else set()
             started = time.time()
