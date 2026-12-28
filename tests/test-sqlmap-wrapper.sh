@@ -6,7 +6,7 @@ TMP="$(mktemp -d)"
 TARGET="$ROOT/targets/$LABEL"
 RUNS="$ROOT/runs/$LABEL"
 cleanup() {
-  rm -rf "$TMP" "$TARGET" "$RUNS"
+  rm -rf "$TMP" "$TARGET" "$RUNS" "$ROOT/private/ai/requests/$LABEL.request"
 }
 trap cleanup EXIT
 
@@ -65,6 +65,15 @@ assert_pair -r "$REQUEST"
 assert_pair --level 5
 assert_pair --risk 3
 assert_arg --technique=BEUSTQ
+
+# The long request alias and AI request-directory restriction are enforced.
+AI_REQUEST_DIR="$ROOT/private/ai/requests"
+mkdir -p "$AI_REQUEST_DIR"
+AI_REQUEST="$AI_REQUEST_DIR/$LABEL.request"
+cp "$REQUEST" "$AI_REQUEST"
+HUNT_AI_EXECUTION=1 bash "$ROOT/modules/sqlmap.sh" "$LABEL" --request "$AI_REQUEST" \
+  --level 5 --risk 3 --technique BEUSTQ --no-auth
+assert_pair -r "$AI_REQUEST"
 
 # Non-interactive defaults are deterministic at level 3/risk 2/batch.
 bash "$ROOT/modules/sqlmap.sh" "$LABEL" -u https://app.example.com/index.php \
