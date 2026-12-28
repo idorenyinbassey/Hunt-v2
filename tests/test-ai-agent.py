@@ -77,18 +77,17 @@ class Tests(unittest.TestCase):
         self.assertNotIn("evil.test", encoded)
         self.assertNotIn("TOP_SECRET", encoded)
 
-    def test_both_modes_expose_existing_tools_without_selection_gating(self):
+    def test_only_agent_mode_exposes_execution_tools(self):
         ask_tools = {item["function"]["name"] for item in agent.tool_specs("ask")}
         agent_tools = {item["function"]["name"] for item in agent.tool_specs("agent")}
+        self.assertEqual(ask_tools, {"list_findings"})
         for name in ("run_sqlmap", "run_commix", "run_recon", "run_dalfox",
                      "capture_request", "extract_forms"):
-            self.assertIn(name, ask_tools)
             self.assertIn(name, agent_tools)
         sqlmap = next(item for item in agent.tool_specs("agent")
                       if item["function"]["name"] == "run_sqlmap")
         self.assertTrue({"url", "data", "request_file", "level", "risk", "technique"}
                         <= set(sqlmap["function"]["parameters"]["properties"]))
-        self.assertEqual(ask_tools, agent_tools)
 
     def test_form_extractor_identifies_post_fields_and_csrf(self):
         parser = request_tools._Forms()
