@@ -54,6 +54,7 @@ run_test test-auth-hardening.sh
 run_test test-request-budget.sh
 run_test test-persistent-budget.sh
 run_test test-ai-agent.sh
+run_test test-sqlmap-wrapper.sh
 run_test test-amass-host-filter.sh
 run_test test-hunt-banner.sh
 run_test test-terminal-banner.sh
