@@ -1,7 +1,7 @@
 """Scoped HTTP request and HTML form inspection for HUNT AI."""
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
-from urllib.request import Request, build_opener, HTTPCookieProcessor
+from urllib.request import Request, build_opener, HTTPCookieProcessor\nimport subprocess
 from http.cookiejar import CookieJar
 import json
 import os
@@ -63,7 +63,7 @@ def _fetch(url, host):
 
 def capture_request(url, host, label):
     """Capture a scoped GET request and store a protected raw request template."""
-    result = _fetch(url, host)
+    result = _fetch(url, host, label)
     parts = urlsplit(result["url"])
     request_target = parts.path or "/"
     if parts.query:
