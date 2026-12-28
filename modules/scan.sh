@@ -131,8 +131,6 @@ echo " Wordlist:     $WORDLIST"
 echo " Auth session: $AUTH_STATUS"
 echo "=============================================="
 echo "nmap and ffuf send real traffic and probe beyond passive recon."
-hunt_active_gate "port scan + directory/param fuzzing against $COUNT host(s) in $T" \
-  || exit 1;
 [ ! -f "$WORDLIST" ] && hunt_fatal "Wordlist not found: $WORDLIST"
 
 mkdir -p "$D/loot/nmap" "$D/loot/ffuf" "$D/loot/arjun"
