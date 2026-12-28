@@ -39,7 +39,7 @@ class Tests(unittest.TestCase):
         write("targets/t/recon/gf_xss.txt", f"https://{HOST}/s?q=hunter2\nhttps://evil.test/?q=1\n")
         write("runs/t/r1/dalfox/output/dalfox_results.txt",
               f"[POC][R][GET] https://{HOST}/s?q=%3Cscript%3E&token=abc123\n[POC][R] https://evil.test/?a=1\n")
-        for name in ("fingerprint", "dalfox", "scan"):
+        for name in ("fingerprint", "dalfox", "scan", "sqlmap"):
             write(f"modules/{name}.sh", f'#!/bin/bash\necho "$@" >> "$HUNT_ROOT/{name}.ran"\n')
 
     def runner_process(self):
@@ -214,7 +214,7 @@ class Tests(unittest.TestCase):
             warning_at = displayed.index("Redaction changed your question")
             summary_at = displayed.rindex("CLOUD REQUEST SUMMARY")
             self.assertLess(warning_at, summary_at)
-            self.assertFalse((tmp / "scan.ran").exists())
+            self.assertTrue((tmp / "scan.ran").is_file())
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=2)
             agent.PROVIDERS["groq"].clear(); agent.PROVIDERS["groq"].update(old_groq)
