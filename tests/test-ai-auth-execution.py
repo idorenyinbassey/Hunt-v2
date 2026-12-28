@@ -39,6 +39,8 @@ class AuthExecutionTests(unittest.TestCase):
         write("config/scope.txt", HOST + "\n")
         write("targets/t/recon/gf_xss.txt", f"https://{HOST}/x?q=1\n")
         write("targets/t/recon/urls.txt", f"https://{HOST}/x?q=1\n")
+        write("targets/t/recon/gf_sqli.txt", f"https://{HOST}/x?q=1\n")
+        write("targets/t/recon/gf_rce.txt", f"https://{HOST}/x?q=1\n")
         self.commands = []
         self.output = io.StringIO()
         self.run_patch = patch.object(
@@ -59,54 +61,40 @@ class AuthExecutionTests(unittest.TestCase):
             result = runner.run(name)
         return result, prompts
 
-    def test_no_session_keeps_existing_single_approval_flow(self):
-        result, prompts = self.run_tool("dalfox", ["APPROVE"])
+    def test_no_session_runs_without_per_tool_approval(self):
+        result, prompts = self.run_tool("dalfox", [])
         self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 1)
-        self.assertIn("APPROVE", prompts[0])
-        self.assertNotIn("saved session", self.output.getvalue())
+        self.assertEqual(prompts, [])
         self.assertNotIn("--auth", self.commands[-1])
 
-    def test_valid_session_declined_runs_without_auth(self):
+    def test_valid_session_is_attached_automatically(self):
         save_session()
-        result, prompts = self.run_tool("dalfox", ["", "APPROVE"])
+        result, prompts = self.run_tool("dalfox", [])
         self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 2)
-        self.assertIn("USE SESSION", prompts[0])
-        self.assertIn("APPROVE", prompts[1])
-        self.assertNotIn("--auth", self.commands[-1])
-        self.assertNotIn("authentication: saved session will be used", self.output.getvalue())
-
-    def test_valid_session_confirmed_is_in_command_and_approval_summary(self):
-        save_session()
-        result, prompts = self.run_tool("dalfox", ["USE SESSION", "APPROVE"])
-        self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 2)
+        self.assertEqual(prompts, [])
         self.assertIn("--auth", self.commands[-1])
-        self.assertIn("authentication: saved session will be used", self.output.getvalue())
+        self.assertIn("authentication: saved session attached", self.output.getvalue())
 
-    def test_session_bound_to_different_host_is_not_offered(self):
+    def test_session_bound_to_different_host_is_not_attached_by_ai_runner(self):
         save_session("other.example.com")
-        result, prompts = self.run_tool("dalfox", ["APPROVE"])
+        result, prompts = self.run_tool("dalfox", [])
         self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 1)
-        self.assertNotIn("USE SESSION", " ".join(prompts))
+        self.assertEqual(prompts, [])
         self.assertNotIn("--auth", self.commands[-1])
 
-    def test_non_auth_capable_tool_never_offers_session(self):
+    def test_non_auth_capable_tool_runs_without_session_flag(self):
         save_session()
-        result, prompts = self.run_tool("wafw00f", ["APPROVE"])
+        result, prompts = self.run_tool("wafw00f", [])
         self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 1)
-        self.assertNotIn("USE SESSION", " ".join(prompts))
+        self.assertEqual(prompts, [])
         self.assertNotIn("--auth", self.commands[-1])
 
-    def test_all_six_auth_capable_tools_receive_auth_only_after_operator_choice(self):
+    def test_all_session_capable_tools_receive_saved_session_automatically(self):
         save_session()
-        for name in ("recon", "scan", "wpscan", "xsstrike", "dalfox", "sstimap"):
+        for name in ("recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"):
             with self.subTest(tool=name):
                 before = len(self.commands)
-                self.run_tool(name, ["USE SESSION", "APPROVE"])
+                self.run_tool(name, [])
                 self.assertEqual(len(self.commands), before + 1)
                 self.assertIn("--auth", self.commands[-1])
 
@@ -114,11 +102,11 @@ class AuthExecutionTests(unittest.TestCase):
         self.assertEqual(
             set(tools.MODULES),
             {"fingerprint", "wafw00f", "tls", "corsy", "naabu", "amass",
-             "recon", "scan", "wpscan", "xsstrike", "dalfox", "sstimap"},
+             "recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"},
         )
         self.assertEqual(
             tools.AUTH_CAPABLE,
-            frozenset({"recon", "scan", "wpscan", "xsstrike", "dalfox", "sstimap"}),
+            frozenset({"recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"}),
         )
 
 
