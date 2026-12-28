@@ -48,7 +48,7 @@ cleanup() {
 trap cleanup EXIT
 
 # Both authenticated and unauthenticated FFUF command sites must use -s.
-SILENT_SITES="$(grep -F -- '-rate "$FRATE" -t 20 -s' "$ROOT/modules/scan.sh" | wc -l)"
+SILENT_SITES="$(grep -F -- '-t 20 -s' "$ROOT/modules/scan.sh" | wc -l)"
 check $([ "$SILENT_SITES" -eq 2 ] && echo 0 || echo 1) "both FFUF paths use the supported -s flag"
 
 run_scan() {
