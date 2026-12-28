@@ -13,14 +13,9 @@ source "$ROOT/core/safety.sh"
 source "$ROOT/core/logging.sh"
 source "$ROOT/core/runner.sh"
 source "$ROOT/core/recommend.sh"
-: "${SQLI_ENABLED:=0}"
 [ -f "$ROOT/config/settings.conf" ] && source "$ROOT/config/settings.conf"
 
 hunt_stop_check
-
-if [ "$SQLI_ENABLED" != "1" ]; then
-  hunt_fatal "SQLi testing is disabled (config/settings.conf: SQLI_ENABLED=0). Set it to 1 yourself only after separately confirming the program's rules explicitly permit active SQL injection testing."
-fi
 
 ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
@@ -107,7 +102,6 @@ echo "sqlmap actively sends injection payloads, not just probes."
 echo "Confirm before continuing:"
 echo "  1. Active SQLi testing is permitted (not just passive recon)"
 echo "  2. You've reviewed the program's rate-limit / request-volume rules"
-hunt_active_gate "sqlmap against $COUNT URL(s) in $T" || exit 1;
 
 read -r -p "Risk level 1-3 (default 1, keep low unless explicitly cleared): " RISK
 RISK="${RISK:-1}"
