@@ -189,7 +189,7 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run ffuf directory fuzzing on all $COUNT hosts
           }
       else
         ffuf -u "${URL%/}/FUZZ" -w "$WORDLIST" \
-          ${SCAN_DATA:+-X POST -d "$SCAN_DATA"} -mc 200,204,301,302,307,401,403 -rate "$FRATE" -t 20 -s \
+          "${POST_ARGS[@]}" -mc 200,204,301,302,307,401,403 -t 20 -s \
           -o "$D/loot/ffuf/${HOST_SAFE}.json" -of json || {
             EXIT_CODE=$?
             hunt_err "ffuf failed for $URL (exit $EXIT_CODE); stopping remaining scan stages"
@@ -221,7 +221,7 @@ if [ "$EXIT_CODE" -eq 0 ] && ask "Run arjun parameter discovery on all $COUNT ho
       chmod 600 "$REQ_FILE"
       arjun -i "$REQ_FILE" "${ARJUN_POST_ARGS[@]}" -oT "$D/loot/arjun/${HOST_SAFE}.txt" 2>/dev/null
     else
-      arjun -u "$URL" ${SCAN_DATA:+-m POST -d "$SCAN_DATA"} -oT "$D/loot/arjun/${HOST_SAFE}.txt" 2>/dev/null
+      arjun -u "$URL" "${ARJUN_POST_ARGS[@]}" -oT "$D/loot/arjun/${HOST_SAFE}.txt" 2>/dev/null
     fi
   done < "$LIVE"
   hunt_info "arjun done: $D/loot/arjun/"
