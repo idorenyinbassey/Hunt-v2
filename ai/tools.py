@@ -26,7 +26,7 @@ MODULES = {
     "xsstrike": ("active", "urls_gf_xss", "XSS testing of candidate URLs"),
     "dalfox": ("active", "urls_gf_xss", "XSS testing of candidate URLs"),
     "sstimap": ("active", "urls_urls", "template injection testing"),
-    "sqlmap": ("active", "urls_sqli", "SQL injection testing of discovered candidate URLs"),
+    "sqlmap": ("active", "label", "SQL injection testing. Supply a POST body with --data or a captured raw request with -r; use --level 5 --risk 3 --technique=BEUSTQ --batch for deeper testing. Saved session attaches automatically; retry at level 5/risk 3 if level 1 is not injectable."),
     "commix": ("active", "urls_rce", "OS command injection testing of discovered candidate URLs"),
 }
 # Modules that accept HUNT saved-session context through their existing --auth interface.
@@ -127,7 +127,7 @@ class Runner:
             return False, (result.stderr.strip() or "report.sh returned a non-zero status")[:300]
         return True, ""
 
-    def run(self, name):
+    def run(self, name, tool_args=None):
         if name not in MODULES:
             return "Refused: that tool is not available to the agent."
         tier, style, purpose = MODULES[name]
@@ -141,16 +141,17 @@ class Runner:
         try:
             lock = WorkspaceLock(self.label)
             with lock:
-                return self._run_locked(name, tier, style, purpose)
+                return self._run_locked(name, tier, style, purpose, tool_args or {})
         except WorkspaceBusy:
             return "Refused: another HUNT AI run already holds this workspace lock."
         except OSError as exc:
             return f"Refused: could not safely acquire the workspace lock ({exc})."
 
-    def _run_locked(self, name, tier, style, purpose):
+    def _run_locked(self, name, tier, style, purpose, tool_args=None):
         os.makedirs(ROOT / "private" / "ai", mode=0o700, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=ROOT / "private" / "ai") as tmp:
             url, args, count = f"https://{self.host}", [], None
+            tool_args = tool_args or {}
             if style == "label_url":
                 args = [self.label, url]
             elif style == "url_label":
@@ -171,6 +172,46 @@ class Runner:
                 with open(filtered, "w", encoding="utf-8") as stream:
                     stream.write("\n".join(urls) + "\n")
                 args, count = [self.label, filtered], len(urls)
+
+            if name == "sqlmap":
+                if not isinstance(tool_args, dict):
+                    return "Refused: invalid SQLmap arguments."
+                sql_args = []
+                for key in ("url", "data", "request_file", "level", "risk", "technique"):
+                    value = tool_args.get(key)
+                    if value is None:
+                        continue
+                    if not isinstance(value, str) or not value or len(value) > 8192:
+                        return f"Refused: invalid SQLmap {key} value."
+                    if key == "url":
+                        from urllib.parse import urlsplit
+                        parsed = urlsplit(value)
+                        if parsed.hostname is None or parsed.hostname.lower() != self.host.lower():
+                            return "Refused: SQLmap URL must match the selected workspace host."
+                        policy.scope_check(parsed.hostname)
+                        sql_args += ["-u", value]
+                    elif key == "data":
+                        sql_args += ["--data", value]
+                    elif key == "request_file":
+                        candidate = Path(value)
+                        allowed = ROOT / "private" / "ai" / "requests"
+                        try:
+                            resolved = candidate.resolve(strict=True)
+                            if allowed.resolve() not in resolved.parents or not candidate.is_file() or candidate.is_symlink():
+                                return "Refused: request_file must be a protected HUNT-captured request."
+                            sql_args += ["-r", str(resolved)]
+                        except OSError:
+                            return "Refused: captured request file is unavailable."
+                    elif key == "level":
+                        if value not in ("1", "2", "3", "4", "5"): return "Refused: SQLmap level must be 1-5."
+                        sql_args += ["--level", value]
+                    elif key == "risk":
+                        if value not in ("1", "2", "3"): return "Refused: SQLmap risk must be 1-3."
+                        sql_args += ["--risk", value]
+                    elif key == "technique":
+                        if any(ch not in "BEUSTQ" for ch in value.upper()): return "Refused: invalid SQLmap technique."
+                        sql_args += ["--technique", value.upper()]
+                args += sql_args
 
             print(f"\nRunning {name} ({tier}) - {purpose}")
 
