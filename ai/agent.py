@@ -43,7 +43,7 @@ def spec(name, description, properties=None):
 def tool_specs(mode):
     specs = [spec("list_findings", "List findings, most severe first, 20 per page.", {"page": {"type": "integer"}})]
     specs += [spec(f"run_{n}", f"{tier}: {text}") for n, (tier, _, text) in MODULES.items()]
-        propose = spec(
+    propose = spec(
             "propose_finding",
             "Propose adding one currently displayed finding to the evidence report. "
             "The operator must explicitly type ADD TO REPORT; otherwise nothing is written.",
@@ -52,9 +52,9 @@ def tool_specs(mode):
                 "title": {"type": "string", "minLength": 1, "maxLength": 500},
             },
         )
-        propose["function"]["parameters"]["required"] = ["finding_id", "title"]
+    propose["function"]["parameters"]["required"] = ["finding_id", "title"]
         propose["function"]["parameters"]["additionalProperties"] = False
-        specs.append(propose)
+    specs.append(propose)
     return specs
 
 
@@ -103,8 +103,6 @@ class Agent:
                 number = 1
             return page(found, number)
         if name == "propose_finding":
-            if self.mode != "agent":
-                return "Refused: that tool is not available in this mode."
             try:
                 payload = json.loads(arguments or "{}")
             except (ValueError, TypeError):
