@@ -50,7 +50,7 @@ class AuthExecutionTests(unittest.TestCase):
         self.run_patch.start()
         self.addCleanup(self.run_patch.stop)
 
-    def run_tool(self, name, answers):
+    def run_tool(self, name, answers, tool_args=None):
         prompts = []
         answer_iter = iter(answers)
         runner = tools.Runner(
@@ -58,7 +58,7 @@ class AuthExecutionTests(unittest.TestCase):
             ask=lambda prompt: prompts.append(prompt) or next(answer_iter),
         )
         with contextlib.redirect_stdout(self.output):
-            result = runner.run(name)
+            result = runner.run(name, tool_args or {})
         return result, prompts
 
     def test_no_session_runs_without_per_tool_approval(self):
@@ -81,6 +81,28 @@ class AuthExecutionTests(unittest.TestCase):
         self.assertIn("status 0", result)
         self.assertEqual(prompts, [])
         self.assertNotIn("--auth", self.commands[-1])
+
+    def test_sqlmap_receives_post_and_deep_scan_arguments(self):
+        result, prompts = self.run_tool("sqlmap", [], {
+            "url": f"https://{HOST}/index.php",
+            "data": "username=test&password=test",
+            "level": "5",
+            "risk": "3",
+            "technique": "BEUSTQ",
+        })
+        self.assertIn("status 0", result)
+        self.assertEqual(prompts, [])
+        command = self.commands[-1]
+        self.assertIn("-u", command)
+        self.assertIn(f"https://{HOST}/index.php", command)
+        self.assertIn("--data", command)
+        self.assertIn("username=test&password=test", command)
+        self.assertIn("--level", command)
+        self.assertIn("5", command)
+        self.assertIn("--risk", command)
+        self.assertIn("3", command)
+        self.assertIn("--technique", command)
+        self.assertIn("BEUSTQ", command)
 
     def test_non_auth_capable_tool_runs_without_session_flag(self):
         save_session()
