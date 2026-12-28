@@ -13,7 +13,6 @@ from tools import MODULES, Runner
 from hybrid_router import classify_task, decide_route
 from routing_preferences import load_preference, RoutingPreferenceError
 
-MAX_STEPS = 16
 KEEP_TURNS = 3
 
 FINDING_ID_RE = re.compile(r"\bF-[0-9a-f]{6}\b", re.IGNORECASE)
@@ -169,14 +168,14 @@ class Agent:
         initial_page = page(current_findings)
         sent_finding_ids = _finding_ids_in_content(initial_page)
         self.displayed_finding_ids = set(sent_finding_ids)
-        for step in range(MAX_STEPS):
+        while True:
             if policy.configured_stop_file().exists():
                 return "STOP switch is active."
             messages = [{"role": "system", "content": system}] + [m for t in candidate_turns for m in t]
             if self.preview:
                 print("--- sending ---\n" + json.dumps(messages, indent=1) + "\n---")
             # The last step gets no tools so the model must answer instead of starting another run.
-            reply = self.llm.chat(messages, tool_specs(self.mode) if step < MAX_STEPS - 1 else [])
+            reply = self.llm.chat(messages, tool_specs(self.mode))
             calls = reply.get("tool_calls") or []
             message = {"role": "assistant", "content": reply.get("content") or ""}
             if calls:
@@ -211,8 +210,6 @@ class Agent:
                 self.displayed_finding_ids.update(_finding_ids_in_content(result))
                 sent_finding_ids.update(_finding_ids_in_content(result))
                 turn.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
-        self.turns = candidate_turns
-        return "Step limit reached. Ask a follow-up to continue."
 
 
 def main(argv=None):
