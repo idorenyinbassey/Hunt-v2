@@ -449,25 +449,36 @@ PYEOF
   NUCLEI_TEMPLATE_ARGS=("${NUCLEI_ARGS[@]}")
   if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -eq 0 ]; then nuclei_template_picker || true; fi
   NUCLEI_AUTH_ARGS=()
+  NUCLEI_AUTH_SUPPORTED=1
   if [ -n "$AUTH_HEADER_FILE" ]; then
     NUCLEI_HELP="$(nuclei -h 2>&1 || true)"
     if ! grep -q -- '-header' <<<"$NUCLEI_HELP" && ! grep -q -- '-H' <<<"$NUCLEI_HELP"; then
-      hunt_fatal "This Nuclei build lacks file-based custom header support; authenticated template scanning cannot proceed safely."
+      # Never expose decrypted cookies in argv as a compatibility fallback.
+      # Authenticated HTTPX probing has already completed; skip only Nuclei.
+      NUCLEI_AUTH_SUPPORTED=0
+      hunt_warn "This Nuclei build lacks file-based custom header support; skipping authenticated template scanning. HTTPX results and remaining recon stages will be retained."
+    else
+      NUCLEI_AUTH_ARGS=(-H "$AUTH_HEADER_FILE")
     fi
-    NUCLEI_AUTH_ARGS=(-H "$AUTH_HEADER_FILE")
   fi
-  if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -gt 0 ]; then
-    run_step "Nuclei (custom templates/severity)" 0 -- \
-      nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" "${NUCLEI_AUTH_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
+  if [ "$NUCLEI_AUTH_SUPPORTED" = "1" ]; then
+    if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -gt 0 ]; then
+      run_step "Nuclei (custom templates/severity)" 0 -- \
+        nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" "${NUCLEI_AUTH_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
+    else
+      run_step "Nuclei ($SEV)" 0 -- \
+        nuclei -l live_this_run.txt -severity "$SEV" "${NUCLEI_AUTH_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
+    fi
+    NUCLEI_EXIT_CODE="${LAST_STEP_CODE:-0}"
+    runner_mark_done "$NUCLEI_STAGE_DIR" "$NUCLEI_EXIT_CODE"
+    if [ "$NUCLEI_EXIT_CODE" -ne 0 ]; then
+      printf 'Nuclei scanner exited with status %s; see recon/stdout.log for diagnostics.\n' "$NUCLEI_EXIT_CODE" > "$NUCLEI_STAGE_DIR/stage.log"
+      hunt_err "Nuclei stage FAILED (exit $NUCLEI_EXIT_CODE). Recon will still report its other successful stages."
+    fi
   else
-    run_step "Nuclei ($SEV)" 0 -- \
-      nuclei -l live_this_run.txt -severity "$SEV" "${NUCLEI_AUTH_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
-  fi
-  NUCLEI_EXIT_CODE="${LAST_STEP_CODE:-0}"
-  runner_mark_done "$NUCLEI_STAGE_DIR" "$NUCLEI_EXIT_CODE"
-  if [ "$NUCLEI_EXIT_CODE" -ne 0 ]; then
-    printf 'Nuclei scanner exited with status %s; see recon/stdout.log for diagnostics.\n' "$NUCLEI_EXIT_CODE" > "$NUCLEI_STAGE_DIR/stage.log"
-    hunt_err "Nuclei stage FAILED (exit $NUCLEI_EXIT_CODE). Recon will still report its other successful stages."
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$NUCLEI_STAGE_DIR/.finished"
+    echo "SKIPPED" > "$NUCLEI_STAGE_DIR/.status"
+    printf '%s\n' "Skipped: installed Nuclei does not support file-based custom headers." > "$NUCLEI_STAGE_DIR/stage.log"
   fi
 fi
 
