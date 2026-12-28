@@ -30,7 +30,7 @@ MODULES = {
     "commix": ("active", "urls_rce", "OS command injection testing of discovered candidate URLs"),
 }
 # Modules that accept HUNT saved-session context through their existing --auth interface.
-AUTH_CAPABLE = frozenset({"recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"})
+AUTH_CAPABLE = frozenset({"fingerprint", "recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"})
 
 
 class WorkspaceBusy(Exception):
