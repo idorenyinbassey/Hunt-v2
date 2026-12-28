@@ -54,7 +54,7 @@ check $([ "$SILENT_SITES" -eq 2 ] && echo 0 || echo 1) "both FFUF paths use the 
 run_scan() {
   local ffuf_exit="$1" output="$2" code=0
   rm -rf "$ROOT/runs/$LABEL" "$FAKE_ARJUN_MARKER" "$FAKE_FFUF_ARGS"
-  printf 'YES\nn\ny\n20\ny\n' | env \
+  printf 'n\ny\n' | env \
     HOME="$FAKEHOME" PATH="$FAKEBIN:$PATH" HUNT_SCOPE_FILE="$SCOPE" \
     FAKE_FFUF_EXIT="$ffuf_exit" FAKE_FFUF_ARGS="$FAKE_FFUF_ARGS" \
     FAKE_ARJUN_MARKER="$FAKE_ARJUN_MARKER" \
