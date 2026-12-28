@@ -25,9 +25,11 @@ source "$ROOT/core/nuclei_picker.sh"
 
 hunt_stop_check
 
-ARGS=(); AUTHFLAG=0
+ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+  if [ "$a" = "--auth" ]; then AUTHFLAG=1
+  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
+  else ARGS+=("$a"); fi
 done
 DOM="${ARGS[0]:-}"; T="${ARGS[1]:-$DOM}"
 [ -z "$DOM" ] && { echo "Usage: recon.sh <domain> [target-name] [--auth]"; exit 1; }
@@ -48,6 +50,17 @@ PYEOF
 )" || hunt_fatal "Recon target must be a valid hostname only (no scheme, path, query, or port)."
 
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# Use --no-auth to deliberately run without it, or --auth to require it.
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 # The module validates scope on its own -- it does not trust that
 # hunt.sh (or whatever launched it) already checked this.
 hunt_scope_require "$DOM"
