@@ -10,6 +10,7 @@ import policy
 from findings import collect, redact
 from llm import LLM, LLMError, PROVIDERS, load_cloud_credential, validate_local_url
 from tools import MODULES, Runner
+from request_tools import capture_request, extract_forms
 from hybrid_router import classify_task, decide_route
 from routing_preferences import load_preference, RoutingPreferenceError
 
@@ -41,7 +42,20 @@ def spec(name, description, properties=None):
 
 def tool_specs(mode):
     specs = [spec("list_findings", "List findings, most severe first, 20 per page.", {"page": {"type": "integer"}})]
-    specs += [spec(f"run_{n}", f"{tier}: {text}") for n, (tier, _, text) in MODULES.items()]
+    specs += [spec(f"run_{n}", (f"{tier}: {text}" + (
+        ". Accepts URL/body options. Prefer a captured raw HTTP request (-r) or POST --data; "
+        "use --level 5 --risk 3 --technique=BEUSTQ --batch for a deeper follow-up. "
+        "Saved HUNT session is attached automatically. If level 1 says not injectable, retry "
+        "at level 5/risk 3; never put cookie values in arguments."
+        if n == "sqlmap" else ""))) for n, (tier, _, text) in MODULES.items()]
+    for tool_name, description in (
+        ("capture_request", "Fetch a scoped URL and save a protected raw HTTP request template. Returns {url, method, headers, cookies, body, request_file}; cookie values are redacted. This captures GET only, not browser traffic."),
+        ("extract_forms", "Fetch a scoped page and extract form action, method, named fields and likely CSRF field. Use this to identify POST parameters before injection testing."),
+    ):
+        item = spec(tool_name, description, {"url": {"type": "string"}})
+        item["function"]["parameters"]["required"] = ["url"]
+        item["function"]["parameters"]["additionalProperties"] = False
+        specs.append(item)
     propose = spec(
             "propose_finding",
             "Propose adding one currently displayed finding to the evidence report. "
