@@ -1,4 +1,4 @@
-"""Fixed tool registry. The model picks a name; it never supplies arguments."""
+"""Existing HUNT tool registry. The model selects tools; wrappers own their arguments."""
 import fcntl
 import os
 import stat
@@ -29,8 +29,7 @@ MODULES = {
     "sqlmap": ("active", "urls_sqli", "SQL injection testing of discovered candidate URLs"),
     "commix": ("active", "urls_rce", "OS command injection testing of discovered candidate URLs"),
 }
-# Auth is an operator-only execution choice. It is deliberately kept out of
-# MODULES so the model-facing names, descriptions and parameters do not change.
+# Modules that accept HUNT saved-session context through their existing --auth interface.
 AUTH_CAPABLE = frozenset({"recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"})
 
 
