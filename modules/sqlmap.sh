@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# modules/sqlmap.sh — V2 wrapper. SQLi testing is disabled by default
-# (config/settings.conf: SQLI_ENABLED). A general pentest authorization
-# does not automatically authorize active SQL injection testing.
+# modules/sqlmap.sh — V2 wrapper for SQL injection testing.
+# Uses the engagement scope and emergency STOP controls; no separate HUNT enable toggle.
 # Usage: bash modules/sqlmap.sh <target-name> [url-file] [--auth]
 set -Eeuo pipefail
 
