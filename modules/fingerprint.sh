@@ -56,6 +56,7 @@ fi
 
 COOKIE_TMP=""
 COOKIE_JAR=""
+NIKTO_CONF=""
 if [ "$AUTHFLAG" = "1" ]; then
   SESSION_META="$ROOT/private/sessions/metadata/$T.meta"
   SESSION_DATA="$ROOT/private/sessions/data/$T.age"
@@ -76,6 +77,26 @@ if [ "$AUTHFLAG" = "1" ]; then
   printf '%s\n' "${COOKIE_LINE#Cookie: }" > "$COOKIE_JAR"
   chmod 600 "$COOKIE_JAR"
   unset COOKIE_LINE
+  # Nikto has no --cookie-file flag; its only file-based way to receive
+  # cookies is STATIC-COOKIE in a config file loaded via -config. Verified
+  # directly against the actual installed Nikto (git-cloned by setup.sh,
+  # not a distro package): -config loads ONLY the given file and skips the
+  # normal cascade, but EXECDIR/PLUGINDIR/DBDIR are derived from the
+  # script's own location regardless of which config loads, so a minimal
+  # file containing only STATIC-COOKIE does not break plugin/database
+  # discovery.
+  NIKTO_CONF="$COOKIE_TMP/nikto.conf"
+  STATIC_COOKIE=""
+  IFS=';' read -ra NIKTO_COOKIE_PAIRS <<< "$(cat "$COOKIE_JAR")"
+  for pair in "${NIKTO_COOKIE_PAIRS[@]}"; do
+    pair="${pair#"${pair%%[![:space:]]*}"}"
+    pair="${pair%"${pair##*[![:space:]]}"}"
+    [ -n "$pair" ] || continue
+    STATIC_COOKIE+="\"$pair\";"
+  done
+  printf 'STATIC-COOKIE=%s\n' "$STATIC_COOKIE" > "$NIKTO_CONF"
+  chmod 600 "$NIKTO_CONF"
+  unset STATIC_COOKIE
 fi
 
 RUN_ID="$(hunt_run_id)"
@@ -110,10 +131,9 @@ for URL in "${URLS[@]}"; do
 
   if [ "$CHOICE" = "2" ] || [ "$CHOICE" = "3" ]; then
     if command -v nikto >/dev/null 2>&1; then
-      if [ -n "$COOKIE_JAR" ]; then
-        hunt_warn "Nikto stage has no file-based session-cookie input in this wrapper; this stage runs unauthenticated."
-      fi
-      nikto -h "$URL" -output "$OUT/nikto_${HOST_SAFE}.txt" || EXIT_CODE=$?
+      NIKTO_AUTH_ARGS=()
+      [ -z "$NIKTO_CONF" ] || NIKTO_AUTH_ARGS=(-config "$NIKTO_CONF")
+      nikto -h "$URL" "${NIKTO_AUTH_ARGS[@]}" -output "$OUT/nikto_${HOST_SAFE}.txt" || EXIT_CODE=$?
     else
       hunt_warn "nikto not installed -- skipping for $URL"
     fi
