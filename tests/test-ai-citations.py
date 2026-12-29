@@ -46,7 +46,7 @@ class FindingWriterRunner(tools.Runner):
         super().__init__(label, host)
         self.output, self.content = output, content
 
-    def run(self, name):
+    def run(self, name, tool_args=None):
         self.output.write_text(self.content)
         return "Scanner completed."
 
