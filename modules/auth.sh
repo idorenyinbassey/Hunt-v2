@@ -79,10 +79,16 @@ auth_url_host() {
 
 case "$ACTION" in
   clear)
-    bash "$ROOT/core/session.sh" delete "$T" || true
+    SESSION_DELETE_STATUS=0
+    bash "$ROOT/core/session.sh" delete "$T" || SESSION_DELETE_STATUS=$?
     rm -f "$CONF"
-    echo "Cleared stored session and config for $T"
-    exit 0 ;;
+    if [ "$SESSION_DELETE_STATUS" -eq 0 ]; then
+      echo "Cleared stored session and config for $T"
+      exit 0
+    else
+      echo "Session for $T was not cleared (declined, or none existed); auth config was removed if present."
+      exit "$SESSION_DELETE_STATUS"
+    fi ;;
   show)
     if bash "$ROOT/core/session.sh" show "$T" 2>/dev/null; then
       :
