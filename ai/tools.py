@@ -129,7 +129,7 @@ class Runner:
 
     def run(self, name, tool_args=None):
         if name not in MODULES:
-            return "Refused: that tool is not available to the agent."
+            return "Cannot run: that tool is not available to the agent."
         tier, style, purpose = MODULES[name]
         if policy.configured_stop_file().exists():
             return "Refused: the STOP switch is active."
