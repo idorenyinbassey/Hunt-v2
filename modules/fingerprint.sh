@@ -3,7 +3,7 @@
 # for when httpx's -tech-detect in recon.sh comes up thin. Both are
 # noisier/slower than httpx, so this is an explicit follow-up step, not
 # something recon.sh runs automatically.
-# Usage: bash modules/fingerprint.sh <target-name> [url] [--auth|--no-auth]
+# Usage: bash modules/fingerprint.sh <target-name> [url] [--auth]
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -20,12 +20,11 @@ ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
   case "$a" in
     --auth) AUTHFLAG=1 ;;
-    --no-auth) AUTHFLAG=0 ;;
     *) ARGS+=("$a") ;;
   esac
 done
 T="${ARGS[0]:-}"; SINGLE_URL="${ARGS[1]:-}"
-[ -z "$T" ] && { echo "Usage: fingerprint.sh <target-name> [single-url] [--auth|--no-auth]"; exit 1; }
+[ -z "$T" ] && { echo "Usage: fingerprint.sh <target-name> [single-url] [--auth]"; exit 1; }
 hunt_validate_label "$T"
 
 if [ "$AUTHFLAG" = "auto" ]; then

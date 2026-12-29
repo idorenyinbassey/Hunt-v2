@@ -22,7 +22,6 @@ REQUEST_FILE=""; URL_OVERRIDE=""; REQ_HOST=""
 while (($#)); do
   case "$1" in
     --auth) AUTHFLAG=1; shift ;;
-    --no-auth) AUTHFLAG=0; shift ;;
     -u|--url) [ "$#" -ge 2 ] || hunt_fatal "$1 requires a value"; URL_OVERRIDE="$2"; shift 2 ;;
     -r|--request) [ "$#" -ge 2 ] || hunt_fatal "$1 requires a request file"; REQUEST_FILE="$2"; shift 2 ;;
     --data|--cookie|--headers|--level|--risk|--technique|--csrf-token|--csrf-url|--tamper|-p|--dbms|--delay|--timeout|--threads|--method|--user-agent|--referer|--proxy|--safe-url|--safe-freq)

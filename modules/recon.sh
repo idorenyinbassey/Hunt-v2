@@ -29,7 +29,6 @@ ARGS=(); AUTHFLAG=auto; NUCLEI_ARGS=()
 while (($#)); do
   case "$1" in
     --auth) AUTHFLAG=1; shift ;;
-    --no-auth) AUTHFLAG=0; shift ;;
     -t|--templates|-severity|--severity)
       [ "$#" -ge 2 ] || hunt_fatal "$1 requires a value"
       NUCLEI_ARGS+=("$1" "$2"); shift 2 ;;
@@ -57,7 +56,7 @@ PYEOF
 hunt_validate_label "$T"
 
 # Automatically attach the workspace's saved session when one exists.
-# Use --no-auth to deliberately run without it, or --auth to require it.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
 if [ "$AUTHFLAG" = "auto" ]; then
   if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
      [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then

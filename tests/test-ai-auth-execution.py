@@ -127,7 +127,7 @@ class AuthExecutionTests(unittest.TestCase):
             with self.subTest(module=module):
                 source = (repo_root / "modules" / (module + ".sh")).read_text(encoding="utf-8")
                 self.assertIn("AUTHFLAG=auto", source)
-                self.assertIn("--no-auth", source)
+                self.assertNotIn("--no-auth", source)
 
     def test_model_tool_registry_is_unchanged_and_has_no_auth_parameter(self):
         self.assertEqual(

@@ -48,7 +48,7 @@ PY
 # Single URL + POST body must reach the actual sqlmap executable.
 bash "$ROOT/modules/sqlmap.sh" "$LABEL" -u https://app.example.com/index.php \
   --data 'username=test&password=test' --level 5 --risk 3 \
-  --technique BEUSTQ -p username,password --no-auth
+  --technique BEUSTQ -p username,password
 assert_pair --data 'username=test&password=test'
 assert_pair --level 5
 assert_pair --risk 3
@@ -60,7 +60,7 @@ assert_arg -u
 REQUEST="$TMP/login.request"
 printf 'POST /index.php HTTP/1.1\r\nHost: app.example.com\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nusername=test&password=test' > "$REQUEST"
 bash "$ROOT/modules/sqlmap.sh" "$LABEL" -r "$REQUEST" --level 5 --risk 3 \
-  --technique=BEUSTQ -p username,password --no-auth
+  --technique=BEUSTQ -p username,password
 assert_pair -r "$REQUEST"
 assert_pair --level 5
 assert_pair --risk 3
@@ -72,12 +72,12 @@ mkdir -p "$AI_REQUEST_DIR"
 AI_REQUEST="$AI_REQUEST_DIR/$LABEL.request"
 cp "$REQUEST" "$AI_REQUEST"
 HUNT_AI_EXECUTION=1 bash "$ROOT/modules/sqlmap.sh" "$LABEL" --request "$AI_REQUEST" \
-  --level 5 --risk 3 --technique BEUSTQ --no-auth
+  --level 5 --risk 3 --technique BEUSTQ
 assert_pair -r "$AI_REQUEST"
 
 # Non-interactive defaults are deterministic at level 3/risk 2/batch.
 bash "$ROOT/modules/sqlmap.sh" "$LABEL" -u https://app.example.com/index.php \
-  --data 'username=test&password=test' --no-auth </dev/null
+  --data 'username=test&password=test' </dev/null
 assert_arg --level=3
 assert_arg --risk=2
 assert_arg --batch

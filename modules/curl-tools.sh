@@ -21,7 +21,6 @@ hunt_require_cmd curl
 ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTHFLAG=1
-  elif [ "$a" = "--no-auth" ]; then AUTHFLAG=0
   else ARGS+=("$a"); fi
 done
 T="${ARGS[0]:-}"
@@ -29,7 +28,7 @@ T="${ARGS[0]:-}"
 hunt_validate_label "$T"
 
 # Automatically attach the workspace's saved session when one exists.
-# Use --no-auth to deliberately run without it, or --auth to require it.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
 if [ "$AUTHFLAG" = "auto" ]; then
   if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
      [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then

@@ -64,7 +64,7 @@ PY
 
 # Exercise HUNT's wrapper, not the raw SQLmap binary.
 bash "$ROOT/modules/sqlmap.sh" "$LABEL" -u "$LOGIN_URL" --data "$(cat "$BODY")" \
-  -p username,password --level 5 --risk 3 --technique BEUSTQ --batch --flush-session --no-auth
+  -p username,password --level 5 --risk 3 --technique BEUSTQ --batch --flush-session
 
 LOG="$(find "$ROOT/runs/$LABEL" -type f -path '*/sqlmap/output/run_log.txt' -print -quit)"
 [ -n "$LOG" ] && [ -f "$LOG" ] || { echo "HUNT SQLmap run log was not created."; exit 1; }

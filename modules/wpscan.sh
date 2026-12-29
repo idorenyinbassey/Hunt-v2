@@ -21,7 +21,6 @@ ARGS=(); AUTHFLAG=auto; ENUM_OVERRIDE=""
 while (($#)); do
   case "$1" in
     --auth) AUTHFLAG=1; shift ;;
-    --no-auth) AUTHFLAG=0; shift ;;
     --enumerate) [ "$#" -ge 2 ] || hunt_fatal "--enumerate requires WPScan enumeration selectors"; ENUM_OVERRIDE="$2"; shift 2 ;;
     --enumerate=*) ENUM_OVERRIDE="${1#*=}"; shift ;;
     *) ARGS+=("$1"); shift ;;
@@ -34,7 +33,7 @@ T="${ARGS[1]:-$H}"
 hunt_validate_label "$T"
 
 # Automatically attach the workspace's saved session when one exists.
-# Use --no-auth to deliberately run without it, or --auth to require it.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
 if [ "$AUTHFLAG" = "auto" ]; then
   if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
      [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
