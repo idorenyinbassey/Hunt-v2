@@ -205,6 +205,12 @@ with open(sys.argv[1], "w", encoding="utf-8") as stream:
     json.dump({"version": 1, "label": sys.argv[2], "host": "fakecorp.test",
                "cookie": "Cookie: sessionid=fake-test"}, stream)
 PYEOF
+# Prior invocations in this script (normal run, concurrent runs, the
+# nuclei-failure run) have already left their own runs/$LABEL/*/nuclei/.status
+# files behind. `find | tail -n1` below has no ordering guarantee across
+# those, so clear the run history first to make this block's status lookup
+# deterministic.
+rm -rf "$ROOT/runs/$LABEL"
 CODE=0
 PATH="$FAKEBIN:$PATH" bash "$ROOT/modules/recon.sh" fakecorp.test "$LABEL" --auth >"$OUT_NORMAL" 2>&1 || CODE=$?
 if [ "$CODE" -ne 0 ]; then
@@ -214,7 +220,7 @@ fi
 check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "authenticated recon: runs after creating a fresh resolved.txt"
 check $(grep -q "skipping authenticated crawling" "$OUT_NORMAL" && echo 0 || echo 1) "authenticated recon: unsupported Katana header-file auth degrades to a crawler skip"
 check $(grep -q "skipping authenticated template scanning" "$OUT_NORMAL" && echo 0 || echo 1) "authenticated recon: unsupported Nuclei header-file auth degrades to a template-scan skip"
-NUCLEI_AUTH_STATUS="$(find "$ROOT/runs/$LABEL" -path '*/nuclei/.status' -type f -exec cat {} \\; | tail -n1)"
+NUCLEI_AUTH_STATUS="$(find "$ROOT/runs/$LABEL" -path '*/nuclei/.status' -type f -exec cat {} \; | tail -n1)"
 check $([ "$NUCLEI_AUTH_STATUS" = "SKIPPED" ] && echo 0 || echo 1) "authenticated recon: skipped Nuclei stage is recorded as SKIPPED (got: $NUCLEI_AUTH_STATUS)"
 check $(grep -qx 'https://fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains the root host"
 check $(grep -qx 'https://sub1.fakecorp.test' "$FAKE_HTTPX_INPUT_CAPTURE" && echo 0 || echo 1) "authenticated recon: HTTPX input contains newly resolved subdomains"
