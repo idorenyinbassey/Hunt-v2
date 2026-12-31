@@ -57,13 +57,25 @@ fi
 [ -z "$SSTIMAP_PATH" ] && hunt_fatal "SSTImap not found. Clone it yourself (git clone https://github.com/vladko312/SSTImap) and either place it at \$HOME/SSTImap/sstimap.py or set: export SSTIMAP_PATH=/path/to/sstimap.py"
 hunt_require_cmd python3
 
-ARGS=(); AUTHFLAG=0
+ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+  if [ "$a" = "--auth" ]; then AUTHFLAG=1
+  else ARGS+=("$a"); fi
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: sstimap.sh <target-name> [url-file] [--auth]"; exit 1; }
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 D="$ROOT/targets/$T"
 URLFILE="${ARGS[1]:-$D/recon/urls.txt}"
@@ -139,7 +151,6 @@ echo "SSTImap actively sends template-injection payloads. A confirmed hit on"
 echo "several engines (Jinja2, Mako, Python/Ruby eval contexts) means remote"
 echo "code execution on the target, not just a detection -- treat it like"
 echo "commix's severity, not like a plain reflected-parameter finding."
-hunt_active_gate "SSTImap against $COUNT URL(s) in $T" || exit 1
 
 EXIT_CODE=0
 n=0

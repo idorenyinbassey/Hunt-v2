@@ -16,13 +16,32 @@ source "$ROOT/core/runner.sh"
 hunt_stop_check
 hunt_require_cmd dalfox
 
-ARGS=(); AUTHFLAG=0
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+ARGS=(); OPTS=(); AUTHFLAG=auto
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    --data|--method|--header|--param|--worker|--timeout|--delay)
+      [ "$#" -ge 2 ] || hunt_fatal "$1 requires a value"
+      OPTS+=("$1" "$2"); shift 2 ;;
+    --data=*|--method=*|--header=*|--param=*|--worker=*|--timeout=*|--delay=*)
+      OPTS+=("$1"); shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: dalfox.sh <target-name> [url-file] [--auth]"; exit 1; }
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 D="$ROOT/targets/$T"
 URLFILE="${ARGS[1]:-$D/recon/gf_xss.txt}"
@@ -89,7 +108,7 @@ with open(request_path, "w", encoding="utf-8", newline="") as target:
     target.write(f"GET / HTTP/1.1\r\nHost: {host}\r\n{cookie}\r\n\r\n")
 PYEOF
     chmod 600 "$RAW_REQUEST_FILE"
-    if ! dalfox file --help 2>&1 | grep -q -- 'cookie-from-raw'; then
+    if ! dalfox file --help 2>&1 | grep -Eq -- '(^|[[:space:],])--cookie-from-raw([=[:space:],]|$)'; then
       hunt_fatal "This Dalfox build lacks --cookie-from-raw. Update Dalfox v2.10+ before authenticated XSS testing; HUNT will not put the cookie in command arguments."
     fi
     COOKIEFLAG=(--cookie-from-raw "$RAW_REQUEST_FILE")
@@ -100,10 +119,9 @@ PYEOF
 fi
 
 echo "URL file: $URLFILE ($COUNT URLs, all re-verified against scope allowlist)"
-hunt_active_gate "dalfox against $COUNT URL(s) in $T" || exit 1;
 
 EXIT_CODE=0
-dalfox file "$URLFILE" "${COOKIEFLAG[@]}" --silence -o "$OUT/dalfox_results.txt" || EXIT_CODE=$?
+dalfox file "$URLFILE" "${OPTS[@]}" "${COOKIEFLAG[@]}" --silence -o "$OUT/dalfox_results.txt" || EXIT_CODE=$?
 unset COOKIEFLAG
 
 runner_mark_done "$STAGE_DIR" "$EXIT_CODE"

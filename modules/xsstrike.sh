@@ -35,17 +35,30 @@ fi
 [ -z "$XSSTRIKE_PATH" ] && hunt_fatal "XSStrike not found. Clone it yourself and either place it at \$HOME/XSStrike/xsstrike.py or set: export XSSTRIKE_PATH=/path/to/xsstrike.py"
 hunt_require_cmd python3
 
-ARGS=(); CRAWLFLAG=0; AUTHFLAG=0
-for a in "$@"; do
-  case "$a" in
-    --crawl) CRAWLFLAG=1 ;;
-    --auth) AUTHFLAG=1 ;;
-    *) ARGS+=("$a") ;;
+ARGS=(); CRAWLFLAG=0; AUTHFLAG=auto; DATA_ARG=()
+while (($#)); do
+  case "$1" in
+    --crawl) CRAWLFLAG=1; shift ;;
+    --auth) AUTHFLAG=1; shift ;;
+    --data) [ "$#" -ge 2 ] || hunt_fatal "--data requires a POST body"; DATA_ARG=(--data "$2"); shift 2 ;;
+    --data=*) DATA_ARG=(--data "${1#*=}"); shift ;;
+    *) ARGS+=("$1"); shift ;;
   esac
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: xsstrike.sh <target-name> [url-file] [--crawl] [--auth]"; exit 1; }
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 D="$ROOT/targets/$T"
 URLFILE="${ARGS[1]:-$D/recon/gf_xss.txt}"
@@ -116,7 +129,6 @@ echo " Auth:      $AUTH_STATUS"
 echo " Output:    $OUT"
 echo "=============================================="
 echo "XSStrike actively sends crafted payloads, not just probes."
-hunt_active_gate "XSStrike against $COUNT URL(s) in $T" || exit 1
 
 EXIT_CODE=0
 n=0
@@ -131,7 +143,7 @@ while IFS= read -r URL; do
   if [ -n "$COOKIE_HEADER_FILE" ]; then
     # XSStrike's documented --headers option accepts a header string. Run it
     # inside Python so the cookie stays out of the OS process command line.
-    python3 - "$XSSTRIKE_PATH" "$URL" "$COOKIE_HEADER_FILE" "${CRAWLOPT[@]}" <<'PYEOF' \
+    python3 - "$XSSTRIKE_PATH" "$URL" "$COOKIE_HEADER_FILE" "${CRAWLOPT[@]}" "${DATA_ARG[@]}" <<'PYEOF' \
       >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
 import os, runpy, sys
 script, url, header_file, *extra = sys.argv[1:]
@@ -142,7 +154,7 @@ sys.argv = [script, "-u", url, "--headers", headers, *extra, "--skip-dom"]
 runpy.run_path(script, run_name="__main__")
 PYEOF
   else
-    python3 "$XSSTRIKE_PATH" -u "$URL" "${CRAWLOPT[@]}" --skip-dom \
+    python3 "$XSSTRIKE_PATH" -u "$URL" "${CRAWLOPT[@]}" "${DATA_ARG[@]}" --skip-dom \
       >> "$OUT/run_log.txt" 2>&1 || EXIT_CODE=$?
   fi
 done < "$URLFILE"

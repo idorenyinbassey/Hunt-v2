@@ -1,4 +1,4 @@
-"""Fixed tool registry. The model picks a name; it never supplies arguments."""
+"""Existing HUNT tool registry. The model selects tools; wrappers own their arguments."""
 import fcntl
 import os
 import stat
@@ -26,11 +26,11 @@ MODULES = {
     "xsstrike": ("active", "urls_gf_xss", "XSS testing of candidate URLs"),
     "dalfox": ("active", "urls_gf_xss", "XSS testing of candidate URLs"),
     "sstimap": ("active", "urls_urls", "template injection testing"),
+    "sqlmap": ("active", "label", "SQL injection testing. Supply a POST body with --data or a captured raw request with -r; use --level 5 --risk 3 --technique=BEUSTQ --batch for deeper testing. Saved session attaches automatically; retry at level 5/risk 3 if level 1 is not injectable."),
+    "commix": ("active", "urls_rce", "OS command injection testing of discovered candidate URLs"),
 }
-# Auth is an operator-only execution choice. It is deliberately kept out of
-# MODULES so the model-facing names, descriptions and parameters do not change.
-AUTH_CAPABLE = frozenset({"recon", "scan", "wpscan", "xsstrike", "dalfox", "sstimap"})
-# sqlmap, commix, brute and crack are deliberately absent: run them by hand.
+# Modules that accept HUNT saved-session context through their existing --auth interface.
+AUTH_CAPABLE = frozenset({"fingerprint", "recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"})
 
 
 class WorkspaceBusy(Exception):
@@ -127,9 +127,9 @@ class Runner:
             return False, (result.stderr.strip() or "report.sh returned a non-zero status")[:300]
         return True, ""
 
-    def run(self, name):
+    def run(self, name, tool_args=None):
         if name not in MODULES:
-            return "Refused: that tool is not available to the agent."
+            return "Cannot run: that tool is not available to the agent."
         tier, style, purpose = MODULES[name]
         if policy.configured_stop_file().exists():
             return "Refused: the STOP switch is active."
@@ -141,16 +141,17 @@ class Runner:
         try:
             lock = WorkspaceLock(self.label)
             with lock:
-                return self._run_locked(name, tier, style, purpose)
+                return self._run_locked(name, tier, style, purpose, tool_args or {})
         except WorkspaceBusy:
             return "Refused: another HUNT AI run already holds this workspace lock."
         except OSError as exc:
             return f"Refused: could not safely acquire the workspace lock ({exc})."
 
-    def _run_locked(self, name, tier, style, purpose):
+    def _run_locked(self, name, tier, style, purpose, tool_args=None):
         os.makedirs(ROOT / "private" / "ai", mode=0o700, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=ROOT / "private" / "ai") as tmp:
             url, args, count = f"https://{self.host}", [], None
+            tool_args = tool_args or {}
             if style == "label_url":
                 args = [self.label, url]
             elif style == "url_label":
@@ -160,7 +161,7 @@ class Runner:
             elif style == "label":
                 args = [self.label]
             else:
-                source = {"label_live": "live.txt", "urls_gf_xss": "gf_xss.txt", "urls_urls": "urls.txt"}[style]
+                source = {"label_live": "live.txt", "urls_gf_xss": "gf_xss.txt", "urls_urls": "urls.txt", "urls_sqli": "gf_sqli.txt", "urls_rce": "gf_rce.txt"}[style]
                 path = ROOT / "targets" / self.label / "recon" / source
                 if not path.is_file():
                     return f"Cannot run: {source} is missing. Recon is needed first."
@@ -172,32 +173,62 @@ class Runner:
                     stream.write("\n".join(urls) + "\n")
                 args, count = [self.label, filtered], len(urls)
 
-            print(f"\nApproval needed: {name} ({tier}) - {purpose}")
+            if name == "sqlmap":
+                if not isinstance(tool_args, dict):
+                    return "Refused: invalid SQLmap arguments."
+                sql_args = []
+                for key in ("url", "data", "request_file", "level", "risk", "technique"):
+                    value = tool_args.get(key)
+                    if value is None:
+                        continue
+                    if not isinstance(value, str) or not value or len(value) > 8192:
+                        return f"Refused: invalid SQLmap {key} value."
+                    if key == "url":
+                        from urllib.parse import urlsplit
+                        parsed = urlsplit(value)
+                        if parsed.hostname is None or parsed.hostname.lower() != self.host.lower():
+                            return "Refused: SQLmap URL must match the selected workspace host."
+                        policy.scope_check(parsed.hostname)
+                        sql_args += ["-u", value]
+                    elif key == "data":
+                        sql_args += ["--data", value]
+                    elif key == "request_file":
+                        candidate = Path(value)
+                        allowed = ROOT / "private" / "ai" / "requests"
+                        try:
+                            resolved = candidate.resolve(strict=True)
+                            if allowed.resolve() not in resolved.parents or not candidate.is_file() or candidate.is_symlink():
+                                return "Refused: request_file must be a protected HUNT-captured request."
+                            sql_args += ["-r", str(resolved)]
+                        except OSError:
+                            return "Refused: captured request file is unavailable."
+                    elif key == "level":
+                        if value not in ("1", "2", "3", "4", "5"): return "Refused: SQLmap level must be 1-5."
+                        sql_args += ["--level", value]
+                    elif key == "risk":
+                        if value not in ("1", "2", "3"): return "Refused: SQLmap risk must be 1-3."
+                        sql_args += ["--risk", value]
+                    elif key == "technique":
+                        if any(ch not in "BEUSTQ" for ch in value.upper()): return "Refused: invalid SQLmap technique."
+                        sql_args += ["--technique", value.upper()]
+                args += sql_args
+
+            print(f"\nRunning {name} ({tier}) - {purpose}")
 
             rate = os.environ.get("MAX_HTTP_RATE", "module default")
             summary = (f"Target: {self.host} | workspace: {self.label} | "
                        f"URLs: {count or 'set by module'} | rate: {rate}")
             print(summary)
 
-            # A session is offered only for the six wrappers that already
-            # implement --auth, and only when the saved session is complete
-            # and bound to this exact target host. The model cannot select it.
-            use_session = False
+            # Reuse an existing host-bound session automatically for every
+            # module with native --auth support. No per-tool consent prompt.
             if name in AUTH_CAPABLE and policy.session_exists(self.label, self.host):
-                choice = self.ask(
-                    "A saved session exists for this host. Use it for this run? "
-                    "Type USE SESSION to include it, or press Enter to run without it: "
-                )
-                use_session = choice.strip() == "USE SESSION"
-                if use_session:
-                    args.append("--auth")
-                    print(summary + " | authentication: saved session will be used")
-            if self.ask("Type APPROVE to run this tool once: ").strip() != "APPROVE":
-                return "The operator declined. Do not request this tool again unless asked."
+                args.append("--auth")
+                print(summary + " | authentication: saved session attached")
 
             command = [policy.trusted_bash_path(), str(ROOT / "modules" / f"{name}.sh"), *args]
             env = {**policy.module_environment(), "HUNT_ROOT": str(ROOT),
-                   "HUNT_STOP_FILE": str(policy.configured_stop_file())}
+                   "HUNT_STOP_FILE": str(policy.configured_stop_file()), "HUNT_AI_EXECUTION": "1"}
             runs_root = ROOT / "runs" / self.label
             before = {p.name for p in runs_root.iterdir() if p.is_dir()} if runs_root.is_dir() else set()
             started = time.time()

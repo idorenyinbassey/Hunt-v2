@@ -126,7 +126,7 @@ class ReportDraftTests(unittest.TestCase):
             "propose_finding",
             json.dumps({"finding_id": self.finding["id"], "title": "Do not write"}),
         )
-        self.assertIn("not available in this mode", result)
+        self.assertIn("available only in Agent mode", result)
         self.assertEqual(self.prompts, [])
         self.assertFalse((ROOT / "reports/t/findings.csv").exists())
 

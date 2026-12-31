@@ -48,7 +48,6 @@ echo "  1. This exact host/path is in written scope"
 echo "  2. Brute-force / credential-stuffing testing is explicitly permitted"
 echo "     (many programs exclude this even with a general pentest scope)"
 echo "  3. You have the program's current rate-limit rules"
-hunt_active_gate "Hydra brute-force against $HOST$PATH_LOGIN" || exit 1
 
 read -r -p "Username (or path to userlist): " USERARG
 read -r -p "Password wordlist path [default: SecLists 10k]: " PASSLIST

@@ -18,13 +18,25 @@ source "$ROOT/core/runner.sh"
 hunt_stop_check
 hunt_require_cmd curl
 
-ARGS=(); AUTHFLAG=0
+ARGS=(); AUTHFLAG=auto
 for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+  if [ "$a" = "--auth" ]; then AUTHFLAG=1
+  else ARGS+=("$a"); fi
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: curl-tools.sh <target-name> [--auth]"; exit 1; }
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 RUN_ID="$(hunt_run_id)"
 RUN_DIR="$(runner_run_dir "$T" "$RUN_ID")"

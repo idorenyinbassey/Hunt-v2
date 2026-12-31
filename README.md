@@ -552,10 +552,9 @@ verify the session; then run only the modules and request types that
 support it. Never assume that having credentials or a valid session
 expands the authorized scope.
 
-Brute-force and SQLi stay off until you deliberately flip them in
-`config/settings.conf` (`BRUTE_FORCE_ENABLED=1`, `SQLI_ENABLED=1`), and
-only after separately confirming the program's rules actually allow that
-kind of testing.
+Brute-force testing remains disabled by default through
+`BRUTE_FORCE_ENABLED=0`. SQLmap is available directly for authorized
+SQLi testing; review the program rules and testing impact before use.
 
 ### tmux sessions (menu option 1)
 
@@ -871,7 +870,11 @@ Manage Cloud credentials in the encrypted vault using hidden input:
 Cloud requests are limited to 100 per UTC month by default. Set `HUNT_CLOUD_MONTHLY_LIMIT`
 to an integer from 1 through 1000 to change the limit.
 
-- Every tool run, including discovery and fingerprinting, requires a fresh, single-use `APPROVE`. Declining approval prevents that run. sqlmap, commix, brute and crack are not available to the agent.
+- The AI can select and run available HUNT tools without a separate per-tool approval.
+- Only Agent mode can execute tools and call `capture_request(url)` or `extract_forms(url)`; Ask mode is read-only and can list findings. Form extraction reports POST actions, named fields and likely CSRF fields. Request capture performs a scoped GET and writes a protected raw-request template; it does **not** intercept browser traffic or invent POST bodies. The agent must supply an actual POST body with SQLmap's `--data`, or use a captured raw request with `-r`.
+- SQLmap accepts `--data`, `-r`, `--forms`, `--cookie` (protected cookie-file path only), `--headers`, `--level`, `--risk`, `--technique`, `--csrf-token`, `--csrf-url`, `--tamper`, `-p`, `--dbms`, and `--batch`. Defaults are `--batch --level 3 --risk 2`. Saved sessions are passed via a mode-600 temporary cookie file; cookie values are never placed in process arguments. For deeper follow-up, the agent is instructed to use level 5/risk 3 and BEUSTQ after a level-1 negative result.
+- FFUF and Arjun accept a POST body through `modules/scan.sh <label> --data '<body>'`; HUNT no longer imposes an FFUF request-rate ceiling. Nuclei accepts repeated `-t <template-or-directory>` and `-severity <list>` selectors through `modules/recon.sh`. WPScan accepts the full `--enumerate <selectors>` argument and uses its file-based cookie jar when a saved session is attached.
+- The scheduled/manual VulnCorp integration workflow exercises the HUNT SQLmap wrapper against the lab. It fetches `/index.php`, extracts the POST login fields, supplies the POST body to HUNT and checks HUNT's run log for an injectable username/password parameter. It does not run on ordinary pushes or pull requests. The offline regression suite separately runs a fake-SQLmap wrapper test. Its tool registry includes SQLmap and Commix; brute-force and offline hash-cracking remain manual tools. The AI provides observations and recommendations; the operator makes final decisions.
 - Before each cloud request, HUNT AI displays the exact JSON request body and requires a fresh `SEND`. Declining sends nothing and does not queue the payload. Local inference needs no `SEND` and ignores environment HTTP proxies; its endpoint must be a literal loopback IP. Redaction is best-effort.
-- The agent runs unauthenticated scans only.
+- The AI automatically reuses a saved host-bound session with compatible tools. Manual modules that support authenticated requests also reuse the workspace session by default. There is no per-invocation override — a module either has a saved session for that target or it doesn't. To deliberately test unauthenticated, remove the saved session first with `bash modules/auth.sh <target> clear`, which deletes the stored session and auth config for that target. This is a destructive operation and requires typed confirmation (`YES`), so scripted or non-interactive use must pipe it: `printf 'YES\n' | bash modules/auth.sh <target> clear`. Declining, or running it with no input, does not delete anything and exits non-zero rather than falsely reporting success.
 - Model names and endpoints are in `ai/providers.json`.

@@ -17,15 +17,31 @@ source "$ROOT/core/runner.sh"
 hunt_stop_check
 hunt_require_cmd wpscan
 
-ARGS=(); AUTHFLAG=0
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+ARGS=(); AUTHFLAG=auto; ENUM_OVERRIDE=""
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    --enumerate) [ "$#" -ge 2 ] || hunt_fatal "--enumerate requires WPScan enumeration selectors"; ENUM_OVERRIDE="$2"; shift 2 ;;
+    --enumerate=*) ENUM_OVERRIDE="${1#*=}"; shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 URL="${ARGS[0]:-}"
 [ -z "$URL" ] && { echo "Usage: wpscan.sh <target-url> [target-name] [--auth]"; exit 1; }
 H="$(hunt_url_host "$URL")" || hunt_fatal "Invalid target URL: use an absolute http(s) URL without user-info."
 T="${ARGS[1]:-$H}"
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 # Independent scope check -- same as every other active module here.
 hunt_scope_require "$H"
@@ -96,10 +112,9 @@ echo " Auth:     $AUTH_STATUS"
 echo " Output:   $OUT"
 echo "=============================================="
 echo "WPScan actively probes the site (plugin/theme/user enumeration, vuln lookups)."
-hunt_active_gate "WPScan against $URL" || exit 1;
 
-read -r -p "Enumerate what? [vp=vuln plugins, vt=vuln themes, u=users, ap=all plugins, at=all themes] (default vp,vt,u): " ENUM
-ENUM="${ENUM:-vp,vt,u}"
+ENUM="${ENUM_OVERRIDE:-}"
+if [ -z "$ENUM" ]; then read -r -p "Enumerate what? [vp=vuln plugins, vt=vuln themes, u=users, ap=all plugins, at=all themes] (default vp,vt,u): " ENUM; ENUM="${ENUM:-vp,vt,u}"; fi
 read -r -p "Request timeout seconds (default 10): " TIMEOUT
 TIMEOUT="${TIMEOUT:-10}"
 read -r -p "Throttle between requests, ms (default 0, raise if rate-limited): " THROTTLE

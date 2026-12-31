@@ -33,13 +33,29 @@ fi
 [ -z "$COMMIX_PATH" ] && hunt_fatal "commix not found. Clone it yourself (git clone https://github.com/commixproject/commix) and either place it at \$HOME/commix/commix.py or set: export COMMIX_PATH=/path/to/commix.py"
 hunt_require_cmd python3
 
-ARGS=(); AUTHFLAG=0
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+ARGS=(); AUTHFLAG=auto; DATA_ARG=()
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    --data) [ "$#" -ge 2 ] || hunt_fatal "--data requires a POST body"; DATA_ARG=(--data="$2"); shift 2 ;;
+    --data=*) DATA_ARG=("$1"); shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 T="${ARGS[0]:-}"
 [ -z "$T" ] && { echo "Usage: commix.sh <target-name> [url-file] [--auth]"; exit 1; }
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 
 D="$ROOT/targets/$T"
 URLFILE="${ARGS[1]:-$D/recon/gf_rce.txt}"
@@ -101,7 +117,6 @@ echo "=============================================="
 echo "commix actively sends command-injection payloads, including ones that"
 echo "execute commands if successful. This is higher-impact than SQLi testing:"
 echo "a hit means arbitrary command execution on the target, not just a query."
-hunt_active_gate "commix against $COUNT URL(s) in $T" || exit 1;
 
 EXIT_CODE=0
 n=0
@@ -109,10 +124,7 @@ while IFS= read -r URL; do
   n=$((n+1))
   hunt_stop_check
   echo "---- [$n/$COUNT] $URL ----"
-  read -r -p "Test this URL? (y/n/stop): " go
-  [ "$go" = "stop" ] && { echo "Stopped by user."; break; }
-  [ "$go" != "y" ] && continue
-  python3 "$COMMIX_PATH" --url="$URL" --batch "${COOKIEFLAG[@]}" \
+  python3 "$COMMIX_PATH" --url="$URL" --batch "${DATA_ARG[@]}" "${COOKIEFLAG[@]}" \
     --output-dir="$OUT" | tee -a "$OUT/run_log.txt" || EXIT_CODE=$?
 done < "$URLFILE"
 unset COOKIEFLAG

@@ -51,7 +51,6 @@ hunt_log_init "$STAGE_DIR/module.log"
 runner_mark_start "$STAGE_DIR"
 
 echo "Hosts: $COUNT (all re-verified against scope allowlist)"
-hunt_active_gate "naabu port scan against $COUNT host(s) in $T" || exit 1
 
 read -r -p "Rate limit (packets/sec, default 100): " RATE
 RATE="${RATE:-100}"

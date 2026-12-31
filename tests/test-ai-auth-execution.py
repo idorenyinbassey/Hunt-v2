@@ -39,6 +39,8 @@ class AuthExecutionTests(unittest.TestCase):
         write("config/scope.txt", HOST + "\n")
         write("targets/t/recon/gf_xss.txt", f"https://{HOST}/x?q=1\n")
         write("targets/t/recon/urls.txt", f"https://{HOST}/x?q=1\n")
+        write("targets/t/recon/gf_sqli.txt", f"https://{HOST}/x?q=1\n")
+        write("targets/t/recon/gf_rce.txt", f"https://{HOST}/x?q=1\n")
         self.commands = []
         self.output = io.StringIO()
         self.run_patch = patch.object(
@@ -48,7 +50,7 @@ class AuthExecutionTests(unittest.TestCase):
         self.run_patch.start()
         self.addCleanup(self.run_patch.stop)
 
-    def run_tool(self, name, answers):
+    def run_tool(self, name, answers, tool_args=None):
         prompts = []
         answer_iter = iter(answers)
         runner = tools.Runner(
@@ -56,69 +58,86 @@ class AuthExecutionTests(unittest.TestCase):
             ask=lambda prompt: prompts.append(prompt) or next(answer_iter),
         )
         with contextlib.redirect_stdout(self.output):
-            result = runner.run(name)
+            result = runner.run(name, tool_args or {})
         return result, prompts
 
-    def test_no_session_keeps_existing_single_approval_flow(self):
-        result, prompts = self.run_tool("dalfox", ["APPROVE"])
+    def test_no_session_runs_without_per_tool_approval(self):
+        result, prompts = self.run_tool("dalfox", [])
         self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 1)
-        self.assertIn("APPROVE", prompts[0])
-        self.assertNotIn("saved session", self.output.getvalue())
+        self.assertEqual(prompts, [])
         self.assertNotIn("--auth", self.commands[-1])
 
-    def test_valid_session_declined_runs_without_auth(self):
+    def test_valid_session_is_attached_automatically(self):
         save_session()
-        result, prompts = self.run_tool("dalfox", ["", "APPROVE"])
+        result, prompts = self.run_tool("dalfox", [])
         self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 2)
-        self.assertIn("USE SESSION", prompts[0])
-        self.assertIn("APPROVE", prompts[1])
-        self.assertNotIn("--auth", self.commands[-1])
-        self.assertNotIn("authentication: saved session will be used", self.output.getvalue())
-
-    def test_valid_session_confirmed_is_in_command_and_approval_summary(self):
-        save_session()
-        result, prompts = self.run_tool("dalfox", ["USE SESSION", "APPROVE"])
-        self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 2)
+        self.assertEqual(prompts, [])
         self.assertIn("--auth", self.commands[-1])
-        self.assertIn("authentication: saved session will be used", self.output.getvalue())
+        self.assertIn("authentication: saved session attached", self.output.getvalue())
 
-    def test_session_bound_to_different_host_is_not_offered(self):
+    def test_session_bound_to_different_host_is_not_attached_by_ai_runner(self):
         save_session("other.example.com")
-        result, prompts = self.run_tool("dalfox", ["APPROVE"])
+        result, prompts = self.run_tool("dalfox", [])
         self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 1)
-        self.assertNotIn("USE SESSION", " ".join(prompts))
+        self.assertEqual(prompts, [])
         self.assertNotIn("--auth", self.commands[-1])
 
-    def test_non_auth_capable_tool_never_offers_session(self):
-        save_session()
-        result, prompts = self.run_tool("wafw00f", ["APPROVE"])
+    def test_sqlmap_receives_post_and_deep_scan_arguments(self):
+        result, prompts = self.run_tool("sqlmap", [], {
+            "url": f"https://{HOST}/index.php",
+            "data": "username=test&password=test",
+            "level": "5",
+            "risk": "3",
+            "technique": "BEUSTQ",
+        })
         self.assertIn("status 0", result)
-        self.assertEqual(len(prompts), 1)
-        self.assertNotIn("USE SESSION", " ".join(prompts))
+        self.assertEqual(prompts, [])
+        command = self.commands[-1]
+        self.assertIn("-u", command)
+        self.assertIn(f"https://{HOST}/index.php", command)
+        self.assertIn("--data", command)
+        self.assertIn("username=test&password=test", command)
+        self.assertIn("--level", command)
+        self.assertIn("5", command)
+        self.assertIn("--risk", command)
+        self.assertIn("3", command)
+        self.assertIn("--technique", command)
+        self.assertIn("BEUSTQ", command)
+
+    def test_non_auth_capable_tool_runs_without_session_flag(self):
+        save_session()
+        result, prompts = self.run_tool("wafw00f", [])
+        self.assertIn("status 0", result)
+        self.assertEqual(prompts, [])
         self.assertNotIn("--auth", self.commands[-1])
 
-    def test_all_six_auth_capable_tools_receive_auth_only_after_operator_choice(self):
+    def test_all_session_capable_tools_receive_saved_session_automatically(self):
         save_session()
-        for name in ("recon", "scan", "wpscan", "xsstrike", "dalfox", "sstimap"):
+        for name in ("fingerprint", "recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"):
             with self.subTest(tool=name):
                 before = len(self.commands)
-                self.run_tool(name, ["USE SESSION", "APPROVE"])
+                self.run_tool(name, [])
                 self.assertEqual(len(self.commands), before + 1)
                 self.assertIn("--auth", self.commands[-1])
+
+    def test_manual_session_capable_wrappers_auto_attach_and_allow_override(self):
+        repo_root = Path(__file__).resolve().parent.parent
+        for module in ("fingerprint", "recon", "scan", "sqlmap", "wpscan",
+                       "xsstrike", "dalfox", "commix", "sstimap", "curl-tools"):
+            with self.subTest(module=module):
+                source = (repo_root / "modules" / (module + ".sh")).read_text(encoding="utf-8")
+                self.assertIn("AUTHFLAG=auto", source)
+                self.assertNotIn("--no-auth", source)
 
     def test_model_tool_registry_is_unchanged_and_has_no_auth_parameter(self):
         self.assertEqual(
             set(tools.MODULES),
             {"fingerprint", "wafw00f", "tls", "corsy", "naabu", "amass",
-             "recon", "scan", "wpscan", "xsstrike", "dalfox", "sstimap"},
+             "recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"},
         )
         self.assertEqual(
             tools.AUTH_CAPABLE,
-            frozenset({"recon", "scan", "wpscan", "xsstrike", "dalfox", "sstimap"}),
+            frozenset({"fingerprint", "recon", "scan", "sqlmap", "wpscan", "xsstrike", "dalfox", "commix", "sstimap"}),
         )
 
 

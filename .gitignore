@@ -24,3 +24,4 @@ STOP
 
 # Runtime OS-backed reconnaissance lock files
 private/locks/
+__pycache__/

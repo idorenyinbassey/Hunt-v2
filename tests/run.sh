@@ -37,6 +37,7 @@ run_test test-runner.sh
 run_test test-report.sh
 run_test test-recon-failure-handling.sh
 run_test test-scan-ffuf.sh
+run_test test-auth-tool-wrappers.sh
 run_test test-nuclei-picker.sh
 run_test test-setup-fixes.sh
 run_test test-platform-detect.sh
@@ -51,9 +52,12 @@ run_test test-setup-caido-metasploit.sh
 run_test test-update-platform.sh
 run_test test-update-caido-metasploit.sh
 run_test test-auth-hardening.sh
+run_test test-auth-escape-hatch.sh
+run_test test-fingerprint-nikto-auth.sh
 run_test test-request-budget.sh
 run_test test-persistent-budget.sh
 run_test test-ai-agent.sh
+run_test test-sqlmap-wrapper.sh
 run_test test-amass-host-filter.sh
 run_test test-hunt-banner.sh
 run_test test-terminal-banner.sh

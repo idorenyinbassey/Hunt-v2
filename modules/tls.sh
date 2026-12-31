@@ -29,7 +29,6 @@ STAGE_DIR="$(runner_stage_dir "$RUN_DIR" tls)"
 hunt_log_init "$STAGE_DIR/module.log"
 runner_mark_start "$STAGE_DIR"
 
-hunt_active_gate "TLS configuration check against $HOSTPORT" || exit 1
 
 EXIT_CODE=0
 if command -v testssl.sh >/dev/null 2>&1; then

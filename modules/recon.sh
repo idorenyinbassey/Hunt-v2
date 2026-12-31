@@ -25,9 +25,15 @@ source "$ROOT/core/nuclei_picker.sh"
 
 hunt_stop_check
 
-ARGS=(); AUTHFLAG=0
-for a in "$@"; do
-  if [ "$a" = "--auth" ]; then AUTHFLAG=1; else ARGS+=("$a"); fi
+ARGS=(); AUTHFLAG=auto; NUCLEI_ARGS=()
+while (($#)); do
+  case "$1" in
+    --auth) AUTHFLAG=1; shift ;;
+    -t|--templates|-severity|--severity)
+      [ "$#" -ge 2 ] || hunt_fatal "$1 requires a value"
+      NUCLEI_ARGS+=("$1" "$2"); shift 2 ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
 done
 DOM="${ARGS[0]:-}"; T="${ARGS[1]:-$DOM}"
 [ -z "$DOM" ] && { echo "Usage: recon.sh <domain> [target-name] [--auth]"; exit 1; }
@@ -48,6 +54,17 @@ PYEOF
 )" || hunt_fatal "Recon target must be a valid hostname only (no scheme, path, query, or port)."
 
 hunt_validate_label "$T"
+
+# Automatically attach the workspace's saved session when one exists.
+# To test unauthenticated, remove the saved session first: bash modules/auth.sh <target> clear
+if [ "$AUTHFLAG" = "auto" ]; then
+  if [ -s "$ROOT/private/sessions/data/$T.age" ] &&
+     [ -s "$ROOT/private/sessions/metadata/$T.meta" ]; then
+    AUTHFLAG=1
+  else
+    AUTHFLAG=0
+  fi
+fi
 # The module validates scope on its own -- it does not trust that
 # hunt.sh (or whatever launched it) already checked this.
 hunt_scope_require "$DOM"
@@ -190,10 +207,10 @@ PYEOF
     # Capture help output before searching it. With pipefail enabled, grep -q
     # can close the pipe early and make the help command appear to fail (SIGPIPE).
     HTTPX_HELP="$(httpx -h 2>&1 || true)"
-    if ! grep -q -- '-sf' <<<"$HTTPX_HELP"; then
+    if ! grep -Eq '(^|[[:space:],])-sf([[:space:],]|$)' <<<"$HTTPX_HELP"; then
       hunt_fatal "This httpx build lacks -sf secret-file support. Update httpx before running authenticated recon; HUNT will not put the cookie in command arguments."
     fi
-    if ! grep -q -- '-nfs' <<<"$HTTPX_HELP"; then
+    if ! grep -Eq '(^|[[:space:],])-nfs([[:space:],]|$)' <<<"$HTTPX_HELP"; then
       hunt_fatal "This httpx build lacks -nfs (no-fallback-scheme). Update httpx before running authenticated recon so the saved session cannot be sent over cleartext HTTP."
     fi
     unset COOKIE_LINE
@@ -387,9 +404,24 @@ PYEOF
   chmod 600 "$KATANA_SCOPE_FILE"
   # Avoid grep -q closing katana's help pipe early under pipefail.
   KATANA_HELP="$(katana -h scope 2>&1 || true)"
-  if [ -s "$KATANA_SCOPE_FILE" ] && grep -q -- '-cs' <<<"$KATANA_HELP"; then
+  KATANA_AUTH_ARG=""
+  KATANA_AUTH_SUPPORTED=1
+  if [ -n "$AUTH_HEADER_FILE" ]; then
+    KATANA_CONFIG_HELP="$(katana -h config 2>&1 || true)"
+    if ! grep -q -- '-H' <<<"$KATANA_CONFIG_HELP"; then
+      # Do not expose decrypted cookies in argv as a fallback. Authenticated
+      # HTTPX probing has already run; skip only Katana and continue the
+      # remaining scoped recon stages without authentication.
+      hunt_warn "This Katana build lacks file-based -H header support; skipping authenticated crawling. HTTPX results and remaining recon stages will be retained."
+      KATANA_AUTH_SUPPORTED=0
+    else
+      # Katana reads the cookie from a mode-600 file; never place it in argv.
+      KATANA_AUTH_ARG="-H \"$AUTH_HEADER_FILE\""
+    fi
+  fi
+  if [ "$KATANA_AUTH_SUPPORTED" = "1" ] && [ -s "$KATANA_SCOPE_FILE" ] && grep -q -- '-cs' <<<"$KATANA_HELP"; then
     run_piped_step "Crawling (katana)" 0 -- \
-      'katana -list live_this_run.txt -d 2 -jc -silent -rl "$RL" -c 10 -cs "$KATANA_SCOPE_FILE" | anew urls.txt'
+      "katana -list live_this_run.txt -d 2 -jc -silent -rl \"$RL\" -c 10 -cs \"$KATANA_SCOPE_FILE\" $KATANA_AUTH_ARG | anew urls.txt"
   else
     hunt_warn "Katana lacks usable explicit scope support; skipping crawler rather than risking out-of-scope requests."
   fi
@@ -413,20 +445,39 @@ PYEOF
   # exact -severity behavior this module always had.
   NUCLEI_STAGE_DIR="$(runner_stage_dir "$RUN_DIR" nuclei)"
   runner_mark_start "$NUCLEI_STAGE_DIR"
-  NUCLEI_TEMPLATE_ARGS=()
-  nuclei_template_picker || true
-  if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -gt 0 ]; then
-    run_step "Nuclei (templates)" 0 -- \
-      nuclei_run_with_empty_category_fallback "$SEV" live_this_run.txt "$NRL" "${NUCLEI_TEMPLATE_ARGS[@]}"
-  else
-    run_step "Nuclei ($SEV)" 0 -- \
-      nuclei -l live_this_run.txt -severity "$SEV" -rl "$NRL" -c 10 -silent -o nuclei.txt
+  NUCLEI_TEMPLATE_ARGS=("${NUCLEI_ARGS[@]}")
+  if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -eq 0 ]; then nuclei_template_picker || true; fi
+  NUCLEI_AUTH_ARGS=()
+  NUCLEI_AUTH_SUPPORTED=1
+  if [ -n "$AUTH_HEADER_FILE" ]; then
+    NUCLEI_HELP="$(nuclei -h 2>&1 || true)"
+    if ! grep -q -- '-header' <<<"$NUCLEI_HELP" && ! grep -q -- '-H' <<<"$NUCLEI_HELP"; then
+      # Never expose decrypted cookies in argv as a compatibility fallback.
+      # Authenticated HTTPX probing has already completed; skip only Nuclei.
+      NUCLEI_AUTH_SUPPORTED=0
+      hunt_warn "This Nuclei build lacks file-based custom header support; skipping authenticated template scanning. HTTPX results and remaining recon stages will be retained."
+    else
+      NUCLEI_AUTH_ARGS=(-H "$AUTH_HEADER_FILE")
+    fi
   fi
-  NUCLEI_EXIT_CODE="${LAST_STEP_CODE:-0}"
-  runner_mark_done "$NUCLEI_STAGE_DIR" "$NUCLEI_EXIT_CODE"
-  if [ "$NUCLEI_EXIT_CODE" -ne 0 ]; then
-    printf 'Nuclei scanner exited with status %s; see recon/stdout.log for diagnostics.\n' "$NUCLEI_EXIT_CODE" > "$NUCLEI_STAGE_DIR/stage.log"
-    hunt_err "Nuclei stage FAILED (exit $NUCLEI_EXIT_CODE). Recon will still report its other successful stages."
+  if [ "$NUCLEI_AUTH_SUPPORTED" = "1" ]; then
+    if [ "${#NUCLEI_TEMPLATE_ARGS[@]}" -gt 0 ]; then
+      run_step "Nuclei (custom templates/severity)" 0 -- \
+        nuclei -l live_this_run.txt "${NUCLEI_TEMPLATE_ARGS[@]}" "${NUCLEI_AUTH_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
+    else
+      run_step "Nuclei ($SEV)" 0 -- \
+        nuclei -l live_this_run.txt -severity "$SEV" "${NUCLEI_AUTH_ARGS[@]}" -rl "$NRL" -c 10 -silent -o nuclei.txt
+    fi
+    NUCLEI_EXIT_CODE="${LAST_STEP_CODE:-0}"
+    runner_mark_done "$NUCLEI_STAGE_DIR" "$NUCLEI_EXIT_CODE"
+    if [ "$NUCLEI_EXIT_CODE" -ne 0 ]; then
+      printf 'Nuclei scanner exited with status %s; see recon/stdout.log for diagnostics.\n' "$NUCLEI_EXIT_CODE" > "$NUCLEI_STAGE_DIR/stage.log"
+      hunt_err "Nuclei stage FAILED (exit $NUCLEI_EXIT_CODE). Recon will still report its other successful stages."
+    fi
+  else
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$NUCLEI_STAGE_DIR/.finished"
+    echo "SKIPPED" > "$NUCLEI_STAGE_DIR/.status"
+    printf '%s\n' "Skipped: installed Nuclei does not support file-based custom headers." > "$NUCLEI_STAGE_DIR/stage.log"
   fi
 fi
 

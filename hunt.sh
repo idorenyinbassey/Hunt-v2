@@ -81,22 +81,12 @@ session_menu() {
 recon_menu() {
   read -r -p "Domain: " dom
   read -r -p "Target label [${dom:-}]: " t
-  read -r -p "Use saved auth session? (y/n): " a
-  if [ "$a" = "y" ]; then
-    bash "$ROOT/modules/recon.sh" "$dom" "${t:-$dom}" --auth
-  else
-    bash "$ROOT/modules/recon.sh" "$dom" "${t:-$dom}"
-  fi
+  bash "$ROOT/modules/recon.sh" "$dom" "${t:-$dom}"
 }
 
 scan_menu() {
   read -r -p "Target label: " t
-  read -r -p "Use saved auth session? (y/n): " a
-  if [ "$a" = "y" ]; then
-    bash "$ROOT/modules/scan.sh" "$t" --auth
-  else
-    bash "$ROOT/modules/scan.sh" "$t"
-  fi
+  bash "$ROOT/modules/scan.sh" "$t"
 }
 
 xsstrike_menu() {
@@ -113,12 +103,7 @@ xsstrike_menu() {
 wpscan_menu() {
   read -r -p "Target URL (e.g. https://example.com): " u
   read -r -p "Target label [auto from host]: " t
-  read -r -p "Use saved auth session? (y/n): " a
-  if [ "$a" = "y" ]; then
-    bash "$ROOT/modules/wpscan.sh" "$u" "$t" --auth
-  else
-    bash "$ROOT/modules/wpscan.sh" "$u" "$t"
-  fi
+  bash "$ROOT/modules/wpscan.sh" "$u" "$t"
 }
 
 amass_menu() {
@@ -147,12 +132,7 @@ tls_menu() {
 dalfox_menu() {
   read -r -p "Target label: " t
   read -r -p "URL file [default: targets/<label>/recon/gf_xss.txt]: " uf
-  read -r -p "Use saved auth session? (y/n): " a
-  if [ "$a" = "y" ]; then
-    bash "$ROOT/modules/dalfox.sh" "$t" "$uf" --auth
-  else
-    bash "$ROOT/modules/dalfox.sh" "$t" "$uf"
-  fi
+  bash "$ROOT/modules/dalfox.sh" "$t" "$uf"
 }
 
 wafw00f_menu() {
@@ -170,44 +150,24 @@ corsy_menu() {
 commix_menu() {
   read -r -p "Target label: " t
   read -r -p "URL file [default: targets/<label>/recon/gf_rce.txt]: " uf
-  read -r -p "Use saved auth session? (y/n): " a
-  if [ "$a" = "y" ]; then
-    bash "$ROOT/modules/commix.sh" "$t" "$uf" --auth
-  else
-    bash "$ROOT/modules/commix.sh" "$t" "$uf"
-  fi
+  bash "$ROOT/modules/commix.sh" "$t" "$uf"
 }
 
 sstimap_menu() {
   read -r -p "Target label: " t
   read -r -p "URL file [default: targets/<label>/recon/urls.txt]: " uf
-  read -r -p "Use saved auth session? (y/n): " a
-  if [ "$a" = "y" ]; then
-    bash "$ROOT/modules/sstimap.sh" "$t" "$uf" --auth
-  else
-    bash "$ROOT/modules/sstimap.sh" "$t" "$uf"
-  fi
+  bash "$ROOT/modules/sstimap.sh" "$t" "$uf"
 }
 
 curl_menu() {
   read -r -p "Target label: " t
-  read -r -p "Use saved auth session? (y/n): " a
-  if [ "$a" = "y" ]; then
-    bash "$ROOT/modules/curl-tools.sh" "$t" --auth
-  else
-    bash "$ROOT/modules/curl-tools.sh" "$t"
-  fi
+  bash "$ROOT/modules/curl-tools.sh" "$t"
 }
 
 sqlmap_menu() {
   read -r -p "Target label: " t
   read -r -p "URL file [default: targets/<label>/recon/gf_sqli.txt]: " uf
-  read -r -p "Use saved auth session? (y/n): " a
-  if [ "$a" = "y" ]; then
-    bash "$ROOT/modules/sqlmap.sh" "$t" "$uf" --auth
-  else
-    bash "$ROOT/modules/sqlmap.sh" "$t" "$uf"
-  fi
+  bash "$ROOT/modules/sqlmap.sh" "$t" "$uf"
 }
 
 crack_menu() {

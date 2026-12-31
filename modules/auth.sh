@@ -79,10 +79,16 @@ auth_url_host() {
 
 case "$ACTION" in
   clear)
-    bash "$ROOT/core/session.sh" delete "$T" || true
+    SESSION_DELETE_STATUS=0
+    bash "$ROOT/core/session.sh" delete "$T" || SESSION_DELETE_STATUS=$?
     rm -f "$CONF"
-    echo "Cleared stored session and config for $T"
-    exit 0 ;;
+    if [ "$SESSION_DELETE_STATUS" -eq 0 ]; then
+      echo "Cleared stored session and config for $T"
+      exit 0
+    else
+      echo "Session for $T was not cleared (declined, or none existed); auth config was removed if present."
+      exit "$SESSION_DELETE_STATUS"
+    fi ;;
   show)
     if bash "$ROOT/core/session.sh" show "$T" 2>/dev/null; then
       :
@@ -289,9 +295,11 @@ unset COOKIE_LINE
 # trap above wipes the plaintext jar/html files on exit.
 
 hunt_info "Session saved (encrypted)."
+echo "Compatible tools automatically reuse this saved session for workspace '$T'."
 echo "Use it with:"
-echo "  bash modules/recon.sh <domain> $T --auth"
-echo "  bash modules/scan.sh $T --auth"
-echo "  bash modules/sqlmap.sh $T --auth"
+echo "  bash modules/recon.sh <domain> $T"
+echo "  bash modules/scan.sh $T"
+echo "  bash modules/sqlmap.sh $T"
+echo "To test unauthenticated, remove the saved session first: bash modules/auth.sh $T clear"
 echo "  bash modules/auth.sh $T test      # re-verify it's still valid"
 echo "  bash core/session.sh get $T       # decrypt and view it directly"
