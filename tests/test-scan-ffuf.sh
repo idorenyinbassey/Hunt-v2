@@ -19,6 +19,7 @@ printf 'https://example.test\n' > "$ROOT/targets/$LABEL/recon/live.txt" 2>/dev/n
   printf 'https://example.test\n' > "$ROOT/targets/$LABEL/recon/live.txt"
 }
 export FAKE_FFUF_ARGS="$TMP/ffuf.args" FAKE_ARJUN_MARKER="$TMP/arjun.called"
+export FAKE_FFUF_REQUEST_CAPTURE="$TMP/ffuf.request.capture" FAKE_ARJUN_REQUEST_CAPTURE="$TMP/arjun.request.capture" FAKE_ARJUN_ARGS="$TMP/arjun.args"
 
 cat > "$FAKEBIN/nmap" <<'EOF'
 #!/usr/bin/env bash
@@ -26,7 +27,11 @@ exit 0
 EOF
 cat > "$FAKEBIN/ffuf" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\n' "$*" > "$FAKE_FFUF_ARGS"
+printf '%s\0' "$@" > "$FAKE_FFUF_ARGS"
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = "-request" ]; then shift; cp "$1" "$FAKE_FFUF_REQUEST_CAPTURE"; break; fi
+  shift
+done
 for arg in "$@"; do
   [ "$arg" = "-silent" ] && { echo "unsupported -silent flag" >&2; exit 64; }
 done
@@ -38,12 +43,18 @@ EOF
 cat > "$FAKEBIN/arjun" <<'EOF'
 #!/usr/bin/env bash
 : > "$FAKE_ARJUN_MARKER"
+printf '%s\0' "$@" > "$FAKE_ARJUN_ARGS"
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = "-i" ]; then shift; cp "$1" "$FAKE_ARJUN_REQUEST_CAPTURE"; break; fi
+  shift
+done
 exit 0
 EOF
 chmod +x "$FAKEBIN/"*
 
 cleanup() {
   rm -rf "$ROOT/targets/$LABEL" "$ROOT/runs/$LABEL" "$TMP"
+  rm -f "$ROOT/private/sessions/data/$LABEL.age" "$ROOT/private/sessions/metadata/$LABEL.meta"
 }
 trap cleanup EXIT
 
@@ -57,7 +68,8 @@ run_scan() {
   printf 'n\ny\ny\n' | env \
     HOME="$FAKEHOME" PATH="$FAKEBIN:$PATH" HUNT_SCOPE_FILE="$SCOPE" \
     FAKE_FFUF_EXIT="$ffuf_exit" FAKE_FFUF_ARGS="$FAKE_FFUF_ARGS" \
-    FAKE_ARJUN_MARKER="$FAKE_ARJUN_MARKER" \
+    FAKE_ARJUN_MARKER="$FAKE_ARJUN_MARKER" FAKE_ARJUN_ARGS="$FAKE_ARJUN_ARGS" \
+    FAKE_FFUF_REQUEST_CAPTURE="$FAKE_FFUF_REQUEST_CAPTURE" FAKE_ARJUN_REQUEST_CAPTURE="$FAKE_ARJUN_REQUEST_CAPTURE" \
     bash "$ROOT/modules/scan.sh" "$LABEL" > "$output" 2>&1 || code=$?
   return "$code"
 }
@@ -80,5 +92,29 @@ check $([ "$STATUS" = "SUCCESS" ] && echo 0 || echo 1) "successful scan stage is
 check $([ -e "$FAKE_ARJUN_MARKER" ] && echo 0 || echo 1) "Arjun continues after successful FFUF"
 
 echo
+# Authenticated content-level assertion for both raw-request consumers.
+export FAKE_AGE_STORE="$TMP/age-plaintext"
+cat > "$FAKEBIN/age" <<'AGE'
+#!/usr/bin/env bash
+out=""; decrypt=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in -d) decrypt=1; shift ;; -o) out="$2"; shift 2 ;; *) shift ;; esac
+done
+if [ "$decrypt" -eq 1 ]; then [ -s "$FAKE_AGE_STORE" ] || exit 1; cat "$FAKE_AGE_STORE"; exit 0; fi
+[ -n "$out" ] || exit 1
+cat > "$FAKE_AGE_STORE"
+printf fake-age-ciphertext > "$out"
+AGE
+chmod +x "$FAKEBIN/age"
+printf 'Cookie: sessionid=ffuf-arjun-real-cookie; csrftoken=arjun-csrf\n' \
+  | bash "$ROOT/core/session.sh" set-stdin "$LABEL" example.test >/dev/null
+AUTH_OUT="$TMP/auth-success.out"
+rm -f "$FAKE_FFUF_REQUEST_CAPTURE" "$FAKE_ARJUN_REQUEST_CAPTURE"
+CODE=0
+run_scan 0 "$AUTH_OUT" || CODE=$?
+check $([ "$CODE" -eq 0 ] && echo 0 || echo 1) "authenticated FFUF/Arjun scan exits zero"
+check $(grep -Fq 'Cookie: sessionid=ffuf-arjun-real-cookie; csrftoken=arjun-csrf' "$FAKE_FFUF_REQUEST_CAPTURE" 2>/dev/null && echo 0 || echo 1) "FFUF raw request contains saved session cookie"
+check $(grep -Fq 'Cookie: sessionid=ffuf-arjun-real-cookie; csrftoken=arjun-csrf' "$FAKE_ARJUN_REQUEST_CAPTURE" 2>/dev/null && echo 0 || echo 1) "Arjun raw request contains saved session cookie"
+
 echo "FFUF compatibility tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
