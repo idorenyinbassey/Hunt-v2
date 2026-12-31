@@ -13,10 +13,8 @@ mkdir -p "$FAKEBIN" "$FAKEHOME/wordlists/SecLists/Discovery/Web-Content"
 : > "$FAKEHOME/wordlists/SecLists/Discovery/Web-Content/raft-medium-directories.txt"
 SCOPE="$TMP/scope.txt"
 printf 'example.test\n*.example.test\n' > "$SCOPE"
-printf 'https://example.test\n' > "$ROOT/targets/$LABEL/recon/live.txt" 2>/dev/null || {
-  mkdir -p "$ROOT/targets/$LABEL/recon"
-  printf 'https://example.test\n' > "$ROOT/targets/$LABEL/recon/live.txt"
-}
+mkdir -p "$ROOT/targets/$LABEL/recon"
+printf 'https://example.test\n' > "$ROOT/targets/$LABEL/recon/live.txt"
 export FAKE_FFUF_ARGS="$TMP/ffuf.args" FAKE_ARJUN_MARKER="$TMP/arjun.called"
 
 cat > "$FAKEBIN/nmap" <<'EOF'

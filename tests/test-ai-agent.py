@@ -166,8 +166,9 @@ class Tests(unittest.TestCase):
                  patch.dict(os.environ, {"HUNT_LOCAL_MODEL": ""}, clear=False), \
                  patch("builtins.input", side_effect=lambda prompt="": next(answers)), \
                  patch.object(agent, "Runner",
-                              side_effect=lambda label, host: runner_cls(
-                                  label, host, ask=lambda prompt: next(answers))), \
+                              side_effect=lambda label, host, autonomous=False: runner_cls(
+                                  label, host, ask=lambda prompt: next(answers),
+                                  autonomous=autonomous)), \
                  patch.object(agent, "load_cloud_credential", return_value="FAKE_GROQ_KEY"), \
                  patch.object(llm, "reserve_cloud_budget", return_value={"requests_remaining": 96}), \
                  redirect_stdout(output):
@@ -728,6 +729,28 @@ class Tests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             llm.PROVIDERS["local"]["base_url"] = old_url
+
+
+    def test_autonomous_mode_runs_allowlisted_tool_without_manual_prompt(self):
+        write(
+            "modules/fingerprint.sh",
+            '#!/bin/bash\n'
+            'printf "%s\\n" "$HUNT_AI_AUTONOMOUS" > "$HUNT_ROOT/autonomous.env"\n'
+            'printf "%s\\n" "$*" >> "$HUNT_ROOT/fingerprint.ran"\n'
+        )
+        def unexpected_prompt(_):
+            self.fail("Autonomous mode must not request per-tool approval")
+
+        runner = tools.Runner("t", HOST, ask=unexpected_prompt, autonomous=True)
+        bot = agent.Agent(None, runner, "autonomous")
+
+        self.assertIn("status 0", bot.call_tool("run_fingerprint", "{}"))
+        self.assertEqual((tmp / "autonomous.env").read_text().strip(), "1")
+        names = [item["function"]["name"] for item in agent.tool_specs("autonomous")]
+        self.assertIn("run_fingerprint", names)
+        self.assertIn("propose_finding", names)
+        for manual_only in ("run_sqlmap", "run_commix", "run_brute", "run_crack"):
+            self.assertNotIn(manual_only, names)
 
 
 if __name__ == "__main__":

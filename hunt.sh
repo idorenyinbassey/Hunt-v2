@@ -302,9 +302,10 @@ ai_menu() {
   echo "HUNT AI"
   echo "1) Show findings (no AI)"
   echo "2) Ask about findings (no tools)"
-  echo "3) Agent (runs tools within your limits)"
+  echo "3) Agent (runs tools with per-run approval)"
   echo "4) Manage API keys"
   echo "5) Set routing preference"
+  echo "6) Autonomous assessment (bounded tool workflow)"
   echo "0) Return"
   read -r -p "Choice: " choice
   case "$choice" in
@@ -313,6 +314,7 @@ ai_menu() {
     3) mode=agent ;;
     4) manage_ai_keys_menu; return $? ;;
     5) set_ai_routing_menu; return $? ;;
+    6) mode=autonomous ;;
     *) return 0 ;;
   esac
   read -r -p "Workspace label: " label

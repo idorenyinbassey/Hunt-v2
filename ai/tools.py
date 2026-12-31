@@ -82,8 +82,9 @@ class WorkspaceLock:
 
 
 class Runner:
-    def __init__(self, label, host, ask=input):
+    def __init__(self, label, host, ask=input, autonomous=False):
         self.label, self.host, self.ask = label, host, ask
+        self.autonomous = bool(autonomous)
 
     @staticmethod
     def _stage_failure_detail(stage_dir):
@@ -172,32 +173,36 @@ class Runner:
                     stream.write("\n".join(urls) + "\n")
                 args, count = [self.label, filtered], len(urls)
 
-            print(f"\nApproval needed: {name} ({tier}) - {purpose}")
-
             rate = os.environ.get("MAX_HTTP_RATE", "module default")
             summary = (f"Target: {self.host} | workspace: {self.label} | "
                        f"URLs: {count or 'set by module'} | rate: {rate}")
-            print(summary)
 
-            # A session is offered only for the six wrappers that already
-            # implement --auth, and only when the saved session is complete
-            # and bound to this exact target host. The model cannot select it.
-            use_session = False
+            if not self.autonomous:
+                print(f"\nApproval needed: {name} ({tier}) - {purpose}")
+                print(summary)
+
+            # Autonomous mode reuses only a complete session bound to this host.
             if name in AUTH_CAPABLE and policy.session_exists(self.label, self.host):
-                choice = self.ask(
-                    "A saved session exists for this host. Use it for this run? "
-                    "Type USE SESSION to include it, or press Enter to run without it: "
-                )
-                use_session = choice.strip() == "USE SESSION"
-                if use_session:
+                if self.autonomous:
                     args.append("--auth")
                     print(summary + " | authentication: saved session will be used")
-            if self.ask("Type APPROVE to run this tool once: ").strip() != "APPROVE":
-                return "The operator declined. Do not request this tool again unless asked."
+                else:
+                    choice = self.ask(
+                        "A saved session exists for this host. Use it for this run? "
+                        "Type USE SESSION to include it, or press Enter to run without it: "
+                    )
+                    if choice.strip() == "USE SESSION":
+                        args.append("--auth")
+                        print(summary + " | authentication: saved session will be used")
+
+            if not self.autonomous:
+                if self.ask("Type APPROVE to run this tool once: ").strip() != "APPROVE":
+                    return "The operator declined. Do not request this tool again unless asked."
 
             command = [policy.trusted_bash_path(), str(ROOT / "modules" / f"{name}.sh"), *args]
             env = {**policy.module_environment(), "HUNT_ROOT": str(ROOT),
-                   "HUNT_STOP_FILE": str(policy.configured_stop_file())}
+                   "HUNT_STOP_FILE": str(policy.configured_stop_file()),
+                   "HUNT_AI_AUTONOMOUS": "1" if self.autonomous else "0"}
             runs_root = ROOT / "runs" / self.label
             before = {p.name for p in runs_root.iterdir() if p.is_dir()} if runs_root.is_dir() else set()
             started = time.time()

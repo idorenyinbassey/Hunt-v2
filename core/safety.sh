@@ -20,6 +20,10 @@ hunt_stop_check() {
 hunt_active_gate() {
   local description="$1"
   hunt_stop_check
+  if [[ "${HUNT_AI_AUTONOMOUS:-0}" == "1" ]]; then
+    hunt_stop_check
+    return 0
+  fi
   hunt_confirm "About to run an ACTIVE operation: $description." \
     || hunt_fatal "Active operation declined by operator: $description"
 }
