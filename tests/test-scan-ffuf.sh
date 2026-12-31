@@ -28,9 +28,10 @@ EOF
 cat > "$FAKEBIN/ffuf" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\0' "$@" > "$FAKE_FFUF_ARGS"
-while [ "$#" -gt 0 ]; do
-  if [ "$1" = "-request" ]; then shift; cp "$1" "$FAKE_FFUF_REQUEST_CAPTURE"; break; fi
-  shift
+previous=""
+for arg in "$@"; do
+  if [ "$previous" = "-request" ]; then cp "$arg" "$FAKE_FFUF_REQUEST_CAPTURE"; break; fi
+  previous="$arg"
 done
 for arg in "$@"; do
   [ "$arg" = "-silent" ] && { echo "unsupported -silent flag" >&2; exit 64; }
@@ -44,9 +45,10 @@ cat > "$FAKEBIN/arjun" <<'EOF'
 #!/usr/bin/env bash
 : > "$FAKE_ARJUN_MARKER"
 printf '%s\0' "$@" > "$FAKE_ARJUN_ARGS"
-while [ "$#" -gt 0 ]; do
-  if [ "$1" = "-i" ]; then shift; cp "$1" "$FAKE_ARJUN_REQUEST_CAPTURE"; break; fi
-  shift
+previous=""
+for arg in "$@"; do
+  if [ "$previous" = "-i" ]; then cp "$arg" "$FAKE_ARJUN_REQUEST_CAPTURE"; break; fi
+  previous="$arg"
 done
 exit 0
 EOF
